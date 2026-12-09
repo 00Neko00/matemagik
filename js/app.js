@@ -565,7 +565,42 @@
         <button class="btn" data-act="print-notes" data-t="${t}" data-id="${id}">🖨️ ${L('Cetak Nota', 'Print Notes')}</button>
         <button class="btn" data-act="print-ws" data-t="${t}" data-id="${id}">📄 ${L('Cetak Lembaran Kerja', 'Print Worksheet')}</button>
       </div>
-      <article class="notes">${math(u.notes())}</article>`, '#/');
+      <div class="notejump"><a href="#" data-act="jump" data-to="notesTop">📖 ${L('Nota', 'Notes')}</a><a href="#" data-act="jump" data-to="exTop">🧮 ${L(`${EX_N} Contoh Lagi`, `${EX_N} More Examples`)}</a></div>
+      <article class="notes" id="notesTop">${math(u.notes())}</article>
+      ${viewExamples(t, id)}`, '#/');
+  }
+  // ----- extra worked examples (generated, each with the full working steps) -----
+  const EX_N = 12;
+  function makeExamples(t, id) {
+    const u = unitOf(t, id), out = [], seen = new Set(); let g = 0, lastGen = '';
+    const nK = id === 'kbat' ? EX_N : 2;
+    while (out.length < EX_N && g++ < 400) {
+      const wantK = out.length >= EX_N - nK;
+      let q; try { q = genOne(t, u, wantK ? 'kbat' : 'nokbat', true); } catch (e) { continue; }
+      const k = q.q.replace(/<svg[\s\S]*?<\/svg>/g, '') + q.answer;
+      if (seen.has(k) && g < 350) continue;
+      if (q.gen === lastGen && u.gens.length > 2 && g < 250 && R.chance(0.7)) continue; // spread the question types
+      seen.add(k); lastGen = q.gen; out.push(q);
+    }
+    return out;
+  }
+  function viewExamples(t, id) {
+    S.examples = S.examples || {}; const key = `${t}-${id}|${window.LANG()}`;
+    if (!S.examples[key]) S.examples[key] = makeExamples(t, id);
+    const ex = S.examples[key];
+    return `<section class="examples" id="exTop">
+      <div class="ex-head"><div><h3>🧮 ${L(`${EX_N} Contoh Lagi`, `${EX_N} More Examples`)}</h3><p class="fine">${L('Cuba selesaikan dahulu, kemudian tekan <b>Tunjuk jalan kira</b> untuk semak langkah demi langkah.', 'Try it first, then tap <b>Show working</b> to check each step.')}</p></div>
+        <button class="btn" data-act="newex" data-t="${t}" data-id="${id}">🔄 ${L('Contoh baharu', 'New examples')}</button></div>
+      <div class="exlist">${ex.map((q, i) => `<div class="excard ${q.kbat ? 'k' : ''}">
+        <div class="ex-n"><span>${L('Contoh', 'Example')} ${i + 1}</span>${q.kbat ? '<span class="tag kbat">🧠 KBAT</span>' : ''}</div>
+        <div class="qtext">${math(q.q)}</div>
+        ${q.objOnly ? `<div class="ex-ch">${q.choices.map((c, j) => `<span><b>${LET[j]}</b> ${math(c)}</span>`).join('')}</div>` : ''}
+        <details class="ex-sol"><summary>👀 ${L('Tunjuk jalan kira', 'Show working')}</summary>
+          <ol class="ex-steps">${q.steps.map((st) => `<li>${math(st)}</li>`).join('')}</ol>
+          <div class="ex-ans">✅ ${L('Jawapan', 'Answer')}: <b>${math(q.answer)}</b></div>
+        </details></div>`).join('')}</div>
+      <div class="actions-row center"><button class="btn primary" data-act="newex" data-t="${t}" data-id="${id}">🔄 ${L(`${EX_N} contoh baharu`, `${EX_N} new examples`)}</button><a class="btn" href="#/latihan/${t}/${id}">✏️ ${L('Sekarang cuba latihan', 'Now try the practice')}</a></div>
+    </section>`;
   }
 
   // ----- practice -----
@@ -1076,7 +1111,9 @@
     const app = $('#app');
     if (S.tick && parts[0] !== 'ujian') clearInterval(S.tick);
     window.GAMES && window.GAMES.stop();
-    if (!S.p) { app.innerHTML = Sync.user && parts[0] === 'anak' ? viewChildren() : viewLogin(); S.navFresh = false; return; }
+    const pageKey = (S.p ? 'p:' : 'l:') + path + '|' + (S.p ? '' : (S.loginTab || '') + (S.forgotSent ? '+' : ''));
+    const enter = () => { if (S.lastPage !== pageKey) { S.lastPage = pageKey; app.classList.remove('pg-enter'); void app.offsetWidth; app.classList.add('pg-enter'); clearTimeout(S.enterT); S.enterT = setTimeout(() => app.classList.remove('pg-enter'), 900); } };
+    if (!S.p) { app.innerHTML = Sync.user && parts[0] === 'anak' ? viewChildren() : viewLogin(); S.navFresh = false; enter(); return; }
     if (S.p.streak && S.p.streak.last !== today()) { touchStreak(); Store.put(S.p); } // daily gift when the app is opened
     let html;
     switch (parts[0]) {
@@ -1107,6 +1144,7 @@
     }
     S.navFresh = false;
     app.innerHTML = html;
+    enter();
     if (parts[0] === 'main' && parts[1] && $('#gameArea')) { const t = +(params.get('t') || S.p.tahun), id = parts[1]; window.GAMES.start(id, $('#gameArea'), t, (sc, det) => gameDone(id, t, sc, det)); }
     const inp = $('#subjForm input[name=ans]:not([disabled])') || $('#testSubj input[name=ans]'); if (inp && window.innerWidth > 820) inp.focus();
     window.scrollTo(0, 0);
@@ -1285,6 +1323,8 @@
     if (a === 'export' && window.AndroidBridge) { const ok = window.AndroidBridge.saveText(`matemagik-${String(S.p.name).replace(/[^a-z0-9]/gi, '_')}-${S.p.id}.json`, JSON.stringify(S.p, null, 1)); if (!ok) toast(L('⚠️ Gagal menyimpan fail.', '⚠️ Could not save the file.')); return; }
     if (a === 'export') { const blob = new Blob([JSON.stringify(S.p, null, 1)], { type: 'application/json' }); const u = URL.createObjectURL(blob); const l = document.createElement('a'); l.href = u; l.download = `matemagik-${String(S.p.name).replace(/[^a-z0-9]/gi, '_')}-${S.p.id}.json`; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); }
     if (a === 'install') { openInstall(); return; }
+    if (a === 'jump') { e.preventDefault(); const el = document.getElementById(b.dataset.to); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    if (a === 'newex') { const key = `${b.dataset.t}-${b.dataset.id}|${window.LANG()}`; S.examples[key] = makeExamples(+b.dataset.t, b.dataset.id); const y = window.scrollY; render(); const el = document.getElementById('exTop'); if (el) { window.scrollTo(0, y); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.classList.add('ex-new'); } return; }
     if (a === 'chkupd') { checkUpdate(true); return; }
   });
 

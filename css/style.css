@@ -633,3 +633,28 @@ input[hidden] { display: none !important; }
 .fg-steps li span{flex:none;width:26px;height:26px;border-radius:50%;background:var(--pri);color:#fff;font-weight:900;display:grid;place-items:center;font-size:14px}
 .fg-safe{font-size:14px;background:#e6f7ee;border:1.5px solid #9fdcb9;border-radius:14px;padding:10px 12px;color:#1d5e3c}
 .fg-steps li div{flex:1;min-width:0}
+/* worked examples */
+.notejump{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}
+.notejump a{padding:8px 14px;border-radius:999px;background:#fff;border:1px solid var(--line);text-decoration:none;color:var(--ink);font-weight:700;font-size:15px}
+.examples{margin-top:22px;scroll-margin-top:80px}
+#notesTop{scroll-margin-top:80px}
+.ex-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+.ex-head h3{font-size:24px;margin:0}
+.ex-head p{margin:4px 0 0}
+.exlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}
+.excard{background:#fff;border-radius:20px;padding:16px 18px;border:1px solid var(--line);box-shadow:var(--sh);display:flex;flex-direction:column;gap:8px}
+.excard .qtext{font-size:18px}
+.excard .visbox{margin:6px 0}
+.ex-n{display:flex;gap:8px;align-items:center;font-weight:800;font-size:13px;color:var(--ink2);text-transform:uppercase;letter-spacing:.04em}
+.ex-ch{display:grid;grid-template-columns:1fr 1fr;gap:6px;font-weight:700}
+.ex-ch span{background:#f6f3ec;border-radius:10px;padding:6px 10px}
+.ex-ch b{margin-right:6px;color:var(--ink2)}
+.ex-sol{margin-top:auto;border-radius:14px;background:#f6f3ec;padding:8px 12px}
+.ex-sol summary{cursor:pointer;font-weight:800;color:#2f6fca;list-style:none}
+.ex-sol summary::-webkit-details-marker{display:none}
+.ex-sol[open] summary{margin-bottom:6px}
+.ex-steps{margin:0;padding-left:22px}
+.ex-steps li{margin:4px 0}
+.ex-ans{margin-top:8px;padding:8px 10px;border-radius:10px;background:#e6f7ee;font-weight:700}
+.ex-new .excard{animation:pop .4s}
+@media print{.notejump,.examples{display:none!important}}

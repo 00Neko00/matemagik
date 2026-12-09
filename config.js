@@ -1,0 +1,22 @@
+/* =========================================================
+   TETAPAN MATEMAGIK
+   ---------------------------------------------------------
+   Tanpa Firebase: data murid disimpan pada peranti ini dan
+   diikat kepada e-mel (boleh eksport/import sandaran).
+
+   Dengan Firebase (percuma): data disegerakkan ke awan dan
+   boleh dibuka di mana-mana peranti dengan e-mel + kata laluan
+   yang sama. Isi nilai di bawah daripada:
+   Firebase Console → Project settings → Your apps → Web app.
+   Lihat README.md untuk langkah penuh.
+   ========================================================= */
+window.MM_CONFIG = {
+  appName: 'MateMagik',
+  schoolName: '', // contoh: 'SK Pangkalan TLDM Kota Kinabalu' (dipaparkan pada kertas cetakan)
+  firebase: {
+    apiKey: 'AIzaSyCTUenGNt_n02FvA226JezK9uT4HyOo_Xc',
+    authDomain: 'matemagic-45e80.firebaseapp.com',
+    projectId: 'matemagic-45e80',
+    appId: '1:274829090403:web:5a3eb205b4c817857a2256',
+  },
+};

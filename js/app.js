@@ -1,0 +1,1167 @@
+/* MateMagik — main app (hash router, profiles, objective & subjective practice, tests, print, report, BM/EN) */
+(function () {
+  const { R, G } = window.ENGINE;
+  const C = window.CURRICULUM;
+  const CFG = window.MM_CONFIG || {};
+  const Sync = window.Sync;
+  const L = (a, b) => window.L(a, b);
+  const $ = (s, el = document) => el.querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const math = (s) => String(s).replace(/(\d+)\/(\d+)/g, '<span class="fr"><span>$1</span><span>$2</span></span>');
+  const LET = 'ABCD';
+  const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const fmtDate = (ms) => new Date(ms).toLocaleDateString(window.LANG() === 'en' ? 'en-GB' : 'ms-MY', { day: 'numeric', month: 'short', year: 'numeric' });
+  const fmtDur = (s) => L(`${Math.floor(s / 60)} min ${s % 60} saat`, `${Math.floor(s / 60)} min ${s % 60} s`);
+  const pct = (c, n) => (n ? Math.round((c / n) * 100) : 0);
+  const unitOf = (t, id) => C[t] && C[t].units.find((u) => u.id === id);
+
+  // ---------------- storage ----------------
+  const Store = {
+    key: (id) => 'mm_p_' + String(id).toLowerCase(),
+    list() { try { return JSON.parse(localStorage.getItem('mm_list') || '[]'); } catch { return []; } },
+    get(e) { try { return JSON.parse(localStorage.getItem(this.key(e))); } catch { return null; } },
+    put(p) {
+      p.updatedAt = Date.now();
+      try {
+        localStorage.setItem(this.key(p.id), JSON.stringify(p));
+        const l = this.list().filter((x) => x !== p.id); l.unshift(p.id);
+        localStorage.setItem('mm_list', JSON.stringify(l.slice(0, 12)));
+        localStorage.setItem('mm_current', p.id);
+      } catch (e) { toast(L('⚠️ Storan penuh atau disekat — muat turun sandaran di Profil.', '⚠️ Storage is full or blocked — download a backup from Profile.')); }
+      Sync && Sync.push(p);
+    },
+    current() { try { return localStorage.getItem('mm_current'); } catch { return null; } },
+    clearCurrent() { try { localStorage.removeItem('mm_current'); } catch { /* */ } },
+    remove(id) { try { localStorage.removeItem(this.key(id)); localStorage.setItem('mm_list', JSON.stringify(this.list().filter((x) => x !== id))); if (localStorage.getItem('mm_current') === id) localStorage.removeItem('mm_current'); } catch { /* */ } },
+    findByNameDob(name, dob) { return this.list().map((id) => this.get(id)).find((p) => p && p.dob === dob && normName(p.name) === normName(name)) || null; },
+    migrate() { // old versions used the e-mail as the key
+      try {
+        const l = this.list(); let changed = false;
+        const out = l.map((k) => { if (!k.includes('@')) return k; const p = this.get(k); if (!p) return null; p.id = p.id || newId(); delete p.email; localStorage.setItem(this.key(p.id), JSON.stringify(p)); localStorage.removeItem(this.key(k)); if (localStorage.getItem('mm_current') === k) localStorage.setItem('mm_current', p.id); changed = true; return p.id; }).filter(Boolean);
+        if (changed) localStorage.setItem('mm_list', JSON.stringify(out));
+      } catch { /* */ }
+    },
+  };
+  const normName = (n) => String(n || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  const newId = () => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const r = (n) => Array.from({ length: n }, () => a[Math.floor(Math.random() * a.length)]).join(''); return `MM-${r(4)}-${r(4)}-${r(4)}`; };
+  // Malaysian schools: Tahun 1 in the calendar year the child turns 7.
+  const ageThisYear = (dob) => new Date().getFullYear() - +String(dob).slice(0, 4);
+  const tahunFromDob = (dob) => Math.min(6, Math.max(1, ageThisYear(dob) - 6));
+  const syncTahun = (p) => { if (p && p.dob && p.tahunAuto !== false) p.tahun = tahunFromDob(p.dob); return p; };
+  const newProfile = (name, dob, tahun, auto = true) => ({ id: newId(), name, dob, tahunAuto: auto, tahun: +tahun, createdAt: Date.now(), updatedAt: Date.now(), xp: 0, streak: { last: '', count: 0 }, units: {}, tests: [], games: {}, sound: true });
+
+  const S = { p: null, session: null, test: null, deferredInstall: null, navFresh: true };
+
+  // ---------------- helpers ----------------
+  function toast(msg) { const t = $('#toast'); t.innerHTML = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); }
+  function go(h) { location.hash = h; }
+  function ask(msg, yes, no) {
+    return new Promise((res) => {
+      const d = document.createElement('div'); d.className = 'gover modal';
+      d.innerHTML = `<div class="gover-c"><p style="font-weight:800;font-size:18px">${msg}</p><div class="actions-row center"><button class="btn primary" data-y>${yes || L('Ya', 'Yes')}</button><button class="btn" data-n>${no || L('Batal', 'Cancel')}</button></div></div>`;
+      document.body.appendChild(d);
+      d.querySelector('[data-y]').onclick = () => { d.remove(); res(true); };
+      d.querySelector('[data-n]').onclick = () => { d.remove(); res(false); };
+    });
+  }
+    // friendly date-of-birth picker: Day / Month / Year dropdowns (year shows the school Year)
+  const MONTHS = () => L(['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'], ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']);
+  function dobPicker(val, detect = true) {
+    const [y, m, d] = (val || '').split('-').map(Number), Y = new Date().getFullYear();
+    const years = []; for (let yy = Y - 4; yy >= Y - 15; yy--) years.push(yy);
+    const tLabel = (yy) => { const age = Y - yy; return age < 7 ? L('pra', 'pre') : age > 12 ? L('SM', 'Sec') : `${L('T', 'Y')}${age - 6}`; };
+    return `<fieldset class="dob"><legend>🎂 ${L('Tarikh lahir', 'Date of birth')}</legend>
+      <div class="dob-row">
+        <label><span>${L('Hari', 'Day')}</span><select data-dob="d" required><option value="">--</option>${Array.from({ length: 31 }, (_, i) => `<option ${d === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>
+        <label><span>${L('Bulan', 'Month')}</span><select data-dob="m" required><option value="">--</option>${MONTHS().map((mn, i) => `<option value="${i + 1}" ${m === i + 1 ? 'selected' : ''}>${mn}</option>`).join('')}</select></label>
+        <label><span>${L('Tahun lahir', 'Birth year')}</span><select data-dob="y" required><option value="">--</option>${years.map((yy) => `<option value="${yy}" ${y === yy ? 'selected' : ''}>${yy} (${tLabel(yy)})</option>`).join('')}</select></label>
+      </div><input type="hidden" name="dob" value="${esc(val || '')}" ${detect ? 'id="dobIn"' : ''}></fieldset>`;
+  }
+  document.addEventListener('change', (e) => {
+    const sel = e.target.closest('[data-dob]'); if (!sel) return;
+    const fs = sel.closest('.dob'), g = (k) => +fs.querySelector(`[data-dob="${k}"]`).value;
+    const y = g('y'), m = g('m'); let d = g('d');
+    if (y && m && d) {
+      const maxD = new Date(y, m, 0).getDate();
+      if (d > maxD) { d = maxD; fs.querySelector('[data-dob="d"]').value = String(d); }
+      const hid = fs.querySelector('input[name=dob]'); hid.value = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      hid.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+  function askPassword(msg) {
+    return new Promise((res) => {
+      const d = document.createElement('div'); d.className = 'gover modal';
+      d.innerHTML = `<form class="gover-c" autocomplete="off"><p style="font-weight:800;font-size:17px">${msg}</p><label>${L('Kata laluan', 'Password')}<input type="password" name="pw" required minlength="6" autocomplete="current-password"></label><label class="check"><input type="checkbox" name="sure" required> ${L('Saya faham, data tidak boleh dipulihkan.', 'I understand the data cannot be recovered.')}</label><div class="actions-row center"><button class="btn danger" type="submit">${L('Padam selama-lamanya', 'Delete forever')}</button><button class="btn" type="button" data-n>${L('Batal', 'Cancel')}</button></div></form>`;
+      document.body.appendChild(d);
+      const f = d.querySelector('form'); f.pw.focus();
+      f.onsubmit = (e) => { e.preventDefault(); e.stopPropagation(); const v = f.pw.value; d.remove(); res(v); };
+      d.querySelector('[data-n]').onclick = () => { d.remove(); res(null); };
+    });
+  }
+  function beep(ok) { if (window.SFX) ok ? SFX.correct() : SFX.wrong(); }
+  function confetti() {
+    const box = document.createElement('div'); box.className = 'confetti';
+    const em = ['🎉', '⭐', '✨', '🌟', '🎊'];
+    for (let i = 0; i < 28; i++) { const s = document.createElement('span'); s.textContent = em[i % em.length]; s.style.left = Math.random() * 100 + 'vw'; s.style.animationDelay = Math.random() * 0.6 + 's'; s.style.fontSize = 18 + Math.random() * 18 + 'px'; box.appendChild(s); }
+    document.body.appendChild(box); setTimeout(() => box.remove(), 3200);
+  }
+  function touchStreak() {
+    const p = S.p, d = today();
+    if (p.streak.last === d) return;
+    const y = new Date(Date.now() - 864e5); const ys = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+    p.streak.count = p.streak.last === ys ? p.streak.count + 1 : 1;
+    p.streak.last = d;
+    setTimeout(() => award(p.streak.count >= 7 ? 2 : p.streak.count >= 3 ? 1 : 0, L(`Hadiah harian — 🔥 ${p.streak.count} hari berturut-turut`, `Daily gift — 🔥 ${p.streak.count}-day streak`)), 0);
+  }
+  const level = (xp) => Math.floor(Math.sqrt(xp / 50)) + 1;
+
+  // ---------------- sticker rewards ----------------
+  const revealQ = [];
+  function award(luck, reason) {
+    if (!S.p || !window.STICKERS) return;
+    const st = STICKERS.pick(luck);
+    S.p.stickers = S.p.stickers || {};
+    const n = (S.p.stickers[st.id] || 0) + 1; S.p.stickers[st.id] = n;
+    Store.put(S.p);
+    revealQ.push({ st, n, reason }); if (revealQ.length === 1) setTimeout(showReveal, 650);
+  }
+  function showReveal() {
+    const item = revealQ[0]; if (!item) return;
+    const { st, n, reason } = item, have = Object.keys(S.p.stickers || {}).length;
+    const d = document.createElement('div'); d.className = 'gover modal reveal';
+    d.innerHTML = `<div class="gover-c reveal-c r${st.r}">
+      <div class="reveal-t">${n === 1 ? L('🎁 Pelekat baharu!', '🎁 New sticker!') : L(`🎁 Dapat lagi! ×${n}`, `🎁 Got it again! ×${n}`)}</div>
+      <div class="fine">${esc(reason)}</div>
+      <div class="pack"><div class="pack-in">${STICKERS.html(st, { big: true })}</div></div>
+      <div class="fine">${L('Ketik pelekat untuk dengar bunyinya!', 'Tap the sticker to hear it!')} · 🐾 ${have}/${STICKERS.list.length}</div>
+      <div class="actions-row center"><button class="btn primary" data-r="ok">${L('Yeay! 🎉', 'Yay! 🎉')}</button><button class="btn" data-r="album">🐾 ${L('Album', 'Album')}</button></div></div>`;
+    document.body.appendChild(d);
+    window.SFX && SFX.win(); setTimeout(() => STICKERS.sound(st.id), 650);
+    if (st.r >= 3 || n === 1) confetti();
+    const close = (toAlbum) => { d.remove(); revealQ.shift(); if (toAlbum) go('#/album'); if (revealQ.length) setTimeout(showReveal, 300); };
+    d.querySelector('[data-r=ok]').onclick = () => close(false);
+    d.querySelector('[data-r=album]').onclick = () => close(true);
+  }
+
+  // ---------------- answers: objective & subjective ----------------
+  const OBJ_RE = /Antara berikut|Which of the following|Pilih perkataan|Choose the correct words|Nombor manakah|Which number is|Bentuk 3D manakah|Which 3D shape has/;
+  const normTxt = (s) => String(s).toLowerCase().replace(/<[^>]+>/g, '').replace(/&thinsp;|\u2009/g, '').replace(/\s+/g, ' ').trim();
+  const gcdN = (a, b) => (b ? gcdN(b, a % b) : a);
+  function numVal(s) {
+    s = normTxt(s).replace(/^rm\s*/, '').replace(/^jam\s*/, '').replace(/\s*hours?$/, '');
+    s = s.replace(/\s*(cm²|cm³|cm2|cm3|mm|cm|km|kg|mℓ|ml|ℓ|l|g|m|minit|minutes?|min|hari|days?|bulan|months?|tahun|years?|unit|units|°|%|sen|minggu|weeks?)$/, '');
+    const mixed = s.match(/^(\d+)\s+(\d+)\/(\d+)$/); if (mixed) return +mixed[1] + mixed[2] / mixed[3];
+    const fr = s.match(/^(\d+)\/(\d+)$/); if (fr) return fr[1] / fr[2];
+    const c = s.replace(/(\d)[\s,](?=\d{3}(\D|$))/g, '$1');
+    return /^\d+(\.\d+)?$/.test(c) ? +c : null;
+  }
+  function checkAns(q, input) {
+    const a = q.answer, u = String(input ?? '').trim();
+    if (!u) return false;
+    const na = normTxt(a), nu = normTxt(u);
+    if (na === nu) return true;
+    const ca = na.replace(/[\s()]/g, ''), cu = nu.replace(/[\s()]/g, '');
+    if (ca === cu) return true;
+    if (/\d:\d\d/.test(na) && ca === cu.replace(/(\d)\.(\d\d)/, '$1:$2')) return true;
+    if (/baki|remainder/.test(na)) { const rem = (s) => s.replace(/baki|remainder|rem|r|b/, 'r'); if (rem(ca) === rem(cu)) return true; }
+    if (!/\d/.test(ca) && cu.length >= 3 && (ca === 'sudut' + cu || ca === cu + 'angle')) return true;
+    if (/\//.test(na)) { // fractions must be in simplest form like the scheme
+      const m = cu.match(/(\d+)\/(\d+)$/); if (m && gcdN(+m[1], +m[2]) !== 1) return false;
+    }
+    const unitOfStr = (s) => { const m = normTxt(s).match(/\d\s*(cm²|cm³|cm2|cm3|mm|cm|km|kg|mℓ|ml|ℓ|l|g|m|°|%)$/); return m ? m[1].replace('cm2', 'cm²').replace('cm3', 'cm³').replace('ml', 'mℓ').replace(/^l$/, 'ℓ') : ''; };
+    const ua = unitOfStr(a), uu = unitOfStr(u);
+    if (ua && uu && ua !== uu) return false; // wrong unit (e.g. cm instead of cm²)
+    const va = numVal(a), vu = numVal(u);
+    if (va !== null && vu !== null) {
+      if (Math.abs(va - vu) < 1e-9) return true;
+      if (/sen$/.test(na) && /^rm/.test(nu) && Math.abs(va - vu * 100) < 1e-6) return true;
+    }
+    const digs = (s) => (s.match(/\d+(\.\d+)?/g) || []).join(',');
+    if (/(jam|hour|minit|min)/.test(na) && digs(na) && digs(na) === digs(nu)) return true;
+    return false;
+  }
+  const isRight = (q, pick) => (pick === undefined || pick === null || pick === '' ? false : q.subj ? checkAns(q, pick) : q.choices[pick] === q.answer);
+  const shownPick = (q, pick) => (pick === undefined || pick === null || pick === '' ? '—' : q.subj ? esc(pick) : math(q.choices[pick]));
+  const marksOf = (q) => (q.subj ? (q.kbat ? 3 : q.steps.length >= 3 ? 2 : 1) : 1);
+  function subjAffix(q) {
+    const a = q.answer;
+    let pre = '', suf = '';
+    if (/^RM/.test(a)) pre = 'RM';
+    const m = a.match(/^[\d\s.\/]+\s?(cm²|cm³|cm|mm|km|kg|g|mℓ|ℓ|m|°|%)$/); if (m) suf = m[1];
+    let hint = L('Tulis jawapan anda', 'Type your answer');
+    if (/\//.test(a)) hint = L('contoh: 3/4 atau 1 1/2 (bentuk termudah)', 'e.g. 3/4 or 1 1/2 (simplest form)');
+    else if (/^\(\d/.test(a)) hint = L('contoh: (3, 4)', 'e.g. (3, 4)');
+    else if (/\d : \d/.test(a)) hint = L('contoh: 2 : 3', 'e.g. 2 : 3');
+    else if (/baki|remainder/.test(a)) hint = L('contoh: 7 baki 1', 'e.g. 7 remainder 1');
+    else if (/\d:\d\d/.test(a)) hint = /pagi|petang|malam|tengah|a\.m\.|p\.m\./.test(a) ? L('contoh: 3:45 petang', 'e.g. 3:45 p.m.') : L('contoh: 3:45', 'e.g. 3:45');
+    else if (/(jam|hours).*\d/.test(a)) hint = L('contoh: 2 jam 15 minit', 'e.g. 2 hours 15 minutes');
+    else if (/^\d{4}$/.test(a)) hint = L('4 digit, contoh: 1545', '4 digits, e.g. 1545');
+    else if (!/\d/.test(a)) hint = L('Tulis dalam perkataan', 'Answer in words');
+    return { pre, suf, hint, numeric: /^[\d\s.]+$/.test(a.replace(/^RM/, '').replace(/\s?(cm²|cm³|cm|mm|km|kg|g|mℓ|ℓ|m|°|%)$/, '')) };
+  }
+
+  // ---------------- question generation ----------------
+  function genOne(t, unit, mode = 'all', subj = false) {
+    let gens = unit.gens.filter((g) => g[2] > 0 || mode === 'kbat');
+    if (mode === 'nokbat') gens = gens.filter((g) => !g[0].startsWith('kbat'));
+    if (mode === 'kbat') gens = unit.gens.filter((g) => g[0].startsWith('kbat'));
+    if (!gens.length) gens = unit.gens;
+    let q, tries = 0;
+    do {
+      const tot = gens.reduce((a, g) => a + (g[2] || 1), 0);
+      let r = R.r() * tot, pick = gens[0];
+      for (const g of gens) { r -= g[2] || 1; if (r <= 0) { pick = g; break; } }
+      q = G[pick[0]](pick[1]);
+      q.gen = pick[0];
+      q.objOnly = q.objOnly || OBJ_RE.test(q.q);
+      tries++;
+    } while (subj && q.objOnly && tries < 25);
+    q.unit = unit.id; q.unitTitle = unit.title; q.kbat = !!q.kbat || q.gen.startsWith('kbat');
+    q.subj = subj && !q.objOnly;
+    return q;
+  }
+  function genSet(t, unitIds, n, kbatShare = 0.2, subj = false) {
+    const units = unitIds.map((id) => unitOf(t, id)).filter(Boolean);
+    const out = [], seen = new Set();
+    let guard = 0;
+    for (let i = 0; out.length < n && guard < n * 30; guard++) {
+      const u = units[i % units.length];
+      const wantK = u.id === 'kbat' || (kbatShare > 0 && (i + 1) % Math.round(1 / kbatShare) === 0);
+      let q;
+      try { q = genOne(t, u, u.id === 'kbat' || wantK ? 'kbat' : 'nokbat', subj); } catch (e) { console.warn(e); continue; }
+      const key = q.q.replace(/<svg[\s\S]*?<\/svg>/g, '') + q.answer;
+      if (seen.has(key) && guard < n * 20) continue;
+      seen.add(key); out.push(q); i++;
+    }
+    return out;
+  }
+  // test code: <tahun>-<n>-<K|B><O|S|C>-<seed>   K = with KBAT, B = without; O objective, S subjective, C mixed (A + B)
+  function makeCode(t, n, kbat, kind = 'O') { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += a[Math.floor(Math.random() * a.length)]; return `${t}-${n}-${kbat ? 'K' : 'B'}${kind === 'O' ? '' : kind}-${s}`; }
+  function parseCode(code) {
+    const m = String(code).trim().toUpperCase().match(/^([1-6])-(\d{1,2})-([KB])([OSC])?-([A-Z0-9]{3,8})$/);
+    if (!m) return null; const n = +m[2]; if (n < 5 || n > 40) return null;
+    return { t: +m[1], n, kbat: m[3] === 'K', kind: m[4] || 'O', code: m[0] };
+  }
+  function genTest(code, unitIds) {
+    const c = parseCode(code); if (!c) return null;
+    const ids = unitIds || C[c.t].units.filter((u) => u.id !== 'kbat').map((u) => u.id);
+    R.seed(c.code + '|' + ids.join(','));
+    const ks = c.kbat ? 0.2 : 0;
+    let qs;
+    if (c.kind === 'C') { const nA = Math.ceil(c.n * 0.6); qs = [...R.shuffle(genSet(c.t, ids, nA, ks, false)), ...R.shuffle(genSet(c.t, ids, c.n - nA, ks, true))]; }
+    else qs = R.shuffle(genSet(c.t, ids, c.n, ks, c.kind === 'S'));
+    R.seed(null);
+    return { ...c, qs };
+  }
+  const kindLabel = (k) => ({ O: L('Objektif', 'Objective'), S: L('Subjektif', 'Subjective'), C: L('Campuran (A + B)', 'Mixed (A + B)') }[k]);
+
+  // ---------------- layout ----------------
+  function shell(inner, active = '') {
+    const p = S.p;
+    const nav = [['#/', '🏠', L('Utama', 'Home')], ['#/main', '🎮', L('Main', 'Games')], ['#/album', '🐾', L('Album', 'Album')], ['#/ujian', '📝', L('Ujian', 'Tests')], ['#/cetak', '🖨️', L('Cetak', 'Print')], ['#/laporan', '📈', L('Laporan', 'Report')], ['#/profil', '👤', L('Profil', 'Profile')]];
+    const navB = nav.filter((n) => n[0] !== '#/cetak');
+    const en = window.LANG() === 'en';
+    return `
+    <header class="top">
+      <a class="brand" href="#/"><span class="logo">✦</span><span>${esc(CFG.appName || 'MateMagik')}</span></a>
+      <nav class="topnav">${nav.map(([h, i, l]) => `<a href="${h}" class="${active === h ? 'on' : ''}">${i} <span>${l}</span></a>`).join('')}</nav>
+      <div class="stats">
+        <div class="langsw" role="group" aria-label="Bahasa / Language"><button data-act="lang" data-l="ms" class="${en ? '' : 'on'}">BM</button><button data-act="lang" data-l="en" class="${en ? 'on' : ''}">EN</button></div>
+        <span class="pill" title="XP">⭐ ${p.xp}</span>
+        <span class="pill" title="${L('Hari berturut-turut', 'Day streak')}">🔥 ${p.streak.count || 0}</span>
+        ${S.deferredInstall ? `<button class="pill install" data-act="install">⬇ ${L('Pasang app', 'Install app')}</button>` : ''}
+      </div>
+    </header>
+    <main class="wrap">${inner}</main>
+    <nav class="bottomnav">${navB.map(([h, i, l]) => `<a href="${h}" class="${active === h ? 'on' : ''}"><b>${i}</b>${l}</a>`).join('')}</nav>`;
+  }
+  const tahunTabs = (t, base) => `<div class="tahun-tabs">${[1, 2, 3, 4, 5, 6].map((k) => `<a href="${base}${k}" class="tt c${k} ${k === t ? 'on' : ''}">${L('Tahun', 'Year')} ${k}</a>`).join('')}</div>`;
+  function unitProg(t, id) { const u = S.p.units[`${t}-${id}`]; return u ? { n: u.n, c: u.c, best: u.best || 0, pct: pct(u.c, u.n) } : { n: 0, c: 0, best: 0, pct: 0 }; }
+  const stars = (best) => (best >= 90 ? '⭐⭐⭐' : best >= 70 ? '⭐⭐☆' : best >= 40 ? '⭐☆☆' : '☆☆☆');
+  const T = (t) => `${L('Tahun', 'Year')} ${t}`;
+
+  // ---------------- views ----------------
+  function viewLogin() {
+    const known = Store.list().map((e) => Store.get(e)).filter((p) => p && !p.owner);
+    const tab = S.loginTab || (Sync.enabled ? 'masuk' : 'daftar');
+    const offline = !Sync.enabled ? `<div class="notice">⚙️ ${L('Akaun awan belum disambungkan oleh pentadbir app (Firebase belum diisi dalam config.js). Buat masa ini, sila guna <b>Tetamu</b>.', 'Cloud accounts are not connected yet (Firebase is not set in config.js). For now, please use <b>Guest</b>.')}</div>` : '';
+    const dis = Sync.enabled ? '' : 'disabled';
+    const en = window.LANG() === 'en';
+    return `<div class="login">
+      <div class="login-card">
+        <div class="langsw center" role="group"><button data-act="lang" data-l="ms" class="${en ? '' : 'on'}">Bahasa Melayu</button><button data-act="lang" data-l="en" class="${en ? 'on' : ''}">English</button></div>
+        <div class="hero-mark">✦</div>
+        <h1>${esc(CFG.appName || 'MateMagik')}</h1>
+        <p class="sub">${L('Nota · Latihan · Ujian Rawak · KBAT · Permainan<br>Matematik KSSR Tahun 1 – 6', 'Notes · Practice · Random Tests · HOTS · Games<br>KSSR Mathematics Year 1 – 6')}</p>
+        <div class="authtabs">${[['masuk', '🔑 ' + L('Log Masuk', 'Log In')], ['daftar', '✨ ' + L('Daftar', 'Sign Up')], ['tetamu', '👤 ' + L('Tetamu', 'Guest')]].map(([k, l]) => `<button data-act="atab" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
+        ${tab === 'masuk' ? `${offline}<form id="signinForm" autocomplete="on">
+          <label>${L('E-mel ibu bapa / murid', 'Parent / pupil email')}<input type="email" name="email" required autocomplete="email" placeholder="nama@gmail.com"></label>
+          <label>${L('Kata laluan', 'Password')}<input type="password" name="pw" required minlength="6" autocomplete="current-password"></label>
+          <button class="btn big primary" type="submit" ${dis}>${L('Log Masuk', 'Log In')} ☁️</button>
+          <p class="fine"><a href="#" data-act="forgot">${L('Lupa kata laluan?', 'Forgot password?')}</a> · ${L('Belum ada akaun?', 'No account yet?')} <a href="#" data-act="atab" data-t="daftar">${L('Daftar', 'Sign up')}</a></p>
+          <div id="authErr" class="err"></div></form>`
+        : tab === 'daftar' ? `${offline}<form id="signupForm" autocomplete="on">
+          ${S.upgrade ? `<div class="tahun-detect">☁️ ${L('Kemajuan tetamu anda akan dipindahkan ke akaun baharu.', 'Your guest progress will be moved into the new account.')}</div>` : ''}
+          <div class="formsec">1 · ${L('Akaun ibu bapa', 'Parent account')}</div>
+          <label>${L('E-mel', 'Email')}<input type="email" name="email" required autocomplete="email" placeholder="nama@gmail.com"></label>
+          <label>${L('Kata laluan (sekurang-kurangnya 6 aksara)', 'Password (at least 6 characters)')}<input type="password" name="pw" required minlength="6" autocomplete="new-password"></label>
+          <label>${L('Ulang kata laluan', 'Repeat password')}<input type="password" name="pw2" required minlength="6" autocomplete="new-password"></label>
+          ${S.upgrade ? '' : `<div class="formsec">2 · ${L('Maklumat murid', 'Pupil details')}</div>
+          <label>${L('Nama murid', 'Pupil\'s name')}<input name="name" required maxlength="40" placeholder="${L('cth: Aisyah binti Amirul', 'e.g. Aisyah binti Amirul')}"></label>
+          ${dobPicker('')}
+          <div class="tahun-detect" id="tahunDetect"></div>
+          <label>${L('Tahun', 'Year')}<select name="tahun"><option value="auto">${L('Automatik (ikut umur)', 'Automatic (by age)')}</option>${[1, 2, 3, 4, 5, 6].map((t) => `<option value="${t}">${T(t)}</option>`).join('')}</select></label>`}
+          <button class="btn big primary" type="submit" ${dis}>${L('Daftar & Mula Belajar', 'Sign Up & Start Learning')} ✨</button>
+          <p class="fine">${L('Anak lain boleh ditambah kemudian. Kemajuan diikuti di app Android, laman web dan peranti lain.', 'More children can be added later. Progress follows you to the Android app, the website and other devices.')}</p>
+          <div id="authErr" class="err"></div></form>`
+        : `<form id="loginForm" autocomplete="off">
+          <label>${L('Nama murid', 'Pupil\'s name')}<input name="name" required maxlength="40" placeholder="${L('cth: Aisyah binti Amirul', 'e.g. Aisyah binti Amirul')}"></label>
+          ${dobPicker('')}
+          <div class="tahun-detect" id="tahunDetect"></div>
+          <label>${L('Tahun', 'Year')}<select name="tahun"><option value="auto">${L('Automatik (ikut umur)', 'Automatic (by age)')}</option>${[1, 2, 3, 4, 5, 6].map((t) => `<option value="${t}">${T(t)}</option>`).join('')}</select></label>
+          <button class="btn big primary" type="submit">${L('Main sebagai Tetamu 🚀', 'Play as Guest 🚀')}</button>
+          <p class="fine">${L('Tetamu: kemajuan disimpan dalam peranti ini sahaja.', 'Guest: progress is saved on this device only.')}${Sync.enabled ? ' ' + L('Daftar akaun untuk menyimpannya di awan.', 'Sign up to keep it in the cloud.') : ''}</p>
+          <div id="loginErr" class="err"></div>
+        </form>
+        ${known.length ? `<div class="known"><div class="fine">${L('Tetamu pada peranti ini:', 'Guests on this device:')}</div>${known.map((k) => `<button class="chip" data-act="switch" data-id="${esc(k.id)}">👤 ${esc(k.name)} · T${syncTahun(k).tahun}</button>`).join('')}</div>` : ''}`}
+      </div></div>`;
+  }
+
+  async function loadChildren() {
+    const uid = Sync.user && Sync.user.uid; if (!uid) return [];
+    const local = Store.list().map((id) => Store.get(id)).filter((p) => p && p.owner === uid);
+    let remote = [];
+    try { remote = await Sync.listProfiles(); } catch (e) { toast('⚠️ ' + esc(e.message)); }
+    const map = new Map(); local.forEach((p) => map.set(p.id, p)); remote.forEach((r) => map.set(r.id, Sync.merge(map.get(r.id), r)));
+    return [...map.values()].map(syncTahun).sort((a, b) => String(a.name).localeCompare(b.name));
+  }
+  function viewChildren() {
+    const kids = S.kids || [];
+    return `<div class="login"><div class="login-card wide">
+      <div class="hero-mark">👨‍👩‍👧</div>
+      <h1>${L('Pilih Murid', 'Choose a Pupil')}</h1>
+      <p class="sub">☁️ ${esc(Sync.user ? Sync.user.email : '')}</p>
+      ${S.kidsLoading ? `<p class="fine">${L('Memuatkan…', 'Loading…')}</p>` : kids.length ? `<div class="kids">${kids.map((k) => `<button class="kid" data-act="pickkid" data-id="${esc(k.id)}"><b>${esc(k.name)}</b><span>${T(k.tahun)} · ⭐ ${k.xp || 0}</span></button>`).join('')}</div>` : `<p class="fine">${L('Belum ada murid dalam akaun ini. Tambah anak anda di bawah.', 'No pupils in this account yet. Add your child below.')}</p>`}
+      <details class="linkbox" ${kids.length ? '' : 'open'}><summary>➕ ${L('Tambah anak / murid', 'Add a child / pupil')}</summary>
+        <form id="childForm" autocomplete="off">
+          <label>${L('Nama murid', 'Pupil\'s name')}<input name="name" required maxlength="40"></label>
+          ${dobPicker('')}
+          <div class="tahun-detect" id="tahunDetect"></div>
+          <label>${L('Tahun', 'Year')}<select name="tahun"><option value="auto">${L('Automatik (ikut umur)', 'Automatic (by age)')}</option>${[1, 2, 3, 4, 5, 6].map((t) => `<option value="${t}">${T(t)}</option>`).join('')}</select></label>
+          <button class="btn primary" type="submit">${L('Tambah', 'Add')}</button><div id="childErr" class="err"></div>
+        </form></details>
+      <div class="actions-row center"><button class="btn ghost" data-act="logout">🚪 ${L('Log keluar', 'Log out')}</button></div>
+    </div></div>`;
+  }
+  async function openChildren() {
+    S.p = null; Store.clearCurrent(); S.kidsLoading = true; S.kids = [];
+    go('#/anak'); render();
+    S.kids = await loadChildren(); S.kidsLoading = false;
+    if (location.hash === '#/anak') render();
+  }
+
+  function viewHome(t) {
+    t = t || S.p.tahun;
+    const units = C[t].units;
+    const done = units.filter((u) => unitProg(t, u.id).n > 0).length;
+    const lastTest = S.p.tests.find((x) => x.t === t);
+    const h = new Date().getHours();
+    const greet = h < 12 ? L('Selamat pagi', 'Good morning') : h < 19 ? L('Selamat petang', 'Good afternoon') : L('Selamat malam', 'Good evening');
+    return shell(`
+      <section class="hello">
+        <div><h2>${greet}, ${esc(S.p.name || L('kawan', 'friend'))}! 👋</h2>
+        <p>${L('Tahap', 'Level')} ${level(S.p.xp)} · ${L(`${done}/${units.length} topik Tahun ${t} sudah dicuba`, `${done}/${units.length} Year ${t} topics tried`)}${lastTest ? ` · ${L('Ujian terakhir', 'Last test')}: <b>${pct(lastTest.score, lastTest.n)}%</b>` : ''}</p></div>
+        <div class="hello-actions">
+          <a class="btn primary" href="#/ujian?t=${t}">📝 ${L('Ujian Rawak', 'Random Test')}</a>
+          <a class="btn dark" href="#/latihan/${t}/kbat">🧠 ${L('Cabaran KBAT', 'HOTS Challenge')}</a>
+          <a class="btn game-btn" href="#/main?t=${t}">🎮 ${L('Jom Main!', 'Play!')}</a>
+          <a class="btn album-btn" href="#/album">🐾 ${Object.keys(S.p.stickers || {}).length}/${STICKERS.list.length}</a>
+        </div>
+      </section>
+      ${(() => { const st = certStatus(t); return `<a class="certstrip ${st.cert ? 'earned' : ''}" href="#/sijil"><span>${st.cert ? '🎓' : '🏁'}</span><div><b>${st.cert ? L(`Sijil Tahun ${t} diperoleh!`, `Year ${t} certificate earned!`) : L(`Menuju Sijil Tamat Tahun ${t}`, `Road to the Year ${t} Certificate`)}</b><div class="ubar"><i style="width:${st.cert ? 100 : Math.round(((st.passed + (st.testOk ? 1 : 0)) / (st.total + 1)) * 100)}%"></i></div><small>${st.cert ? L('Ketik untuk lihat & cetak', 'Tap to view & print') : L(`${st.passed}/${st.total} topik ≥ ${CERT_PASS}% · ujian ${st.testOk ? '✅' : '⬜'}`, `${st.passed}/${st.total} topics ≥ ${CERT_PASS}% · test ${st.testOk ? '✅' : '⬜'}`)}</small></div></a>`; })()}
+      ${tahunTabs(t, '#/tahun/')}
+      <section class="units">
+        ${units.map((u) => { const pr = unitProg(t, u.id); return `
+          <a class="unit ${u.id === 'kbat' ? 'unit-kbat' : ''}" href="#/unit/${t}/${u.id}" style="--uc:${u.color}">
+            <span class="uicon">${u.icon}</span>
+            <span class="utitle">${u.title}</span>
+            <span class="ustars">${stars(pr.best)}</span>
+            <span class="ubar"><i style="width:${pr.best}%"></i></span>
+            <span class="umeta">${pr.n ? L(`${pr.n} soalan · ${pr.pct}% betul`, `${pr.n} questions · ${pr.pct}% correct`) : L('Belum dicuba', 'Not tried yet')}</span>
+          </a>`; }).join('')}
+      </section>`, '#/');
+  }
+
+  function viewUnit(t, id) {
+    const u = unitOf(t, id); if (!u) return viewHome(t);
+    const pr = unitProg(t, id);
+    return shell(`
+      <div class="crumbs"><a href="#/tahun/${t}">${T(t)}</a> › ${u.title}</div>
+      <section class="unit-head" style="--uc:${u.color}">
+        <span class="uicon big">${u.icon}</span>
+        <div><h2>${u.title}</h2><p>${stars(pr.best)} &nbsp; ${L(`Skor terbaik ${pr.best}% · ${pr.n} soalan dijawab`, `Best score ${pr.best}% · ${pr.n} questions answered`)}</p></div>
+      </section>
+      <div class="actions-row">
+        <a class="btn primary" href="#/latihan/${t}/${id}">✏️ ${L('Latihan Objektif', 'Objective Practice')}</a>
+        <a class="btn" href="#/latihan/${t}/${id}?m=s">✍️ ${L('Latihan Subjektif', 'Subjective Practice')}</a>
+        ${id !== 'kbat' ? `<a class="btn dark" href="#/latihan/${t}/${id}?k=1">🧠 KBAT</a>` : ''}
+        <button class="btn" data-act="print-notes" data-t="${t}" data-id="${id}">🖨️ ${L('Cetak Nota', 'Print Notes')}</button>
+        <button class="btn" data-act="print-ws" data-t="${t}" data-id="${id}">📄 ${L('Cetak Lembaran Kerja', 'Print Worksheet')}</button>
+      </div>
+      <article class="notes">${math(u.notes())}</article>`, '#/');
+  }
+
+  // ----- practice -----
+  function startPractice(t, id, kbatOnly, subj) {
+    const u = unitOf(t, id);
+    const qs = [], seen = new Set();
+    let g = 0, lastGen = '';
+    while (qs.length < 10 && g++ < 300) {
+      const q = genOne(t, u, kbatOnly || id === 'kbat' ? 'kbat' : 'all', subj);
+      const k = q.q.replace(/<svg[\s\S]*?<\/svg>/g, '') + q.answer;
+      if (seen.has(k) && g < 250) continue;
+      if (q.gen === lastGen && u.gens.length > 2 && R.chance(0.6) && g < 200) continue; // spread question types
+      seen.add(k); lastGen = q.gen; qs.push(q);
+    }
+    S.session = { t, id, kbatOnly, subj, qs, i: 0, picks: [], correct: 0, start: Date.now(), lang: window.LANG() };
+  }
+  function practiceHref(s, subj = s.subj) { const ps = []; if (s.kbatOnly) ps.push('k=1'); if (subj) ps.push('m=s'); return `#/latihan/${s.t}/${s.id}${ps.length ? '?' + ps.join('&') : ''}`; }
+  function viewPractice() {
+    const s = S.session, u = unitOf(s.t, s.id);
+    if (s.i >= s.qs.length) return viewPracticeDone();
+    const q = s.qs[s.i], picked = s.picks[s.i];
+    const answered = picked !== undefined;
+    const ok = answered && isRight(q, picked);
+    return shell(`
+      <div class="crumbs"><a href="#/unit/${s.t}/${s.id}">‹ ${u.title}</a></div>
+      <div class="modesw"><a href="${practiceHref(s, false)}" class="${s.subj ? '' : 'on'}">✏️ ${L('Objektif', 'Objective')}</a><a href="${practiceHref(s, true)}" class="${s.subj ? 'on' : ''}">✍️ ${L('Subjektif', 'Subjective')}</a></div>
+      <div class="progress"><i style="width:${(s.i / s.qs.length) * 100}%"></i></div>
+      <div class="qcard ${answered ? (ok ? 'is-ok' : 'is-bad') : ''}">
+        <div class="qmeta"><span>${L('Soalan', 'Question')} ${s.i + 1} / ${s.qs.length}</span>${q.kbat ? '<span class="tag kbat">🧠 KBAT</span>' : ''}<span class="tag">${q.subj ? '✍️ ' + L('Subjektif', 'Subjective') + ` · ${marksOf(q)} ${L('markah', 'marks')}` : '✏️ ' + L('Objektif', 'Objective')}</span></div>
+        <div class="qtext">${math(q.q)}</div>
+        ${q.subj ? subjBox(q, picked, answered, 'subjForm') : `<div class="choices">${q.choices.map((c, i) => {
+          let cls = '';
+          if (answered) { if (c === q.answer) cls = 'right'; else if (i === picked) cls = 'wrong'; else cls = 'dim'; }
+          return `<button class="choice ${cls}" data-act="pick" data-i="${i}" ${answered ? 'disabled' : ''}><span class="lbl">${LET[i]}</span><span>${math(c)}</span></button>`;
+        }).join('')}</div>`}
+        ${answered ? feedback(q, ok, picked) : ''}
+      </div>
+      ${answered ? `<div class="actions-row center"><button class="btn primary big" data-act="next">${s.i + 1 < s.qs.length ? L('Seterusnya ➜', 'Next ➜') : L('Lihat keputusan 🏁', 'See results 🏁')}</button></div>` : ''}
+    `, '#/');
+  }
+  function subjBox(q, val, locked, formId) {
+    const a = subjAffix(q);
+    return `<form class="subj" id="${formId}" autocomplete="off">
+      <div class="subj-row">${a.pre ? `<span class="affix">${a.pre}</span>` : ''}<input name="ans" ${a.numeric ? 'inputmode="decimal"' : ''} value="${esc(val ?? '')}" ${locked ? 'disabled' : ''} placeholder="${esc(a.hint)}" aria-label="${L('Jawapan', 'Answer')}">${a.suf ? `<span class="affix">${a.suf}</span>` : ''}
+      ${formId === 'subjForm' && !locked ? `<button class="btn primary" type="submit">${L('Semak ✔', 'Check ✔')}</button>` : ''}</div>
+      <div class="fine">${esc(a.hint)} · ${L('Tunjukkan jalan kerja di kertas!', 'Show your working on paper!')}</div></form>`;
+  }
+  function feedback(q, ok, picked) {
+    const praise = [L('🎉 Betul! Hebat!', '🎉 Correct! Great!'), L('✅ Tepat sekali!', '✅ Spot on!'), L('🌟 Bagus!', '🌟 Well done!'), L('👏 Syabas!', '👏 Excellent!')];
+    return `<div class="feedback ${ok ? 'ok' : 'bad'}">
+      <div class="fb-title">${ok ? praise[Math.floor(Math.random() * praise.length)] : `💪 ${L('Belum tepat.', 'Not quite.')} ${q.subj ? `${L('Jawapan anda', 'Your answer')}: ${shownPick(q, picked)} · ` : ''}${L('Jawapan', 'Answer')}: <b>${math(q.answer)}</b>`}</div>
+      ${scheme(q)}
+    </div>`;
+  }
+  function scheme(q) {
+    const marks = marksOf(q), steps = q.steps;
+    const tags = steps.map(() => '');
+    if (q.subj) { tags[steps.length - 1] = 'N1'; let k = marks - 1; for (let i = steps.length - 2; i >= 0 && k > 0; i--, k--) tags[i] = 'K1'; }
+    return `<div class="scheme"><div class="scheme-t">📋 ${L('Skema jawapan · Langkah kerja', 'Answer scheme · Working steps')}${q.subj ? ` · ${marks} ${L('markah', 'marks')}` : ''}</div><ol>${steps.map((s, i) => `<li>${math(s)}${tags[i] ? ` <span class="mk">${tags[i]}</span>` : ''}</li>`).join('')}</ol>${q.subj ? `<div class="fine">${L('K1 = markah kaedah · N1 = markah jawapan', 'K1 = method mark · N1 = answer mark')}</div>` : ''}</div>`;
+  }
+  function viewPracticeDone() {
+    const s = S.session, u = unitOf(s.t, s.id), sc = pct(s.correct, s.qs.length);
+    return shell(`
+      <section class="result">
+        <div class="big-score ${sc >= 80 ? 'great' : sc >= 50 ? 'ok' : 'low'}">${sc}%</div>
+        <h2>${sc >= 90 ? L('Cemerlang! 🏆', 'Excellent! 🏆') : sc >= 70 ? L('Bagus! 🌟', 'Great! 🌟') : sc >= 50 ? L('Boleh tahan! 👍', 'Good effort! 👍') : L('Jangan putus asa! 💪', 'Keep going! 💪')}</h2>
+        <p>${L(`${s.correct} daripada ${s.qs.length} betul`, `${s.correct} out of ${s.qs.length} correct`)} · ${u.title} · +${s.correct * 10 + s.qs.length * 2} ⭐</p>
+        <div class="stars-big">${stars(sc)}</div>
+        <div class="actions-row center">
+          <button class="btn primary" data-act="again">🔁 ${L('Set soalan baharu', 'New set of questions')}</button>
+          <button class="btn" data-act="again" data-subj="${s.subj ? '0' : '1'}">${s.subj ? '✏️ ' + L('Cuba objektif', 'Try objective') : '✍️ ' + L('Cuba subjektif', 'Try subjective')}</button>
+          <a class="btn" href="#/unit/${s.t}/${s.id}">📖 ${L('Baca nota', 'Read notes')}</a>
+          <button class="btn" data-act="print-session">🖨️ ${L('Cetak soalan + skema', 'Print questions + scheme')}</button>
+        </div>
+      </section>
+      <h3 class="sec">${L('Semakan jawapan', 'Answer review')}</h3>
+      ${reviewList(s.qs, s.picks)}`, '#/');
+  }
+  function reviewList(qs, picks) {
+    return `<div class="review">${qs.map((q, i) => {
+      const p = picks[i], ok = isRight(q, p);
+      return `<details class="rv ${ok ? 'ok' : 'bad'}"><summary><b>${i + 1}.</b> ${ok ? '✅' : '❌'} ${q.subj ? '✍️' : ''} <span>${math(q.q.replace(/<div class="visbox">[\s\S]*?<\/div>/g, ' [' + L('rajah', 'diagram') + '] ').replace(/<[^>]+>/g, ' ').slice(0, 110))}…</span></summary>
+        <div class="qtext">${math(q.q)}</div>
+        <p>${L('Jawapan anda', 'Your answer')}: <b>${shownPick(q, p)}</b> · ${L('Jawapan betul', 'Correct answer')}: <b>${math(q.answer)}</b></p>${scheme(q)}</details>`;
+    }).join('')}</div>`;
+  }
+  function recordPractice() {
+    const s = S.session, key = `${s.t}-${s.id}`;
+    const u = S.p.units[key] || { n: 0, c: 0, best: 0 };
+    u.n += s.qs.length; u.c += s.correct; u.best = Math.max(u.best || 0, pct(s.correct, s.qs.length)); u.last = Date.now();
+    S.p.units[key] = u;
+    S.p.xp += s.correct * 10 + s.qs.length * 2;
+    touchStreak(); Store.put(S.p);
+    const sc = pct(s.correct, s.qs.length);
+    if (sc >= 80) award(sc === 100 ? 1 : 0, L(`Lulus latihan ${sc}%`, `Passed practice with ${sc}%`));
+    checkCert(s.t);
+  }
+
+  // ----- test -----
+  const kindSelect = (sel = 'O') => `<label>${L('Jenis soalan', 'Question type')}<select name="kind"><option value="O" ${sel === 'O' ? 'selected' : ''}>✏️ ${kindLabel('O')}</option><option value="S" ${sel === 'S' ? 'selected' : ''}>✍️ ${kindLabel('S')}</option><option value="C" ${sel === 'C' ? 'selected' : ''}>📑 ${kindLabel('C')}</option></select></label>`;
+  function viewTestSetup(params) {
+    const t = +(params.get('t') || S.p.tahun);
+    return shell(`
+      <h2 class="page-t">📝 ${L('Ujian Rawak', 'Random Test')}</h2>
+      <p class="lead">${L('Soalan dijana secara rawak daripada semua topik — setiap ujian berbeza. Setiap ujian ada <b>kod set</b>: kongsi kod dengan rakan atau murid untuk mendapat kertas yang <b>sama</b>.', 'Questions are generated at random from every topic — every test is different. Each test has a <b>set code</b>: share it so others get the <b>same</b> paper.')}</p>
+      <div class="grid2">
+        <form class="card" id="testForm">
+          <h3>${L('Ujian baharu', 'New test')}</h3>
+          <label>${L('Tahun', 'Year')}<select name="t">${[1, 2, 3, 4, 5, 6].map((k) => `<option ${k === t ? 'selected' : ''} value="${k}">${T(k)}</option>`).join('')}</select></label>
+          <label>${L('Bilangan soalan', 'Number of questions')}<select name="n"><option>10</option><option selected>20</option><option>30</option><option>40</option></select></label>
+          ${kindSelect('O')}
+          <label class="check"><input type="checkbox" name="kbat" checked> ${L('Sertakan soalan KBAT (≈20%)', 'Include HOTS questions (≈20%)')}</label>
+          <label class="check"><input type="checkbox" name="timer" checked> ${L('Pemasa', 'Timer')}</label>
+          <button class="btn primary big" type="submit">${L('Mula Ujian ⏱️', 'Start Test ⏱️')}</button>
+          <p class="fine">${L('Objektif: pilih A–D. Subjektif: tulis jawapan sendiri. Campuran: Bahagian A objektif + Bahagian B subjektif.', 'Objective: choose A–D. Subjective: write your own answer. Mixed: Section A objective + Section B subjective.')}</p>
+        </form>
+        <form class="card" id="codeForm">
+          <h3>${L('Ada kod set?', 'Have a set code?')}</h3>
+          <p class="fine">${L('Contoh', 'Example')}: <code>4-20-K-7QX2P</code> · <code>5-20-KC-AB3CD</code></p>
+          <label>${L('Kod set', 'Set code')}<input name="code" required placeholder="T-N-K-XXXXX" style="text-transform:uppercase"></label>
+          <label class="check"><input type="checkbox" name="timer" checked> ${L('Pemasa', 'Timer')}</label>
+          <button class="btn dark big" type="submit">${L('Buka Kertas 🔑', 'Open Paper 🔑')}</button>
+        </form>
+      </div>`, '#/ujian');
+  }
+  function startTest(code, timer) {
+    const g = genTest(code); if (!g) { toast(L('Kod set tidak sah.', 'Invalid set code.')); return false; }
+    const secs = g.qs.reduce((a, q) => a + (q.subj ? 150 : 75), 0);
+    S.test = { ...g, picks: [], i: 0, start: Date.now(), limit: timer ? secs : 0, done: false, lang: window.LANG() };
+    return true;
+  }
+  const answeredCount = (Tt) => Tt.picks.filter((x) => x !== undefined && x !== '').length;
+  function viewTestRun() {
+    const Tt = S.test; if (!Tt) return viewTestSetup(new URLSearchParams());
+    const q = Tt.qs[Tt.i];
+    const firstB = Tt.kind === 'C' ? Tt.qs.findIndex((x) => x.subj) : -1;
+    const section = Tt.kind === 'C' ? (Tt.i < firstB || firstB < 0 ? L('Bahagian A · Objektif', 'Section A · Objective') : L('Bahagian B · Subjektif', 'Section B · Subjective')) : kindLabel(Tt.kind);
+    return shell(`
+      <div class="test-bar">
+        <span><b>${T(Tt.t)}</b> · ${section} · ${L('Kod', 'Code')} <code>${Tt.code}</code></span>
+        ${Tt.limit ? `<span class="timer" id="timer">⏱️ --:--</span>` : ''}
+        <span>${answeredCount(Tt)}/${Tt.n} ${L('dijawab', 'answered')}</span>
+      </div>
+      <div class="dots">${Tt.qs.map((qq, i) => `<button class="dot ${i === Tt.i ? 'cur' : ''} ${Tt.picks[i] !== undefined && Tt.picks[i] !== '' ? 'ans' : ''} ${qq.subj ? 'sb' : ''}" data-act="goto" data-i="${i}">${i + 1}</button>`).join('')}</div>
+      <div class="qcard">
+        <div class="qmeta"><span>${L('Soalan', 'Question')} ${Tt.i + 1} / ${Tt.n}</span>${q.kbat ? '<span class="tag kbat">🧠 KBAT</span>' : ''}<span class="tag">${esc(q.unitTitle)}</span>${q.subj ? `<span class="tag">✍️ ${marksOf(q)} ${L('markah', 'marks')}</span>` : ''}</div>
+        <div class="qtext">${math(q.q)}</div>
+        ${q.subj ? subjBox(q, Tt.picks[Tt.i], false, 'testSubj') : `<div class="choices">${q.choices.map((c, i) => `<button class="choice ${Tt.picks[Tt.i] === i ? 'sel' : ''}" data-act="tpick" data-i="${i}"><span class="lbl">${LET[i]}</span><span>${math(c)}</span></button>`).join('')}</div>`}
+      </div>
+      <div class="actions-row between">
+        <button class="btn" data-act="tprev" ${Tt.i === 0 ? 'disabled' : ''}>‹ ${L('Sebelum', 'Previous')}</button>
+        ${Tt.i < Tt.n - 1 ? `<button class="btn primary" data-act="tnext">${L('Seterusnya', 'Next')} ›</button>` : `<button class="btn primary" data-act="tsubmit">${L('Hantar', 'Submit')} ✔</button>`}
+      </div>
+      <div class="actions-row center"><button class="btn ghost" data-act="tsubmit">${L('Hantar sekarang', 'Submit now')}</button></div>`, '#/ujian');
+  }
+  function saveSubj() { const Tt = S.test; const f = $('#testSubj'); if (Tt && f && !Tt.done) Tt.picks[Tt.i] = f.ans.value.trim(); }
+  async function submitTest(auto) {
+    const Tt = S.test; if (!Tt || Tt.done) return;
+    saveSubj();
+    if (!auto) { const left = Tt.n - answeredCount(Tt); if (left > 0 && !(await ask(L(`Masih ada ${left} soalan belum dijawab. Hantar juga?`, `${left} question(s) are unanswered. Submit anyway?`), L('Hantar', 'Submit'), L('Sambung jawab', 'Keep going')))) return; if (Tt.done) return; }
+    Tt.done = true; clearInterval(S.tick);
+    let score = 0, marks = 0, maxMarks = 0; const byUnit = {};
+    Tt.qs.forEach((q, i) => { const ok = isRight(q, Tt.picks[i]); maxMarks += marksOf(q); if (ok) { score++; marks += marksOf(q); } const b = (byUnit[q.unit] = byUnit[q.unit] || [0, 0]); b[1]++; if (ok) b[0]++; });
+    Object.assign(Tt, { score, marks, maxMarks, dur: Math.round((Date.now() - Tt.start) / 1000) });
+    const rec = { id: Tt.code + '@' + Date.now(), code: Tt.code, t: Tt.t, n: Tt.n, score, marks, maxMarks, dur: Tt.dur, date: Date.now(), byUnit, picks: Tt.picks };
+    S.p.tests.unshift(rec); S.p.tests = S.p.tests.slice(0, 200);
+    Object.entries(byUnit).forEach(([uid, [c, n]]) => { const k = `${Tt.t}-${uid}`, u = S.p.units[k] || { n: 0, c: 0, best: 0 }; u.n += n; u.c += c; u.last = Date.now(); S.p.units[k] = u; });
+    S.p.xp += score * 12 + Tt.n * 2; touchStreak(); Store.put(S.p);
+    if (pct(marks, maxMarks) >= 80) confetti();
+    checkCert(Tt.t);
+    const tsc = pct(marks, maxMarks); if (tsc >= 70) award(tsc >= 90 ? 2 : 1, L(`Lulus ujian ${tsc}%`, `Passed the test with ${tsc}%`));
+    go('#/ujian/hasil');
+  }
+  const grade = (p) => (p >= 85 ? ['A', L('Cemerlang', 'Excellent')] : p >= 70 ? ['B', L('Kepujian', 'Very good')] : p >= 55 ? ['C', L('Baik', 'Good')] : p >= 40 ? ['D', L('Memuaskan', 'Satisfactory')] : ['E', L('Perlu bimbingan', 'Needs support')]);
+  function viewTestResult() {
+    const Tt = S.test; if (!Tt || !Tt.done) return viewTestSetup(new URLSearchParams());
+    const maxM = Tt.maxMarks || Tt.n, mk = Tt.marks ?? Tt.score, sc = pct(mk, maxM), [g, gl] = grade(sc);
+    const byUnit = {}; Tt.qs.forEach((q, i) => { const b = (byUnit[q.unit] = byUnit[q.unit] || { c: 0, n: 0, title: q.unitTitle }); b.n++; if (isRight(q, Tt.picks[i])) b.c++; });
+    const weak = Object.entries(byUnit).filter(([, b]) => pct(b.c, b.n) < 60);
+    return shell(`
+      <section class="result">
+        <div class="big-score ${sc >= 80 ? 'great' : sc >= 50 ? 'ok' : 'low'}">${sc}%</div>
+        <h2>${L('Gred', 'Grade')} ${g} — ${gl}</h2>
+        <p>${L('Markah', 'Marks')} <b>${mk}/${maxM}</b> · ${Tt.score}/${Tt.n} ${L('soalan betul', 'questions correct')} · ${fmtDur(Tt.dur)} · ${L('Kod', 'Code')} <code>${Tt.code}</code></p>
+        <div class="actions-row center">
+          <button class="btn primary" data-act="print-test-result">🖨️ ${L('Cetak kertas + skema', 'Print paper + scheme')}</button>
+          <a class="btn" href="#/ujian?t=${Tt.t}">📝 ${L('Ujian baharu', 'New test')}</a>
+        </div>
+      </section>
+      <h3 class="sec">${L('Prestasi mengikut topik', 'Performance by topic')}</h3>
+      <div class="bars">${Object.entries(byUnit).map(([, b]) => `<div class="hbar"><span>${b.title}</span><span class="track"><i style="width:${pct(b.c, b.n)}%;background:${pct(b.c, b.n) >= 60 ? '#36b37e' : '#ff7a59'}"></i></span><b>${b.c}/${b.n}</b></div>`).join('')}</div>
+      ${weak.length ? `<div class="nbox tip"><div class="nbox-t">🎯 ${L('Cadangan', 'Suggestion')}</div>${L('Ulang kaji', 'Revise')}: ${weak.map(([id, b]) => `<a href="#/unit/${Tt.t}/${id}">${b.title}</a>`).join(', ')}</div>` : ''}
+      <h3 class="sec">${L('Semakan jawapan & skema', 'Answer review & scheme')}</h3>
+      ${reviewList(Tt.qs, Tt.picks)}`, '#/ujian');
+  }
+  function startTimer() {
+    clearInterval(S.tick);
+    const Tt = S.test; if (!Tt || !Tt.limit || Tt.done) return;
+    const upd = () => {
+      const el = $('#timer'); const left = Tt.limit - Math.round((Date.now() - Tt.start) / 1000);
+      if (left <= 0) { clearInterval(S.tick); toast(L('⏰ Masa tamat!', '⏰ Time is up!')); submitTest(true); return; }
+      if (el) { el.textContent = `⏱️ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; el.classList.toggle('warn', left < 60); }
+    };
+    upd(); S.tick = setInterval(upd, 1000);
+  }
+
+  // ----- print centre -----
+  function viewPrint(params) {
+    const t = +(params.get('t') || S.p.tahun);
+    const units = C[t].units;
+    return shell(`
+      <h2 class="page-t">🖨️ ${L('Pusat Cetak & Muat Turun', 'Print & Download Centre')}</h2>
+      <p class="lead">${L('Jana dokumen untuk dicetak atau disimpan sebagai PDF. Dalam tetingkap cetak, pilih <b>"Simpan sebagai PDF / Save as PDF"</b> untuk memuat turun. Dokumen dicetak dalam bahasa yang dipilih (BM/EN).', 'Make documents to print or save as PDF. In the print window choose <b>"Save as PDF"</b> to download. Documents print in the selected language (BM/EN).')}</p>
+      ${tahunTabs(t, '#/cetak?t=')}
+      <div class="grid2">
+        <form class="card" id="wsForm">
+          <h3>📄 ${L('Lembaran Kerja / Kertas Ujian', 'Worksheet / Test Paper')}</h3>
+          <input type="hidden" name="t" value="${t}">
+          <div class="checks">${units.map((u) => `<label class="check"><input type="checkbox" name="u" value="${u.id}" ${u.id !== 'kbat' ? 'checked' : ''}> ${u.icon} ${u.title}</label>`).join('')}</div>
+          <label>${L('Bilangan soalan', 'Number of questions')}<select name="n"><option>10</option><option selected>20</option><option>30</option><option>40</option></select></label>
+          ${kindSelect('C')}
+          <label>${L('Format', 'Format')}<select name="fmt"><option value="ws">${L('Lembaran kerja', 'Worksheet')}</option><option value="test">${L('Kertas ujian', 'Test paper')}</option></select></label>
+          <label class="check"><input type="checkbox" name="kbat" checked> ${L('Sertakan soalan KBAT', 'Include HOTS questions')}</label>
+          <label class="check"><input type="checkbox" name="key" checked> ${L('Sertakan skema jawapan (aliran kaedah + markah) di halaman berasingan', 'Include the answer scheme (method + marks) on a separate page')}</label>
+          <label>${L('Kod set (pilihan — untuk cetak semula kertas yang sama)', 'Set code (optional — to reprint the same paper)')}<input name="code" placeholder="${L('kosongkan untuk set baharu', 'leave empty for a new set')}" style="text-transform:uppercase"></label>
+          <button class="btn primary big" type="submit">${L('Jana & Cetak', 'Generate & Print')}</button>
+        </form>
+        <div class="card">
+          <h3>📚 ${L(`Buku Nota Tahun ${t}`, `Year ${t} Notes Book`)}</h3>
+          <p class="fine">${L(`Semua nota Tahun ${t} dalam satu dokumen.`, `All Year ${t} notes in one document.`)}</p>
+          <button class="btn primary" data-act="print-allnotes" data-t="${t}">${L('Cetak Buku Nota', 'Print Notes Book')}</button>
+          <h3 style="margin-top:22px">📈 ${L('Laporan Kemajuan', 'Progress Report')}</h3>
+          <p class="fine">${L('Ringkasan prestasi untuk ibu bapa / guru.', 'A summary for parents / teachers.')}</p>
+          <button class="btn" data-act="print-report">${L('Cetak Laporan', 'Print Report')}</button>
+          <h3 style="margin-top:22px">🧠 ${L(`Set KBAT Tahun ${t}`, `Year ${t} HOTS Set`)}</h3>
+          <p class="fine">${L('10 soalan KBAT subjektif berserta skema jawapan.', '10 subjective HOTS questions with an answer scheme.')}</p>
+          <button class="btn dark" data-act="print-kbat" data-t="${t}">${L('Cetak Set KBAT', 'Print HOTS Set')}</button>
+        </div>
+      </div>`, '#/cetak');
+  }
+
+  // ----- report -----
+  function viewReport() {
+    const p = S.p;
+    const rows = [];
+    [1, 2, 3, 4, 5, 6].forEach((t) => C[t].units.forEach((u) => { const pr = unitProg(t, u.id); if (pr.n) rows.push({ t, u, pr }); }));
+    const totQ = rows.reduce((a, r) => a + r.pr.n, 0), totC = rows.reduce((a, r) => a + r.pr.c, 0);
+    const weak = rows.filter((r) => r.pr.pct < 60 && r.pr.n >= 5).sort((a, b) => a.pr.pct - b.pr.pct).slice(0, 4);
+    const tests = p.tests.slice(0, 12).reverse();
+    const badges = getBadges();
+    const tp = (x) => pct(x.marks ?? x.score, x.maxMarks || x.n);
+    return shell(`
+      <h2 class="page-t">📈 ${L('Laporan Ibu Bapa', 'Parent Report')}</h2>
+      <div class="kpis">
+        <div class="kpi"><b>${totQ}</b><span>${L('soalan dijawab', 'questions answered')}</span></div>
+        <div class="kpi"><b>${pct(totC, totQ)}%</b><span>${L('ketepatan', 'accuracy')}</span></div>
+        <div class="kpi"><b>${p.tests.length}</b><span>${L('ujian diambil', 'tests taken')}</span></div>
+        <div class="kpi"><b>${p.streak.count || 0} 🔥</b><span>${L('hari berturut', 'day streak')}</span></div>
+      </div>
+      ${tests.length ? `<div class="card"><h3>${L('Trend markah ujian', 'Test score trend')}</h3>${trendSvg(tests, tp)}</div>` : ''}
+      <div class="card"><h3>${L('Lencana', 'Badges')} 🏅</h3><div class="badges">${badges.map((b) => `<div class="badge ${b.on ? 'on' : ''}" title="${b.d}"><span>${b.i}</span>${b.n}</div>`).join('')}</div></div>
+      ${weak.length ? `<div class="nbox tip"><div class="nbox-t">🎯 ${L('Fokus ulang kaji', 'Focus for revision')}</div>${weak.map((r) => `<a href="#/unit/${r.t}/${r.u.id}">T${r.t} · ${r.u.title} (${r.pr.pct}%)</a>`).join(' · ')}</div>` : ''}
+      <div class="card"><h3>${L('Penguasaan topik', 'Topic mastery')}</h3>${rows.length ? `<div class="bars">${rows.map((r) => `<div class="hbar"><span>T${r.t} · ${r.u.title}</span><span class="track"><i style="width:${r.pr.pct}%;background:${r.pr.pct >= 80 ? '#36b37e' : r.pr.pct >= 60 ? '#ffab00' : '#ff7a59'}"></i></span><b>${r.pr.pct}%</b></div>`).join('')}</div>` : `<p class="fine">${L('Belum ada data. Mulakan latihan!', 'No data yet. Start practising!')}</p>`}</div>
+      <div class="card"><h3>${L('Sejarah ujian', 'Test history')}</h3>${p.tests.length ? `<div class="scroll"><table class="ntable"><tr><th>${L('Tarikh', 'Date')}</th><th>${L('Tahun', 'Year')}</th><th>${L('Kod', 'Code')}</th><th>${L('Markah', 'Marks')}</th><th>${L('Masa', 'Time')}</th><th></th></tr>${p.tests.slice(0, 30).map((x) => `<tr><td>${fmtDate(x.date)}</td><td>${x.t}</td><td><code>${x.code}</code></td><td><b>${x.marks ?? x.score}/${x.maxMarks || x.n}</b> (${tp(x)}%)</td><td>${fmtDur(x.dur)}</td><td><button class="btn sm" data-act="review-test" data-id="${esc(x.id)}">${L('Semak', 'Review')}</button></td></tr>`).join('')}</table></div>` : `<p class="fine">${L('Belum ada ujian.', 'No tests yet.')}</p>`}</div>
+      <div class="actions-row"><button class="btn primary" data-act="print-report">🖨️ ${L('Cetak / PDF laporan', 'Print / PDF report')}</button><a class="btn" href="#/cetak">🖨️ ${L('Pusat Cetak (lembaran kerja, kertas ujian, nota)', 'Print Centre (worksheets, papers, notes)')}</a><a class="btn" href="#/sijil">🎓 ${L('Sijil', 'Certificates')}</a></div>`, '#/laporan');
+  }
+  function trendSvg(tests, tp) {
+    const W = 520, H = 150, n = tests.length;
+    const pts = tests.map((x, i) => [30 + (n === 1 ? (W - 50) / 2 : (i * (W - 50)) / (n - 1)), 15 + (1 - tp(x) / 100) * (H - 40)]);
+    return `<svg viewBox="0 0 ${W} ${H}" class="trend">${[0, 50, 100].map((v) => `<line x1="30" x2="${W - 15}" y1="${15 + (1 - v / 100) * (H - 40)}" y2="${15 + (1 - v / 100) * (H - 40)}" stroke="#e3e7ef"/><text x="24" y="${19 + (1 - v / 100) * (H - 40)}" text-anchor="end" font-size="10" fill="#55607a">${v}</text>`).join('')}
+      <polyline points="${pts.map((p) => p.join(',')).join(' ')}" fill="none" stroke="#ff7a59" stroke-width="3" stroke-linejoin="round"/>${pts.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="#fff" stroke="#ff7a59" stroke-width="3"><title>${tp(tests[i])}% · T${tests[i].t}</title></circle>`).join('')}</svg>`;
+  }
+  function getBadges() {
+    const p = S.p, totQ = Object.values(p.units).reduce((a, u) => a + u.n, 0);
+    const kb = Object.entries(p.units).filter(([k]) => k.endsWith('-kbat')).reduce((a, [, u]) => a + u.c, 0);
+    const gamesPlayed = Object.keys(p.games || {}).length;
+    return [
+      { i: '🌱', n: L('Langkah Pertama', 'First Step'), d: L('Jawab soalan pertama', 'Answer your first question'), on: totQ > 0 },
+      { i: '💯', n: L('Sempurna', 'Perfect'), d: L('Dapat 100% dalam ujian', 'Score 100% in a test'), on: p.tests.some((t) => t.score === t.n) },
+      { i: '📝', n: L('Pengambil Ujian', 'Test Taker'), d: L('Ambil 5 ujian', 'Take 5 tests'), on: p.tests.length >= 5 },
+      { i: '🔥', n: L('Rajin 3 Hari', '3-Day Streak'), d: L('Belajar 3 hari berturut-turut', 'Learn 3 days in a row'), on: (p.streak.count || 0) >= 3 },
+      { i: '🚀', n: L('Rajin 7 Hari', '7-Day Streak'), d: L('Belajar 7 hari berturut-turut', 'Learn 7 days in a row'), on: (p.streak.count || 0) >= 7 },
+      { i: '🧠', n: L('Pemikir KBAT', 'HOTS Thinker'), d: L('Betul 10 soalan KBAT', 'Get 10 HOTS questions right'), on: kb >= 10 },
+      { i: '🎮', n: L('Juara Permainan', 'Game Champ'), d: L('Main 5 permainan berbeza', 'Play 5 different games'), on: gamesPlayed >= 5 },
+      { i: '🎓', n: L('Graduan', 'Graduate'), d: L('Dapat sijil tamat tahun', 'Earn a year certificate'), on: Object.keys(p.certs || {}).length > 0 },
+      { i: '🐾', n: L('Pengumpul', 'Collector'), d: L('Kumpul 20 pelekat berbeza', 'Collect 20 different stickers'), on: Object.keys(p.stickers || {}).length >= 20 },
+      { i: '🏃', n: L('100 Soalan', '100 Questions'), d: L('Jawab 100 soalan', 'Answer 100 questions'), on: totQ >= 100 },
+      { i: '🏆', n: L('500 Soalan', '500 Questions'), d: L('Jawab 500 soalan', 'Answer 500 questions'), on: totQ >= 500 },
+    ];
+  }
+
+  // ----- year certificates -----
+  const CERT_PASS = 70, CERT_TEST = 60;
+  function certStatus(t) {
+    const units = C[t].units.filter((u) => u.id !== 'kbat');
+    const pr = units.map((u) => ({ u, ...unitProg(t, u.id) }));
+    const passed = pr.filter((x) => x.best >= CERT_PASS);
+    const tests = S.p.tests.filter((x) => x.t === t).map((x) => pct(x.marks ?? x.score, x.maxMarks || x.n));
+    const bestTest = tests.length ? Math.max(...tests) : 0;
+    const avg = Math.round(pr.reduce((a, x) => a + x.best, 0) / units.length);
+    return { t, units, pr, passed: passed.length, total: units.length, bestTest, testOk: bestTest >= CERT_TEST, avg, done: passed.length === units.length && bestTest >= CERT_TEST, cert: (S.p.certs || {})[t] };
+  }
+  const certGrade = (avg) => (avg >= 90 ? [L('Cemerlang', 'Distinction'), '🥇'] : avg >= 80 ? [L('Kepujian', 'Merit'), '🥈'] : [L('Lulus', 'Pass'), '🥉']);
+  function checkCert(t) {
+    if (!S.p || !C[t]) return;
+    S.p.certs = S.p.certs || {};
+    if (S.p.certs[t]) return;
+    const st = certStatus(t); if (!st.done) return;
+    const no = `MM-${t}-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+    S.p.certs[t] = { date: Date.now(), avg: st.avg, bestTest: st.bestTest, no };
+    Store.put(S.p);
+    setTimeout(() => {
+      const d = document.createElement('div'); d.className = 'gover modal reveal';
+      d.innerHTML = `<div class="gover-c reveal-c r4"><div class="cert-medal">🎓</div><div class="reveal-t">${L(`Tahniah! Tamat Tahun ${t}!`, `Congratulations! Year ${t} complete!`)}</div>
+        <p>${L(`${esc(S.p.name)} telah menguasai semua topik Matematik Tahun ${t}.`, `${esc(S.p.name)} has mastered every Year ${t} maths topic.`)}<br><b>${certGrade(st.avg)[1]} ${certGrade(st.avg)[0]}</b></p>
+        <div class="actions-row center"><button class="btn primary" data-c="print">🖨️ ${L('Lihat & cetak sijil', 'View & print certificate')}</button><button class="btn" data-c="ok">${L('Nanti', 'Later')}</button></div></div>`;
+      document.body.appendChild(d); window.SFX && SFX.win(); confetti(); setTimeout(confetti, 900);
+      d.querySelector('[data-c=print]').onclick = () => { d.remove(); go('#/sijil'); setTimeout(() => printCert(t), 300); };
+      d.querySelector('[data-c=ok]').onclick = () => d.remove();
+      award(2, L(`Hadiah tamat Tahun ${t} 🎓`, `Year ${t} completion prize 🎓`));
+    }, 900);
+  }
+  function viewCerts() {
+    const cards = [1, 2, 3, 4, 5, 6].map((t) => {
+      const st = certStatus(t), c = st.cert;
+      return `<div class="certcard ${c ? 'earned' : ''}">
+        <div class="cc-top"><span class="cc-icon">${c ? '🎓' : '🔒'}</span><div><b>${L(`Sijil Tamat Tahun ${t}`, `Year ${t} Certificate`)}</b><div class="fine">${c ? `${certGrade(c.avg)[1]} ${certGrade(c.avg)[0]} · ${fmtDate(c.date)}` : L(`${st.passed}/${st.total} topik lulus · ujian terbaik ${st.bestTest}%`, `${st.passed}/${st.total} topics passed · best test ${st.bestTest}%`)}</div></div></div>
+        <div class="ubar"><i style="width:${c ? 100 : Math.round(((st.passed + (st.testOk ? 1 : 0)) / (st.total + 1)) * 100)}%;background:${c ? '#ffb300' : '#4c9aff'}"></i></div>
+        ${c ? `<button class="btn primary" data-act="print-cert" data-t="${t}">🖨️ ${L('Lihat / cetak sijil', 'View / print certificate')}</button>`
+          : `<details><summary>${L('Apa lagi yang perlu?', 'What is still needed?')}</summary><ul class="cc-list">${st.pr.map((x) => `<li class="${x.best >= CERT_PASS ? 'ok' : ''}">${x.best >= CERT_PASS ? '✅' : '⬜'} <a href="#/unit/${t}/${x.u.id}">${x.u.title}</a> <small>${x.best}%</small></li>`).join('')}<li class="${st.testOk ? 'ok' : ''}">${st.testOk ? '✅' : '⬜'} <a href="#/ujian?t=${t}">${L(`Satu ujian Tahun ${t} ≥ ${CERT_TEST}%`, `One Year ${t} test ≥ ${CERT_TEST}%`)}</a> <small>${st.bestTest}%</small></li></ul></details>`}
+      </div>`;
+    }).join('');
+    return shell(`<h2 class="page-t">🎓 ${L('Sijil Saya', 'My Certificates')}</h2>
+      <p class="lead">${L(`Dapatkan <b>Sijil Tamat Tahun</b> apabila semua topik tahun itu mencapai <b>${CERT_PASS}%</b> dalam latihan dan satu ujian mencapai <b>${CERT_TEST}%</b>. Sijil boleh dicetak atau disimpan sebagai PDF.`, `Earn a <b>Year Certificate</b> when every topic of that year reaches <b>${CERT_PASS}%</b> in practice and one test reaches <b>${CERT_TEST}%</b>. Certificates can be printed or saved as PDF.`)}</p>
+      <div class="certs">${cards}</div>`, '#/sijil');
+  }
+  function certHTML(t) {
+    const c = (S.p.certs || {})[t]; if (!c) return '';
+    const [g, medal] = certGrade(c.avg), d = new Date(c.date);
+    const dateTxt = d.toLocaleDateString(window.LANG() === 'en' ? 'en-GB' : 'ms-MY', { day: 'numeric', month: 'long', year: 'numeric' });
+    const nStick = Object.keys(S.p.stickers || {}).length;
+    return `<div class="cert-page"><div class="cert">
+      <div class="cert-in">
+        <div class="cert-corner tl">🐯</div><div class="cert-corner tr">🦧</div><div class="cert-corner bl">🐢</div><div class="cert-corner br">🦉</div>
+        ${CFG.schoolName ? `<div class="cert-school">${esc(CFG.schoolName)}</div>` : ''}
+        <svg class="cert-seal" viewBox="0 0 100 100"><g fill="#ffb300">${Array.from({ length: 16 }, (_, i) => `<path d="M50 50 L${50 + 48 * Math.cos((i * Math.PI) / 8 - 0.12)} ${50 + 48 * Math.sin((i * Math.PI) / 8 - 0.12)} L${50 + 48 * Math.cos((i * Math.PI) / 8 + 0.12)} ${50 + 48 * Math.sin((i * Math.PI) / 8 + 0.12)}Z"/>`).join('')}</g><circle cx="50" cy="50" r="36" fill="#ff7a59" stroke="#fff" stroke-width="3"/><text x="50" y="47" text-anchor="middle" font-size="12" font-weight="900" fill="#fff">${L('TAHUN', 'YEAR')}</text><text x="50" y="72" text-anchor="middle" font-size="30" font-weight="900" fill="#fff">${t}</text></svg>
+        <div class="cert-title">${L('Sijil Pencapaian', 'Certificate of Achievement')}</div>
+        <div class="cert-sub">${L('Matematik KSSR', 'KSSR Mathematics')} · ${esc(CFG.appName || 'MateMagik')}</div>
+        <div class="cert-small">${L('Dengan bangganya disahkan bahawa', 'This is proudly presented to')}</div>
+        <div class="cert-name">${esc(S.p.name)}</div>
+        <div class="cert-small">${L(`telah berjaya menamatkan dan menguasai semua topik <b>Matematik Tahun ${t}</b>`, `for successfully completing and mastering every topic of <b>Year ${t} Mathematics</b>`)}</div>
+        <div class="cert-grade">${medal} ${g}</div>
+        <div class="cert-stats"><span><b>${c.avg}%</b>${L('purata latihan', 'practice average')}</span><span><b>${c.bestTest}%</b>${L('ujian terbaik', 'best test')}</span><span><b>${C[t].units.length - 1}</b>${L('topik dikuasai', 'topics mastered')}</span><span><b>${nStick}</b>${L('pelekat haiwan', 'animal stickers')}</span></div>
+        <div class="cert-foot"><div><i></i>${L('Guru', 'Teacher')}</div><div class="cert-date">${dateTxt}<br><small>${L('No. sijil', 'Certificate no.')} ${c.no}</small></div><div><i></i>${L('Ibu bapa / penjaga', 'Parent / guardian')}</div></div>
+      </div></div></div>`;
+  }
+  function printCert(t) { const h = certHTML(t); if (h) doPrint(h, `${L('Sijil', 'Certificate')} ${S.p.name} ${T(t)}`); }
+
+  // ----- sticker album -----
+  function viewAlbum() {
+    const mine = S.p.stickers || {}, all = STICKERS.list, got = all.filter((x) => mine[x.id]).length;
+    const byR = [1, 2, 3, 4].map((r) => { const l = all.filter((x) => x.r === r); return [r, l.filter((x) => mine[x.id]).length, l.length]; });
+    return shell(`
+      <h2 class="page-t">🐾 ${L('Album Pelekat Haiwan', 'Animal Sticker Album')}</h2>
+      <p class="lead">${L('Kumpul semua pelekat! Dapatkan pelekat apabila <b>lulus latihan (80%+)</b>, <b>lulus ujian (70%+)</b>, buat <b>rekod permainan</b> atau datang belajar <b>setiap hari</b>. Ketik pelekat untuk dengar bunyinya 🔊', 'Collect them all! Win stickers when you <b>pass a practice (80%+)</b>, <b>pass a test (70%+)</b>, set a <b>game record</b> or come back to learn <b>every day</b>. Tap a sticker to hear it 🔊')}</p>
+      <div class="albumbar"><div class="ab-big">${got}<small>/${all.length}</small></div><div class="ab-track"><i style="width:${pct(got, all.length)}%"></i></div>
+        <div class="ab-r">${byR.map(([r, g, n]) => `<span style="--rc:${STICKERS.RARITY[r][2]}">${'★'.repeat(r)} ${L(STICKERS.RARITY[r][0], STICKERS.RARITY[r][1])} ${g}/${n}</span>`).join('')}</div></div>
+      <div class="album">${all.map((x) => STICKERS.html(x, { locked: !mine[x.id], count: mine[x.id] || 0 })).join('')}</div>`, '#/album');
+  }
+
+  // ----- games -----
+  function viewGames(params) {
+    const t = +(params.get('t') || S.p.tahun), g = S.p.games || {};
+    return shell(`
+      <h2 class="page-t">🎮 ${L('Sudut Permainan', 'Games Corner')}</h2>
+      <p class="lead">${L('Belajar sambil bermain! Setiap kali tersilap, permainan akan menerangkan jawapan supaya anda faham.', 'Learn while you play! Whenever you slip up, the game explains the answer so you understand.')}</p>
+      ${tahunTabs(t, '#/main?t=')}
+      <section class="units games">${window.GAMES.list.map((x) => `
+        <a class="unit gamecard" href="#/main/${x.id}?t=${t}">
+          <span class="uicon">${x.icon}</span><span class="utitle">${x.name}</span>
+          <span class="umeta">${x.desc}</span>
+          <span class="umeta"><b>🏆 ${L('Rekod', 'Best')}: ${g[x.id + '-' + t] || 0}</b></span>
+        </a>`).join('')}</section>`, '#/main');
+  }
+  function viewGame(id, params) {
+    const t = +(params.get('t') || S.p.tahun), x = window.GAMES.list.find((y) => y.id === id);
+    if (!x) return viewGames(params);
+    return shell(`<div class="crumbs"><a href="#/main?t=${t}">‹ ${L('Sudut Permainan', 'Games Corner')}</a> · ${T(t)}</div>
+      <div class="game-title"><h2 class="page-t">${x.icon} ${x.name}</h2><div class="sndsw"><button data-act="snd" class="${window.SFX && SFX.enabled ? 'on' : ''}" title="${L('Bunyi', 'Sound')}">${window.SFX && SFX.enabled ? '🔊' : '🔇'}</button><button data-act="mus" class="${window.SFX && SFX.music ? 'on' : ''}" title="${L('Muzik', 'Music')}">🎵</button></div></div><div id="gameArea"></div>`, '#/main');
+  }
+  function gameDone(id, t, score, detail) {
+    S.p.games = S.p.games || {};
+    const k = id + '-' + t, best = S.p.games[k] || 0, rec = score > best;
+    if (rec || !(k in S.p.games)) S.p.games[k] = Math.max(best, score);
+    S.p.xp += score * 3; touchStreak(); Store.put(S.p);
+    if (rec && score > 0) confetti();
+    if ((rec && score > 0) || score >= 10) award(0, rec ? L(`Rekod baharu dalam permainan: ${score}`, `New game record: ${score}`) : L(`Skor hebat dalam permainan: ${score}`, `Great game score: ${score}`));
+    const area = $('#gameArea'); if (!area) return;
+    area.insertAdjacentHTML('beforeend', `<div class="gover"><div class="gover-c">
+      <div class="big-score great">${score}</div><h2>${rec && score ? L('🏆 Rekod baharu!', '🏆 New record!') : L('Tamat! 👏', 'Finished! 👏')}</h2><p>${esc(detail)} · +${score * 3} ⭐</p>
+      <div class="actions-row center"><a class="btn primary" href="#/main/${id}?t=${t}&r=${Date.now()}">🔁 ${L('Main lagi', 'Play again')}</a><a class="btn" href="#/main?t=${t}">🎮 ${L('Permainan lain', 'Other games')}</a></div></div></div>`);
+  }
+
+  // ----- profile -----
+  function viewProfile() {
+    const p = S.p;
+    return shell(`
+      <h2 class="page-t">👤 ${L('Profil & Tetapan', 'Profile & Settings')}</h2>
+      <div class="grid2">
+        <form class="card" id="profForm">
+          <h3>${L('Maklumat murid', 'Pupil details')}</h3>
+          <label>${L('Nama', 'Name')}<input name="name" value="${esc(p.name)}" maxlength="40"></label>
+          ${dobPicker(p.dob || '', false)}
+          <label>${L('Tahun', 'Year')}<select name="tahun"><option value="auto" ${p.tahunAuto !== false ? 'selected' : ''}>${L('Automatik', 'Automatic')} (${p.dob ? T(tahunFromDob(p.dob)) : '—'})</option>${[1, 2, 3, 4, 5, 6].map((t) => `<option ${p.tahunAuto === false && t === p.tahun ? 'selected' : ''} value="${t}">${T(t)}</option>`).join('')}</select></label>
+          <label>${L('Bahasa', 'Language')}<select name="lang"><option value="ms" ${window.LANG() === 'ms' ? 'selected' : ''}>Bahasa Melayu</option><option value="en" ${window.LANG() === 'en' ? 'selected' : ''}>English (DLP)</option></select></label>
+          <label class="check"><input type="checkbox" name="sound" ${window.SFX && SFX.enabled ? 'checked' : ''}> 🔊 ${L('Bunyi kesan', 'Sound effects')}</label>
+          <label class="check"><input type="checkbox" name="music" ${window.SFX && SFX.music ? 'checked' : ''}> 🎵 ${L('Muzik latar permainan', 'Game background music')}</label>
+          <button class="btn primary" type="submit">${L('Simpan', 'Save')}</button>
+        </form>
+        <div class="card">
+          <h3>${L('Simpanan data', 'Data storage')}</h3>
+          ${p.owner ? `<div class="synccode"><span>☁️ ${L('Akaun', 'Account')}</span><b>${esc(Sync.user ? Sync.user.email : '')}</b></div><p>${L('Kemajuan disimpan di awan dan mengikut akaun ini di app Android, laman web dan peranti lain.', 'Progress is saved in the cloud and follows this account to the Android app, the website and other devices.')}</p>`
+            : `<div class="synccode guest"><span>👤 ${L('Tetamu', 'Guest')}</span><b>${L('Peranti ini sahaja', 'This device only')}</b></div><p>${Sync.enabled ? L('Data tetamu hanya disimpan dalam peranti ini. Daftar atau log masuk untuk menyimpannya di awan — kemajuan sekarang akan dipindahkan.', 'Guest data is saved on this device only. Sign up or log in to keep it in the cloud — current progress will be moved across.') : L('Data disimpan dalam peranti ini. Guna sandaran untuk pindah ke peranti lain.', 'Data is saved on this device. Use a backup to move to another device.')}</p>${Sync.enabled ? `<div class="actions-row"><button class="btn primary" data-act="upgrade">☁️ ${L('Daftar / Log masuk', 'Sign up / Log in')}</button></div>` : ''}`}
+          <div class="actions-row">
+            <button class="btn" data-act="export">⬇️ ${L('Muat turun sandaran', 'Download backup')}</button>
+            <label class="btn">⬆️ ${L('Pulihkan sandaran', 'Restore backup')}<input type="file" accept="application/json,.json" id="importFile" hidden></label>
+          </div>
+          <h3 style="margin-top:20px">${L('Akaun', 'Account')}</h3>
+          <div class="actions-row">
+            ${p.owner ? `<button class="btn" data-act="kids">👨‍👩‍👧 ${L('Tukar anak', 'Switch child')}</button>` : ''}
+            <button class="btn" data-act="logout">🚪 ${p.owner ? L('Log keluar', 'Log out') : L('Tukar murid', 'Switch pupil')}</button>
+            <button class="btn danger" data-act="reset-data">🗑️ ${L('Padam kemajuan', 'Erase progress')}</button>
+          </div>
+          <details class="danger-zone"><summary>⚠️ ${L('Zon bahaya', 'Danger zone')}</summary>
+            <p class="fine">${p.owner ? L('Padam murid ini sahaja, atau padam keseluruhan akaun beserta semua data anak di awan.', 'Delete only this pupil, or delete the whole account with all children\'s data in the cloud.') : L('Padam profil tetamu ini daripada peranti ini.', 'Delete this guest profile from this device.')}</p>
+            <div class="actions-row">
+              <button class="btn danger" data-act="del-pupil">❌ ${p.owner ? L('Padam murid ini', 'Delete this pupil') : L('Padam profil tetamu', 'Delete guest profile')}</button>
+              ${p.owner ? `<button class="btn danger solid" data-act="del-account">🗑️ ${L('Padam akaun', 'Delete account')}</button>` : ''}
+            </div>
+          </details>
+        </div>
+      </div>
+      <div class="card"><h3>📱 ${L('Pasang sebagai aplikasi', 'Install as an app')}</h3>
+        <p>${L('<b>Android / Chrome:</b> menu ⋮ → <i>Install app / Tambah ke skrin utama</i>.<br><b>iPhone / iPad (Safari):</b> butang Kongsi → <i>Add to Home Screen</i>.<br><b>Komputer (Chrome/Edge):</b> ikon pasang ⊕ di bar alamat.', '<b>Android / Chrome:</b> ⋮ menu → <i>Install app / Add to Home screen</i>.<br><b>iPhone / iPad (Safari):</b> Share → <i>Add to Home Screen</i>.<br><b>Computer (Chrome/Edge):</b> the install ⊕ icon in the address bar.')}</p>
+        ${S.deferredInstall ? `<button class="btn primary" data-act="install">⬇ ${L('Pasang sekarang', 'Install now')}</button>` : ''}
+      </div>`, '#/profil');
+  }
+
+  // ---------------- printing ----------------
+  const header = (title, t, extra = '') => `<div class="ph"><div class="ph-school">${esc(CFG.schoolName || '')}</div><h1>${title}</h1><div class="ph-sub">${L('Matematik', 'Mathematics')} ${T(t)}${extra}</div>
+    <div class="ph-fields"><span>${L('Nama', 'Name')}: <i></i></span><span>${L('Kelas', 'Class')}: <i class="s"></i></span><span>${L('Tarikh', 'Date')}: <i class="s"></i></span></div></div>`;
+  function printQuestions(title, t, qs, { key = true, code = '', fmt = 'ws' } = {}) {
+    const objQ = qs.filter((q) => !q.subj), subQ = qs.filter((q) => q.subj);
+    const totalMarks = qs.reduce((a, q) => a + marksOf(q), 0);
+    let no = 0;
+    const objHtml = objQ.map((q) => `<div class="pq"><div class="pq-n">${++no}.</div><div class="pq-b">${q.kbat ? '<span class="ptag">KBAT</span>' : ''}${math(q.q)}<div class="pch">${q.choices.map((c, j) => `<span><b>${LET[j]}</b> ${math(c)}</span>`).join('')}</div></div></div>`).join('');
+    const subHtml = subQ.map((q) => `<div class="pq subjq"><div class="pq-n">${++no}.</div><div class="pq-b">${q.kbat ? '<span class="ptag">KBAT</span>' : ''}<span class="pmk">[${marksOf(q)} ${L('markah', 'marks')}]</span>${math(q.q)}<div class="workbox">${L('Jalan kerja', 'Working')}:</div><div class="ansline">${L('Jawapan', 'Answer')}: <i></i></div></div></div>`).join('');
+    const both = objQ.length && subQ.length;
+    const sec = (name, n, m) => `<div class="psec">${name} <span>(${n} ${L('soalan', 'questions')} · ${m} ${L('markah', 'marks')})</span></div>`;
+    const body = (objQ.length ? (both ? sec(L('Bahagian A — Objektif', 'Section A — Objective'), objQ.length, objQ.length) : '') + objHtml : '') + (subQ.length ? (both ? '<div class="pbreak"></div>' + sec(L('Bahagian B — Subjektif', 'Section B — Subjective'), subQ.length, subQ.reduce((a, q) => a + marksOf(q), 0)) : '') + subHtml : '');
+    let k = 0;
+    const keyRow = (q) => { k++; const marks = marksOf(q), tags = q.steps.map(() => ''); if (q.subj) { tags[q.steps.length - 1] = 'N1'; let r = marks - 1; for (let i = q.steps.length - 2; i >= 0 && r > 0; i--, r--) tags[i] = 'K1'; } return `<tr><td>${k}</td><td>${q.subj ? '' : `<b>${LET[q.choices.indexOf(q.answer)]}</b><br>`}${math(q.answer)}</td><td><ol>${q.steps.map((s, i) => `<li>${math(s)}${tags[i] ? ` <b>${tags[i]}</b>` : ''}</li>`).join('')}</ol></td><td>${marks}</td></tr>`; };
+    const keyHtml = key ? `<div class="pbreak"></div><div class="ph"><h1>${L('Skema Jawapan', 'Answer Scheme')}</h1><div class="ph-sub">${title} · ${T(t)}${code ? ' · ' + L('Kod', 'Code') + ' ' + code : ''} · ${L('Jumlah', 'Total')} ${totalMarks} ${L('markah', 'marks')}</div></div>
+      ${objQ.length ? `<div class="pkey-quick">${objQ.map((q, i) => `<span>${i + 1}. <b>${LET[q.choices.indexOf(q.answer)]}</b></span>`).join('')}</div>` : ''}
+      <table class="pkey"><tr><th>${L('No.', 'No.')}</th><th>${L('Jawapan', 'Answer')}</th><th>${L('Aliran kaedah / langkah kerja', 'Method / working steps')}</th><th>${L('Markah', 'Marks')}</th></tr>${[...objQ, ...subQ].map(keyRow).join('')}</table>
+      ${subQ.length ? `<p class="fine">${L('K1 = markah kaedah · N1 = markah jawapan. Berikan markah kaedah walaupun jawapan akhir salah jika langkah betul.', 'K1 = method mark · N1 = answer mark. Award method marks even if the final answer is wrong when the working is correct.')}</p>` : ''}` : '';
+    const instr = fmt === 'test' ? `<div class="pinstr">${L(`Arahan: Jawab <b>semua</b> soalan.${objQ.length ? ' Bahagian objektif: bulatkan jawapan yang betul.' : ''}${subQ.length ? ' Bahagian subjektif: tunjukkan jalan kerja.' : ''} Masa: ${Math.round(objQ.length * 1.5 + subQ.length * 3)} minit.`, `Instructions: Answer <b>all</b> questions.${objQ.length ? ' Objective: circle the correct answer.' : ''}${subQ.length ? ' Subjective: show your working.' : ''} Time: ${Math.round(objQ.length * 1.5 + subQ.length * 3)} minutes.`)}</div>` : '';
+    doPrint(`${header(title, t, code ? ` · ${L('Kod set', 'Set code')}: ${code}` : '')}${instr}<div class="pmark">${L('Markah', 'Marks')}: ______ / ${totalMarks}</div><div class="pqs">${body}</div>${keyHtml}`, `${title} ${T(t)}`);
+  }
+  function printNotes(t, ids) {
+    const html = ids.map((id) => { const u = unitOf(t, id); return `<section class="pnote"><h2>${u.icon} ${u.title}</h2>${math(u.notes())}</section>`; }).join('<div class="pbreak"></div>');
+    doPrint(`<div class="ph"><div class="ph-school">${esc(CFG.schoolName || '')}</div><h1>${ids.length > 1 ? L('Buku Nota Matematik', 'Mathematics Notes Book') : L('Nota Matematik', 'Mathematics Notes')}</h1><div class="ph-sub">${T(t)}</div></div>${html}`, `${L('Nota Matematik', 'Maths Notes')} ${T(t)}`);
+  }
+  function printReport() {
+    const p = S.p, rows = [];
+    [1, 2, 3, 4, 5, 6].forEach((t) => C[t].units.forEach((u) => { const pr = unitProg(t, u.id); if (pr.n) rows.push(`<tr><td>${T(t)}</td><td>${u.title}</td><td>${pr.n}</td><td>${pr.pct}%</td><td>${pr.best}%</td></tr>`); }));
+    const tp = (x) => pct(x.marks ?? x.score, x.maxMarks || x.n);
+    doPrint(`<div class="ph"><div class="ph-school">${esc(CFG.schoolName || '')}</div><h1>${L('Laporan Kemajuan Matematik', 'Mathematics Progress Report')}</h1><div class="ph-sub">${esc(p.name)}${p.dob ? ' · ' + L('Lahir', 'Born') + ' ' + esc(p.dob) : ''} · ${T(p.tahun)} · ${L('Dicetak', 'Printed')} ${fmtDate(Date.now())}</div></div>
+      <h3>${L('Penguasaan topik', 'Topic mastery')}</h3><table class="pkey"><tr><th>${L('Tahun', 'Year')}</th><th>${L('Topik', 'Topic')}</th><th>${L('Soalan', 'Questions')}</th><th>${L('Ketepatan', 'Accuracy')}</th><th>${L('Latihan terbaik', 'Best practice')}</th></tr>${rows.join('') || `<tr><td colspan=5>${L('Tiada data', 'No data')}</td></tr>`}</table>
+      <h3>${L('Sejarah ujian', 'Test history')}</h3><table class="pkey"><tr><th>${L('Tarikh', 'Date')}</th><th>${L('Tahun', 'Year')}</th><th>${L('Kod', 'Code')}</th><th>${L('Markah', 'Marks')}</th><th>${L('Gred', 'Grade')}</th></tr>${p.tests.slice(0, 40).map((x) => `<tr><td>${fmtDate(x.date)}</td><td>${x.t}</td><td>${x.code}</td><td>${x.marks ?? x.score}/${x.maxMarks || x.n} (${tp(x)}%)</td><td>${grade(tp(x))[0]}</td></tr>`).join('') || `<tr><td colspan=5>${L('Tiada ujian', 'No tests')}</td></tr>`}</table>
+      <p class="fine">${L('Tandatangan ibu bapa', 'Parent\'s signature')}: ____________________ &nbsp;&nbsp; ${L('Tandatangan guru', 'Teacher\'s signature')}: ____________________</p>`, `${L('Laporan', 'Report')} ${p.name}`);
+  }
+  function doPrint(html, title) {
+    const el = $('#print'); el.innerHTML = `<div class="pdoc">${html}<div class="pfoot">${esc(CFG.appName || 'MateMagik')} · ${L('Matematik KSSR', 'KSSR Mathematics')}</div></div>`;
+    if (window.AndroidBridge) { window.AndroidBridge.print(title); return; } // Android app: native print / Save as PDF
+    const old = document.title; document.title = title;
+    document.body.classList.add('printing');
+    setTimeout(() => {
+      try { window.print(); } catch (e) { /* blocked */ }
+      setTimeout(() => { document.title = old; document.body.classList.remove('printing'); }, 400);
+    }, 150);
+  }
+
+  // ---------------- router ----------------
+  function render() {
+    const raw = location.hash.slice(1) || '/';
+    const [path, qs] = raw.split('?');
+    const params = new URLSearchParams(qs || '');
+    const parts = path.split('/').filter(Boolean);
+    const app = $('#app');
+    if (S.tick && parts[0] !== 'ujian') clearInterval(S.tick);
+    window.GAMES && window.GAMES.stop();
+    if (!S.p) { app.innerHTML = Sync.user && parts[0] === 'anak' ? viewChildren() : viewLogin(); S.navFresh = false; return; }
+    if (S.p.streak && S.p.streak.last !== today()) { touchStreak(); Store.put(S.p); } // daily gift when the app is opened
+    let html;
+    switch (parts[0]) {
+      case undefined: html = viewHome(); break;
+      case 'tahun': html = viewHome(+parts[1] || S.p.tahun); break;
+      case 'unit': html = viewUnit(+parts[1], parts[2]); break;
+      case 'latihan': {
+        const t = +parts[1], id = parts[2];
+        if (!unitOf(t, id)) { html = viewHome(); break; }
+        const subj = params.get('m') === 's', kb = params.get('k') === '1';
+        const s = S.session;
+        // a NEW random set every time the page is opened (fixes repeated questions)
+        if (S.navFresh || !s || s.t !== t || s.id !== id || s.subj !== subj || s.kbatOnly !== kb) startPractice(t, id, kb, subj);
+        html = viewPractice(); break;
+      }
+      case 'ujian':
+        if (parts[1] === 'jalan') { html = viewTestRun(); setTimeout(startTimer, 0); }
+        else if (parts[1] === 'hasil') html = viewTestResult();
+        else html = viewTestSetup(params);
+        break;
+      case 'album': html = viewAlbum(); break;
+      case 'sijil': html = viewCerts(); break;
+      case 'main': html = parts[1] ? viewGame(parts[1], params) : viewGames(params); break;
+      case 'cetak': html = viewPrint(params); break;
+      case 'laporan': html = viewReport(); break;
+      case 'profil': html = viewProfile(); break;
+      default: html = viewHome();
+    }
+    S.navFresh = false;
+    app.innerHTML = html;
+    if (parts[0] === 'main' && parts[1] && $('#gameArea')) { const t = +(params.get('t') || S.p.tahun), id = parts[1]; window.GAMES.start(id, $('#gameArea'), t, (sc, det) => gameDone(id, t, sc, det)); }
+    const inp = $('#subjForm input[name=ans]:not([disabled])') || $('#testSubj input[name=ans]'); if (inp && window.innerWidth > 820) inp.focus();
+    window.scrollTo(0, 0);
+  }
+  function rerenderKeepScroll() { const y = window.scrollY; render(); window.scrollTo(0, y); }
+
+  function switchLang(l) {
+    if (l === window.LANG()) return;
+    window.setLang(l);
+    // regenerate an unfinished test in the new language (same code = same numbers)
+    if (S.test && !S.test.done) { const g = genTest(S.test.code); if (g) S.test.qs = g.qs; }
+    else if (S.test && S.test.done) { const g = genTest(S.test.code); if (g) S.test.qs = g.qs; }
+    if (S.session && S.session.lang !== l) S.navFresh = true;
+    if (location.hash.startsWith('#/latihan')) S.navFresh = true;
+    rerenderKeepScroll();
+  }
+
+  // ---------------- events ----------------
+  document.addEventListener('submit', async (e) => {
+    const f = e.target; e.preventDefault();
+    const d = Object.fromEntries(new FormData(f).entries());
+    if (f.id === 'loginForm') {
+      const name = (d.name || '').trim(), dob = d.dob || '';
+      if (name.length < 2) { $('#loginErr').textContent = L('Sila isi nama murid.', 'Please enter the pupil\'s name.'); return; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) { $('#loginErr').textContent = L('Sila pilih tarikh lahir.', 'Please choose the date of birth.'); return; }
+      const auto = d.tahun === 'auto';
+      let p = Store.findByNameDob(name, dob);
+      if (!p) p = newProfile(name, dob, auto ? tahunFromDob(dob) : +d.tahun, auto);
+      else if (!auto) { p.tahunAuto = false; p.tahun = +d.tahun; }
+      S.p = syncTahun(p); S.navFresh = true; Store.put(p); go('#/'); render(); toast(`${L('Selamat datang', 'Welcome')}, ${esc(p.name)}! 🎉`);
+    }
+    if (f.id === 'signinForm' || f.id === 'signupForm') {
+      const err = $('#authErr'), btn = f.querySelector('button[type=submit]');
+      const email = (d.email || '').trim().toLowerCase();
+      if (f.id === 'signupForm' && d.pw !== d.pw2) { err.textContent = L('Kata laluan tidak sama.', 'Passwords do not match.'); return; }
+      if (f.id === 'signupForm' && !S.upgrade && ((d.name || '').trim().length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(d.dob || ''))) { err.textContent = L('Sila isi nama dan tarikh lahir murid.', 'Please fill in the pupil\'s name and date of birth.'); return; }
+      btn.disabled = true; const old = btn.textContent; btn.textContent = '…';
+      try {
+        if (f.id === 'signupForm') await Sync.signUp(email, d.pw); else await Sync.signIn(email, d.pw);
+        if (S.upgrade) { // move guest progress into the account
+          const g = Store.get(S.upgrade); S.upgrade = null;
+          if (g && !g.owner) { g.owner = Sync.user.uid; Store.put(g); await Sync.saveNow(g); S.p = g; S.navFresh = true; go('#/'); render(); toast(L('☁️ Kemajuan dipindahkan ke akaun anda', '☁️ Progress moved into your account')); return; }
+        }
+        if (f.id === 'signupForm') { // first pupil created together with the account
+          const auto = d.tahun === 'auto', kid = newProfile(d.name.trim(), d.dob, auto ? tahunFromDob(d.dob) : +d.tahun, auto); kid.owner = Sync.user.uid;
+          try { await Sync.saveNow(kid); } catch (e2) { console.warn(e2); }
+          S.p = syncTahun(kid); S.navFresh = true; Store.put(kid); go('#/'); render(); toast(`${L('Selamat datang', 'Welcome')}, ${esc(kid.name)}! 🎉`); return;
+        }
+        toast(`☁️ ${esc(email)}`); openChildren();
+      } catch (e) { err.textContent = e.message; btn.disabled = false; btn.textContent = old; }
+    }
+    if (f.id === 'childForm') {
+      const name = (d.name || '').trim(), dob = d.dob || '';
+      if (name.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) { $('#childErr').textContent = L('Isi nama dan tarikh lahir.', 'Fill in the name and date of birth.'); return; }
+      const auto = d.tahun === 'auto';
+      const p = newProfile(name, dob, auto ? tahunFromDob(dob) : +d.tahun, auto); p.owner = Sync.user.uid;
+      try { await Sync.saveNow(p); } catch (e) { toast('⚠️ ' + esc(e.message)); }
+      S.p = syncTahun(p); S.navFresh = true; Store.put(p); go('#/'); render(); toast(`${L('Selamat datang', 'Welcome')}, ${esc(p.name)}! 🎉`);
+    }
+    if (f.id === 'linkForm') {
+      const code = (d.code || '').trim().toUpperCase().replace(/\s+/g, '');
+      if (!/^MM-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) { $('#linkErr').textContent = L('Kod Sync tidak sah. Contoh: MM-7KQ2-X9PD-4HTR', 'Invalid Sync Code. Example: MM-7KQ2-X9PD-4HTR'); return; }
+      const btn = f.querySelector('button'); btn.disabled = true; btn.textContent = '…';
+      try {
+        const remote = await Sync.pull(code);
+        if (!remote) throw new Error(L('Kod tidak dijumpai. Semak semula kod pada peranti asal.', 'Code not found. Check the code on the original device.'));
+        S.p = syncTahun(Sync.merge(Store.get(code), remote)); S.navFresh = true; Store.put(S.p); go('#/'); render(); toast(`✅ ${L('Disambungkan', 'Connected')}: ${esc(S.p.name)}`);
+      } catch (err) { $('#linkErr').textContent = err.message || String(err); btn.disabled = false; btn.textContent = L('Sambung', 'Connect'); }
+    }
+    if (f.id === 'subjForm') {
+      const s = S.session; if (!s || s.picks[s.i] !== undefined) return;
+      const v = (d.ans || '').trim(); if (!v) { toast(L('Tulis jawapan dahulu.', 'Type an answer first.')); return; }
+      s.picks[s.i] = v; const ok = isRight(s.qs[s.i], v); if (ok) s.correct++;
+      beep(ok); rerenderKeepScroll();
+      const fb = $('.feedback'); fb && fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    if (f.id === 'testSubj') { saveSubj(); const Tt = S.test; if (Tt.i < Tt.n - 1) { Tt.i++; render(); startTimer(); } else submitTest(false); }
+    if (f.id === 'testForm') { const code = makeCode(+d.t, +d.n, !!d.kbat, d.kind); if (startTest(code, !!d.timer)) go('#/ujian/jalan'); }
+    if (f.id === 'codeForm') { if (startTest(d.code, !!d.timer)) go('#/ujian/jalan'); }
+    if (f.id === 'profForm') { S.p.name = d.name.trim() || S.p.name; if (d.dob) S.p.dob = d.dob; if (d.tahun === 'auto') { S.p.tahunAuto = true; syncTahun(S.p); } else { S.p.tahunAuto = false; S.p.tahun = +d.tahun; } S.p.sound = !!d.sound; if (window.SFX) { SFX.enabled = !!d.sound; SFX.music = !!d.music; } Store.put(S.p); window.setLang(d.lang); toast(L('✅ Disimpan', '✅ Saved')); render(); }
+    if (f.id === 'wsForm') {
+      const t = +d.t, ids = new FormData(f).getAll('u');
+      if (!ids.length) { toast(L('Pilih sekurang-kurangnya satu topik.', 'Choose at least one topic.')); return; }
+      let code = (d.code || '').trim().toUpperCase();
+      if (code && !parseCode(code)) { toast(L('Kod set tidak sah.', 'Invalid set code.')); return; }
+      const given = !!code;
+      if (!code) code = makeCode(t, +d.n, !!d.kbat, d.kind);
+      const g = genTest(code, given ? null : ids);
+      printQuestions(d.fmt === 'test' ? L('Kertas Ujian', 'Test Paper') : L('Lembaran Kerja', 'Worksheet'), g.t, g.qs, { key: !!d.key, code, fmt: d.fmt });
+    }
+  });
+
+  document.addEventListener('input', (e) => {
+    if (e.target.id === 'dobIn') {
+      const v = e.target.value, box = $('#tahunDetect'); if (!box) return;
+      if (!/^\d{4}/.test(v)) { box.textContent = ''; return; }
+      const age = ageThisYear(v), t = tahunFromDob(v);
+      box.innerHTML = age < 7 ? L(`🧒 Umur ${age} tahun ini — prasekolah. Akan bermula di <b>Tahun 1</b>.`, `🧒 Age ${age} this year — preschool. Will start at <b>Year 1</b>.`) : age > 12 ? L(`🎓 Umur ${age} tahun ini — akan guna <b>Tahun 6</b> (ulang kaji).`, `🎓 Age ${age} this year — will use <b>Year 6</b> (revision).`) : L(`✅ Umur ${age} tahun ini → <b>Tahun ${t}</b>`, `✅ Age ${age} this year → <b>Year ${t}</b>`);
+    } if (e.target.closest('#testSubj')) { saveSubj(); const dots = document.querySelectorAll('.dot'); const Tt = S.test; if (dots[Tt.i]) dots[Tt.i].classList.toggle('ans', !!Tt.picks[Tt.i]); } });
+
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const a = b.dataset.act;
+    if (a === 'lang') { switchLang(b.dataset.l); return; }
+    if (a === 'pick') {
+      const s = S.session; if (s.picks[s.i] !== undefined) return;
+      const i = +b.dataset.i; s.picks[s.i] = i;
+      const ok = isRight(s.qs[s.i], i); if (ok) s.correct++;
+      beep(ok); rerenderKeepScroll();
+      const fb = $('.feedback'); fb && fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+    if (a === 'next') { const s = S.session; s.i++; if (s.i >= s.qs.length) { recordPractice(); if (pct(s.correct, s.qs.length) >= 80) confetti(); } render(); }
+    if (a === 'again') { const s = S.session; const subj = b.dataset.subj ? b.dataset.subj === '1' : s.subj; const href = practiceHref(s, subj); S.navFresh = true; if (location.hash === href) render(); else go(href); }
+    if (a === 'tpick') { const Tt = S.test; Tt.picks[Tt.i] = +b.dataset.i; if (Tt.i < Tt.n - 1) { setTimeout(() => { if (Tt.done) return; Tt.i++; render(); startTimer(); }, 220); } rerenderKeepScroll(); startTimer(); }
+    if (a === 'tnext') { saveSubj(); S.test.i = Math.min(S.test.n - 1, S.test.i + 1); render(); startTimer(); }
+    if (a === 'tprev') { saveSubj(); S.test.i = Math.max(0, S.test.i - 1); render(); startTimer(); }
+    if (a === 'goto') { saveSubj(); S.test.i = +b.dataset.i; render(); startTimer(); }
+    if (a === 'tsubmit') submitTest(false);
+    if (a === 'print-notes') printNotes(+b.dataset.t, [b.dataset.id]);
+    if (a === 'print-allnotes') printNotes(+b.dataset.t, C[+b.dataset.t].units.map((u) => u.id));
+    if (a === 'print-ws') { const t = +b.dataset.t, code = makeCode(t, 20, true, 'C'); const g = genTest(code, [b.dataset.id]); printQuestions(`${L('Lembaran Kerja', 'Worksheet')}: ${unitOf(t, b.dataset.id).title}`, t, g.qs, { code }); }
+    if (a === 'print-kbat') { const t = +b.dataset.t; const code = makeCode(t, 10, true, 'S'); const g = genTest(code, ['kbat']); printQuestions(L('Set Soalan KBAT', 'HOTS Question Set'), t, g.qs, { code, fmt: 'test' }); }
+    if (a === 'print-session') { const s = S.session; printQuestions(`${L('Latihan', 'Practice')}: ${unitOf(s.t, s.id).title}`, s.t, s.qs, {}); }
+    if (a === 'print-test-result') { const Tt = S.test; printQuestions(L('Kertas Ujian', 'Test Paper'), Tt.t, Tt.qs, { code: Tt.code, fmt: 'test' }); }
+    if (a === 'print-report') printReport();
+    if (a === 'review-test') {
+      const x = S.p.tests.find((y) => y.id === b.dataset.id); if (!x) return;
+      const g = genTest(x.code); if (!g) return;
+      S.test = { ...g, picks: x.picks || [], i: 0, start: x.date - x.dur * 1000, done: true, score: x.score, marks: x.marks ?? x.score, maxMarks: x.maxMarks || x.n, dur: x.dur, limit: 0 };
+      go('#/ujian/hasil');
+    }
+    if (a === 'switch') { const p = Store.get(b.dataset.id); if (p) { S.p = syncTahun(p); S.navFresh = true; Store.put(p); go('#/'); render(); pullLatest(); } }
+    if (a === 'snd' && window.SFX) { SFX.enabled = !SFX.enabled; b.textContent = SFX.enabled ? '🔊' : '🔇'; b.classList.toggle('on', SFX.enabled); if (SFX.enabled) { SFX.correct(); if (SFX.music) SFX.startMusic(); } }
+    if (a === 'mus' && window.SFX) { SFX.music = !SFX.music; b.classList.toggle('on', SFX.music); if (SFX.music && SFX.enabled) SFX.startMusic(Math.floor(Math.random() * 3)); }
+    if (a === 'print-cert') { printCert(+b.dataset.t); return; }
+    if (a === 'stksnd') { STICKERS.sound(b.dataset.id); b.classList.remove('wiggle'); void b.offsetWidth; b.classList.add('wiggle'); return; }
+    if (a === 'del-pupil') {
+      const pp = S.p;
+      if (!(await ask(L(`Padam <b>${esc(pp.name)}</b> dan semua kemajuan, ujian dan pelekatnya? Tindakan ini tidak boleh dibatalkan.`, `Delete <b>${esc(pp.name)}</b> and all their progress, tests and stickers? This cannot be undone.`), L('Padam', 'Delete')))) return;
+      try { if (pp.owner) await Sync.removeProfile(pp.id); } catch (err) { toast('⚠️ ' + esc(err.message)); return; }
+      Store.remove(pp.id); S.p = null; S.session = null; S.test = null;
+      toast(L('Profil dipadam.', 'Profile deleted.'));
+      if (pp.owner && Sync.user) openChildren(); else { go('#/'); render(); }
+      return;
+    }
+    if (a === 'del-account') {
+      const pw = await askPassword(L(`Padam akaun <b>${esc(Sync.user ? Sync.user.email : '')}</b> dan <b>semua</b> data anak di awan? Masukkan kata laluan untuk sahkan.`, `Delete the account <b>${esc(Sync.user ? Sync.user.email : '')}</b> and <b>all</b> children's data in the cloud? Enter your password to confirm.`));
+      if (!pw) return;
+      const uid = Sync.user && Sync.user.uid;
+      try { await Sync.deleteAccount(pw); } catch (err) { toast('⚠️ ' + esc(err.message)); return; }
+      Store.list().forEach((id) => { const q = Store.get(id); if (q && q.owner === uid) Store.remove(id); });
+      S.p = null; S.kids = null; S.session = null; S.test = null; S.loginTab = 'masuk';
+      go('#/'); render(); toast(L('Akaun dan semua data telah dipadam.', 'The account and all its data have been deleted.'));
+      return;
+    }
+    if (a === 'atab') { e.preventDefault(); S.loginTab = b.dataset.t; render(); return; }
+    if (a === 'forgot') { e.preventDefault(); const em = ($('#signinForm') && $('#signinForm').email.value.trim()) || ''; if (!em) { $('#authErr').textContent = L('Isi e-mel dahulu, kemudian tekan "Lupa kata laluan?".', 'Type your email first, then tap "Forgot password?".'); return; } try { await Sync.resetPassword(em); $('#authErr').textContent = ''; toast(L('📧 Pautan set semula dihantar ke ', '📧 Reset link sent to ') + esc(em)); } catch (err) { $('#authErr').textContent = err.message; } return; }
+    if (a === 'pickkid') { const k = (S.kids || []).find((x) => x.id === b.dataset.id); if (k) { S.p = k; S.navFresh = true; Store.put(k); go('#/'); render(); } return; }
+    if (a === 'kids') { openChildren(); return; }
+    if (a === 'upgrade') { S.upgrade = S.p.id; S.loginTab = 'daftar'; S.p = null; Store.clearCurrent(); go('#/'); render(); return; }
+    if (a === 'copycode') { const c = S.p.id; try { await navigator.clipboard.writeText(c); toast(L('📋 Kod Sync disalin', '📋 Sync Code copied')); } catch { toast(c); } }
+    if (a === 'logout') { if (S.p && S.p.owner || (!S.p && Sync.user)) { try { await Sync.signOut(); } catch { /* */ } } S.kids = null; S.p = null; S.session = null; S.test = null; Store.clearCurrent(); go('#/'); render(); }
+    if (a === 'reset-data') { if (await ask(L(`Padam semua kemajuan untuk ${esc(S.p.name)}? Tindakan ini tidak boleh dibatalkan.`, `Erase all progress for ${esc(S.p.name)}? This cannot be undone.`), L('Padam', 'Erase'))) { const p = { ...newProfile(S.p.name, S.p.dob, S.p.tahun, S.p.tahunAuto !== false), id: S.p.id, owner: S.p.owner, streak: { last: today(), count: 0 } }; /* keep today so no new daily gift */ S.p = p; Store.put(p); toast(L('Kemajuan dipadam.', 'Progress erased.')); render(); } }
+    if (a === 'export' && window.AndroidBridge) { const ok = window.AndroidBridge.saveText(`matemagik-${String(S.p.name).replace(/[^a-z0-9]/gi, '_')}-${S.p.id}.json`, JSON.stringify(S.p, null, 1)); if (!ok) toast(L('⚠️ Gagal menyimpan fail.', '⚠️ Could not save the file.')); return; }
+    if (a === 'export') { const blob = new Blob([JSON.stringify(S.p, null, 1)], { type: 'application/json' }); const u = URL.createObjectURL(blob); const l = document.createElement('a'); l.href = u; l.download = `matemagik-${String(S.p.name).replace(/[^a-z0-9]/gi, '_')}-${S.p.id}.json`; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); }
+    if (a === 'install' && S.deferredInstall) { S.deferredInstall.prompt(); await S.deferredInstall.userChoice; S.deferredInstall = null; render(); }
+  });
+
+  document.addEventListener('change', (e) => {
+    if (e.target.id === 'importFile') {
+      const f = e.target.files[0]; if (!f) return;
+      f.text().then(async (txt) => {
+        const d = JSON.parse(txt);
+        if (!(d.id || d.email) || !d.units) throw new Error(L('Fail bukan sandaran MateMagik.', 'This is not a MateMagik backup file.'));
+        if (!d.id) { d.id = newId(); delete d.email; }
+        if (S.p && d.id !== S.p.id && !(await ask(L(`Sandaran ini milik ${esc(d.name)}. Tukar ke profil itu?`, `This backup belongs to ${esc(d.name)}. Switch to that profile?`)))) return;
+        S.p = syncTahun(Sync.merge(Store.get(d.id), d)); S.navFresh = true; Store.put(S.p); toast(L('✅ Sandaran dipulihkan', '✅ Backup restored')); go('#/'); render();
+      }).catch((err) => toast('⚠️ ' + esc(err.message)));
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) return;
+    const k = e.key.toUpperCase(), idx = 'ABCD'.indexOf(k) >= 0 ? 'ABCD'.indexOf(k) : '1234'.indexOf(k);
+    if (idx >= 0 && !$('#gameArea')) { const btn = document.querySelectorAll('.choice')[idx]; btn && !btn.disabled && btn.click(); }
+    if (e.key === 'Enter') { const n = $('[data-act="next"]'); n && n.click(); }
+  });
+
+  window.addEventListener('hashchange', () => { S.navFresh = true; render(); });
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); S.deferredInstall = e; if (S.p) rerenderKeepScroll(); });
+  window.addEventListener('afterprint', () => document.body.classList.remove('printing'));
+
+  // ---------------- boot ----------------
+  async function pullLatest() {
+    if (!Sync.enabled || !S.p || !S.p.owner) return;
+    try {
+      await Sync.init();
+      if (!Sync.user || Sync.user.uid !== S.p.owner) { S.p = null; Store.clearCurrent(); render(); return; } // signed out elsewhere
+      const r = await Sync.pull(S.p.id); if (r) { S.p = syncTahun(Sync.merge(S.p, r)); Store.put(S.p); rerenderKeepScroll(); } else Sync.push(S.p);
+    } catch (e) { console.warn('Sync failed (offline?)', e); }
+  }
+  async function boot() {
+    Store.migrate();
+    const cur = Store.current();
+    if (cur) S.p = Store.get(cur);
+    if (S.p) { S.p.units = S.p.units || {}; S.p.tests = S.p.tests || []; S.p.streak = S.p.streak || { last: '', count: 0 }; S.p.games = S.p.games || {}; S.p.stickers = S.p.stickers || {}; S.p.certs = S.p.certs || {}; syncTahun(S.p); }
+    render();
+    if (Sync.enabled) {
+      if (S.p && S.p.owner) pullLatest();
+      else if (!S.p) Sync.init().then(() => { if (Sync.user && !S.p) openChildren(); }).catch(() => {});
+    }
+    // refresh when the user comes back to this tab/app (progress made on another device appears)
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pullLatest(); });
+    const Cap = window.Capacitor;
+    if (window.AndroidBridge) document.documentElement.classList.add('native');
+    if (Cap && Cap.isNativePlatform && Cap.isNativePlatform()) {
+      const App = Cap.Plugins && Cap.Plugins.App;
+      if (App) App.addListener('backButton', ({ canGoBack }) => { if ($('.modal')) { $('.modal').remove(); return; } if (location.hash && location.hash !== '#/' && canGoBack) history.back(); else App.exitApp(); });
+    } else if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  boot();
+  window.MM = { S, genTest, parseCode, makeCode, checkAns };
+})();

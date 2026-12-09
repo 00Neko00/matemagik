@@ -1,0 +1,17 @@
+/* Service worker: app shell offline cache */
+const CACHE = 'matemagik-v5';
+const SHELL = ['./', './index.html', './config.js', './js/i18n.js', './manifest.json', './css/style.css', './js/visuals.js', './js/engine.js', './js/curriculum.js', './js/sound.js', './js/stickers.js', './js/games.js', './js/games2.js', './js/sync.js', './js/app.js', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
+
+self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
+self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
+self.addEventListener('fetch', (e) => {
+  const u = new URL(e.request.url);
+  if (e.request.method !== 'GET') return;
+  if (u.origin !== location.origin) {
+    // fonts: cache-first; firebase etc: network only
+    if (u.hostname.includes('fonts.g')) e.respondWith(caches.open(CACHE).then((c) => c.match(e.request).then((r) => r || fetch(e.request).then((res) => { c.put(e.request, res.clone()); return res; }))));
+    return;
+  }
+  // network-first so updates arrive, fallback to cache offline
+  e.respondWith(fetch(e.request).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return res; }).catch(() => caches.match(e.request).then((r) => r || caches.match('./index.html'))));
+});

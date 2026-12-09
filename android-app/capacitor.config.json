@@ -1,0 +1,6 @@
+{
+  "appId": "com.matemagik.matematik",
+  "appName": "MateMagik",
+  "webDir": "www",
+  "android": { "backgroundColor": "#fef8ee", "allowMixedContent": false }
+}

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MateMagik</string>
+    <string name="title_activity_main">MateMagik</string>
+    <string name="package_name">com.matemagik.matematik</string>
+    <string name="custom_url_scheme">com.matemagik.matematik</string>
+</resources>

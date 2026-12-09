@@ -1,6 +1,13 @@
 package com.matemagik.matematik;
 
 import android.content.ContentValues;
+import android.content.Intent;
+import android.content.pm.PackageInfo;
+import android.provider.Settings;
+import androidx.core.content.FileProvider;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import android.content.Context;
 import android.os.Build;
 import android.os.Bundle;
@@ -30,6 +37,51 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 
 public class MainActivity extends BridgeActivity {
+
+    /** Downloaded update waiting for the "install unknown apps" permission. */
+    private File pendingApk = null;
+    private volatile boolean downloading = false;
+
+    private void jsUpdate(String state, int pct) {
+        runOnUiThread(() -> getBridge().getWebView().evaluateJavascript(
+                "window.MM_onUpdate && window.MM_onUpdate('" + state + "'," + pct + ")", null));
+    }
+
+    private boolean canInstall() {
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.O || getPackageManager().canRequestPackageInstalls();
+    }
+
+    private void launchInstaller(File apk) {
+        try {
+            Uri uri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", apk);
+            Intent i = new Intent(Intent.ACTION_VIEW);
+            i.setDataAndType(uri, "application/vnd.android.package-archive");
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(i);
+            pendingApk = null;
+            jsUpdate("install", 100);
+        } catch (Exception e) {
+            jsUpdate("error", 0);
+        }
+    }
+
+    private void installOrAskPermission(File apk) {
+        if (canInstall()) { launchInstaller(apk); return; }
+        pendingApk = apk;
+        jsUpdate("perm", 100);
+        runOnUiThread(() -> {
+            try {
+                startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getPackageName())));
+            } catch (Exception e) { jsUpdate("error", 0); }
+        });
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        // Back from the "allow install" settings screen: continue the update.
+        if (pendingApk != null && pendingApk.exists() && canInstall()) launchInstaller(pendingApk);
+    }
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -70,6 +122,64 @@ public class MainActivity extends BridgeActivity {
                 pm.print(jobName, adapter, new PrintAttributes.Builder()
                         .setMediaSize(PrintAttributes.MediaSize.ISO_A4).build());
             });
+        }
+
+        /** Installed app version, e.g. "1.0.8". */
+        @JavascriptInterface
+        public String appVersion() {
+            try {
+                PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
+                return pi.versionName;
+            } catch (Exception e) { return ""; }
+        }
+
+        /** Downloads the new APK inside the app (progress sent to window.MM_onUpdate) and opens the Android installer. */
+        @JavascriptInterface
+        public void installUpdate(final String url) {
+            if (downloading) return;
+            downloading = true;
+            new Thread(() -> {
+                HttpURLConnection c = null;
+                try {
+                    File dir = new File(getCacheDir(), "updates");
+                    dir.mkdirs();
+                    File out = new File(dir, "MateMagik-update.apk");
+                    URL u = new URL(url);
+                    // follow redirects (GitHub release -> download server)
+                    for (int hop = 0; hop < 6; hop++) {
+                        c = (HttpURLConnection) u.openConnection();
+                        c.setInstanceFollowRedirects(false);
+                        c.setConnectTimeout(20000);
+                        c.setReadTimeout(30000);
+                        int code = c.getResponseCode();
+                        if (code >= 300 && code < 400) {
+                            String loc = c.getHeaderField("Location");
+                            c.disconnect();
+                            u = new URL(u, loc);
+                            continue;
+                        }
+                        if (code != 200) throw new Exception("HTTP " + code);
+                        break;
+                    }
+                    long total = c.getContentLengthLong();
+                    long done = 0; int last = -1;
+                    try (InputStream in = c.getInputStream(); FileOutputStream fos = new FileOutputStream(out)) {
+                        byte[] buf = new byte[32768]; int n;
+                        while ((n = in.read(buf)) > 0) {
+                            fos.write(buf, 0, n); done += n;
+                            int pct = total > 0 ? (int) (done * 100 / total) : 0;
+                            if (pct != last) { last = pct; jsUpdate("progress", pct); }
+                        }
+                    }
+                    if (done < 100000) throw new Exception("file too small");
+                    runOnUiThread(() -> installOrAskPermission(out));
+                } catch (Exception e) {
+                    jsUpdate("error", 0);
+                } finally {
+                    if (c != null) c.disconnect();
+                    downloading = false;
+                }
+            }).start();
         }
 
         /** Saves a text file (e.g. progress backup) into the Downloads folder. */

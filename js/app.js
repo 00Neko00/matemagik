@@ -82,6 +82,88 @@
     const a = d.querySelector('[data-apk]'); if (a) a.onclick = () => { setTimeout(() => d.remove(), 300); toast(L('⬇ Memuat turun MateMagik.apk…', '⬇ Downloading MateMagik.apk…')); };
     const w = d.querySelector('[data-pwa]'); if (w) w.onclick = async () => { d.remove(); S.deferredInstall.prompt(); await S.deferredInstall.userChoice; S.deferredInstall = null; render(); };
   }
+  // ---------- APK auto-update (Android app only) ----------
+  const UPD = { checking: false, modal: null };
+  const verNum = (v) => String(v || '').replace(/^v/i, '').split('.').map((x) => parseInt(x, 10) || 0);
+  const newer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+  const appVersion = () => { try { return (window.AndroidBridge && AndroidBridge.appVersion && AndroidBridge.appVersion()) || ''; } catch (e) { return ''; } };
+  async function checkUpdate(manual) {
+    const cur = appVersion();
+    if (!IS_NATIVE || !cur || !CFG.versionUrl || UPD.checking || UPD.modal) { if (manual && !cur) toast(L('Semakan kemas kini hanya dalam app Android.', 'Update check works in the Android app only.')); return; }
+    const now = Date.now(), last = +(localStorage.getItem('mm_upd_last') || 0);
+    if (!manual && now - last < 3 * 3600e3) return;
+    UPD.checking = true;
+    try {
+      const r = await fetch(CFG.versionUrl + '?t=' + now, { cache: 'no-store' });
+      const info = await r.json();
+      localStorage.setItem('mm_upd_last', String(now));
+      if (info && info.version && newer(info.version, cur)) {
+        if (!manual && localStorage.getItem('mm_upd_snooze') === info.version + '|' + today()) return;
+        showUpdate(info, cur);
+      } else if (manual) toast(L(`✅ Anda guna versi terkini (${cur}).`, `✅ You have the latest version (${cur}).`));
+    } catch (e) { if (manual) toast(L('Tidak dapat semak kemas kini. Periksa internet.', 'Could not check for updates. Check the internet.')); }
+    finally { UPD.checking = false; }
+  }
+  function showUpdate(info, cur) {
+    const d = document.createElement('div'); d.className = 'gover modal'; UPD.modal = d;
+    const notes = L(info.notes_ms || '', info.notes_en || info.notes_ms || '');
+    d.innerHTML = `<div class="gover-c install-c"><p style="font-weight:800;font-size:20px">🎉 ${L('Versi baharu tersedia!', 'New version available!')}</p>
+      <p>${L('Versi anda', 'Your version')}: <b>${esc(cur)}</b> → ${L('Baharu', 'New')}: <b>${esc(info.version)}</b></p>
+      ${notes ? `<p class="fine">${esc(notes)}</p>` : ''}
+      <div class="updbar" hidden><div class="updfill"></div></div><p class="updmsg fine"></p>
+      <div class="actions-row center"><button class="btn primary" data-go>⬇ ${L('Kemas kini sekarang', 'Update now')}</button><button class="btn" data-later>${L('Nanti', 'Later')}</button></div>
+      <p class="fine">${L('Kemajuan murid tidak hilang.', 'Pupil progress is not lost.')}</p></div>`;
+    document.body.appendChild(d);
+    const close = () => { d.remove(); UPD.modal = null; window.MM_onUpdate = null; };
+    const url = info.apk || CFG.apkUrl;
+    const bar = d.querySelector('.updbar'), fill = d.querySelector('.updfill'), msg = d.querySelector('.updmsg'), go = d.querySelector('[data-go]');
+    d.querySelector('[data-later]').onclick = () => { localStorage.setItem('mm_upd_snooze', info.version + '|' + today()); close(); };
+    window.MM_onUpdate = (state, pct) => {
+      if (state === 'progress') { bar.hidden = false; fill.style.width = pct + '%'; msg.textContent = L(`Memuat turun… ${pct}%`, `Downloading… ${pct}%`); }
+      else if (state === 'perm') msg.innerHTML = L('Benarkan <b>MateMagik</b> memasang apl (hidupkan suis), kemudian tekan butang kembali ◀.', 'Allow <b>MateMagik</b> to install apps (turn the switch on), then press back ◀.');
+      else if (state === 'install') { msg.textContent = L('Tekan "Kemas kini" / "Pasang" pada skrin Android.', 'Tap "Update" / "Install" on the Android screen.'); go.disabled = false; go.textContent = L('🔁 Cuba lagi', '🔁 Try again'); }
+      else if (state === 'error') { msg.textContent = L('Muat turun gagal. Cuba lagi, atau muat turun melalui pelayar.', 'Download failed. Try again, or download with the browser.'); go.disabled = false; go.textContent = L('🌐 Buka dalam pelayar', '🌐 Open in browser'); go.dataset.browser = '1'; }
+    };
+    go.onclick = () => {
+      if (go.dataset.browser || !(window.AndroidBridge && AndroidBridge.installUpdate)) { window.open(url, '_blank'); return; }
+      go.disabled = true; bar.hidden = false; msg.textContent = L('Memuat turun…', 'Downloading…');
+      AndroidBridge.installUpdate(url);
+    };
+  }
+  // ---------- website update notices ----------
+  function banner(id, html, btnLabel, onBtn) {
+    if (document.getElementById(id)) return;
+    const b = document.createElement('div'); b.className = 'updbanner'; b.id = id;
+    b.innerHTML = `<span>${html}</span><button class="btn primary sm" data-b>${btnLabel}</button><button class="x" aria-label="${L('Tutup', 'Close')}" data-x>✕</button>`;
+    document.body.appendChild(b);
+    b.querySelector('[data-b]').onclick = () => onBtn(b);
+    b.querySelector('[data-x]').onclick = () => b.remove();
+  }
+  // new APK published -> show download link to Android visitors of the website
+  async function checkWebApk() {
+    if (IS_NATIVE || !IS_ANDROID || !CFG.versionUrl) return;
+    try {
+      const info = await (await fetch(CFG.versionUrl + '?t=' + Date.now(), { cache: 'no-store' })).json();
+      if (!info || !info.version || localStorage.getItem('mm_apk_seen') === info.version) return;
+      const url = info.apk || CFG.apkUrl;
+      banner('apkBanner', `📱 ${L('APK Android baharu', 'New Android APK')} <b>v${esc(info.version)}</b>${info.notes_ms ? ' — ' + esc(L(info.notes_ms, info.notes_en || info.notes_ms)) : ''}`, `⬇ ${L('Muat turun', 'Download')}`,
+        (b) => { localStorage.setItem('mm_apk_seen', info.version); b.remove(); window.location.href = url; });
+      document.querySelector('#apkBanner [data-x]').addEventListener('click', () => localStorage.setItem('mm_apk_seen', info.version));
+    } catch (e) { /* offline */ }
+  }
+  // new website version (service worker updated) -> offer refresh
+  function watchWebUpdate() {
+    if (IS_NATIVE || !('serviceWorker' in navigator) || !location.protocol.startsWith('http')) return;
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController) return;
+      banner('webBanner', `🆕 ${L('Versi baharu MateMagik sudah sedia!', 'A new version of MateMagik is ready!')}`, `🔄 ${L('Muat semula', 'Refresh')}`, () => { if (window.Sync && Sync.flush) { try { Sync.flush(); } catch (e) {} } location.reload(); });
+    });
+    navigator.serviceWorker.ready.then((reg) => {
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { reg.update().catch(() => {}); checkWebApk(); } });
+      setInterval(() => reg.update().catch(() => {}), 30 * 60e3);
+    }).catch(() => {});
+  }
     // friendly date-of-birth picker: Day / Month / Year dropdowns (year shows the school Year)
   const MONTHS = () => L(['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'], ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']);
   function dobPicker(val, detect = true) {
@@ -869,6 +951,7 @@
           </details>
         </div>
       </div>
+      ${IS_NATIVE ? `<div class="card"><h3>🔄 ${L('Kemas kini app', 'App updates')}</h3><p>${L('Versi', 'Version')}: <b>${esc(appVersion() || '-')}</b>. ${L('App menyemak versi baharu secara automatik.', 'The app checks for new versions automatically.')}</p><button class="btn primary" data-act="chkupd">🔄 ${L('Semak kemas kini', 'Check for updates')}</button></div>` : ''}
       <div class="card"><h3>📱 ${L('Pasang sebagai aplikasi', 'Install as an app')}</h3>
         <p>${L('<b>Android / Chrome:</b> menu ⋮ → <i>Install app / Tambah ke skrin utama</i>.<br><b>iPhone / iPad (Safari):</b> butang Kongsi → <i>Add to Home Screen</i>.<br><b>Komputer (Chrome/Edge):</b> ikon pasang ⊕ di bar alamat.', '<b>Android / Chrome:</b> ⋮ menu → <i>Install app / Add to Home screen</i>.<br><b>iPhone / iPad (Safari):</b> Share → <i>Add to Home Screen</i>.<br><b>Computer (Chrome/Edge):</b> the install ⊕ icon in the address bar.')}</p>
         ${!IS_NATIVE && CFG.apkUrl && !IS_IOS ? `<p><a class="btn primary" href="${CFG.apkUrl}">🤖 ${L('Muat turun APK Android terkini', 'Download the latest Android APK')}</a></p>` : ''}
@@ -1127,6 +1210,7 @@
     if (a === 'export' && window.AndroidBridge) { const ok = window.AndroidBridge.saveText(`matemagik-${String(S.p.name).replace(/[^a-z0-9]/gi, '_')}-${S.p.id}.json`, JSON.stringify(S.p, null, 1)); if (!ok) toast(L('⚠️ Gagal menyimpan fail.', '⚠️ Could not save the file.')); return; }
     if (a === 'export') { const blob = new Blob([JSON.stringify(S.p, null, 1)], { type: 'application/json' }); const u = URL.createObjectURL(blob); const l = document.createElement('a'); l.href = u; l.download = `matemagik-${String(S.p.name).replace(/[^a-z0-9]/gi, '_')}-${S.p.id}.json`; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); }
     if (a === 'install') { openInstall(); return; }
+    if (a === 'chkupd') { checkUpdate(true); return; }
   });
 
   document.addEventListener('change', (e) => {
@@ -1178,8 +1262,10 @@
     if (window.AndroidBridge) document.documentElement.classList.add('native');
     if (Cap && Cap.isNativePlatform && Cap.isNativePlatform()) {
       const App = Cap.Plugins && Cap.Plugins.App;
-      if (App) App.addListener('backButton', ({ canGoBack }) => { if ($('.modal')) { $('.modal').remove(); return; } if (location.hash && location.hash !== '#/' && canGoBack) history.back(); else App.exitApp(); });
-    } else if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+      setTimeout(() => checkUpdate(false), 4000);
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(false); });
+      if (App) App.addListener('backButton', ({ canGoBack }) => { if ($('.modal')) { $('.modal').remove(); UPD.modal = null; return; } if (location.hash && location.hash !== '#/' && canGoBack) history.back(); else App.exitApp(); });
+    } else if ('serviceWorker' in navigator && location.protocol.startsWith('http')) { navigator.serviceWorker.register('sw.js').catch(() => {}); watchWebUpdate(); setTimeout(checkWebApk, 3000); }
   }
   boot();
   window.MM = { S, genTest, parseCode, makeCode, checkAns };

@@ -591,3 +591,13 @@ input[hidden] { display: none !important; }
 .install-c{display:flex;flex-direction:column;gap:12px;max-width:420px}
 .install-c .btn{display:block;text-align:center;text-decoration:none}
 .install-c .btn.big{font-size:17px;padding:14px 16px}
+.updbar{height:14px;border-radius:99px;background:#eee6d8;overflow:hidden}
+.updfill{height:100%;width:0;background:linear-gradient(90deg,#ff7a59,#ffb347);transition:width .2s}
+/* update banner (website) */
+.updbanner{position:fixed;left:12px;right:12px;bottom:84px;z-index:60;display:flex;align-items:center;gap:10px;background:#1f2a44;color:#fff;padding:12px 12px 12px 16px;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.25);font-size:15px;animation:upin .3s ease}
+.updbanner span{flex:1;line-height:1.35}
+.updbanner .btn.sm{padding:8px 12px;font-size:14px;white-space:nowrap}
+.updbanner .x{background:transparent;border:0;color:#fff;font-size:18px;padding:6px;cursor:pointer}
+@media(min-width:900px){.updbanner{left:auto;right:20px;bottom:20px;max-width:440px}}
+@keyframes upin{from{transform:translateY(20px);opacity:0}to{transform:none;opacity:1}}
+@media print{.updbanner{display:none!important}}

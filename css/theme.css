@@ -342,3 +342,8 @@ label.check input { accent-color: var(--pri); }
   .ex-sol summary { color: #5b3fd1; }
   .ex-ans { background: rgba(225, 250, 238, .9); }
 }
+@media screen {
+  .svbox { background: rgba(255, 255, 255, .85); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .sf-row, .sf-nums a { -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+  .sf-row { background: rgba(255, 255, 255, .78); } .sf-row:nth-child(odd) { background: rgba(248, 246, 255, .85); }
+}

@@ -134,6 +134,7 @@
       Object.entries(remote.stickers || {}).forEach(([k, v]) => { st[k] = Math.max(st[k] || 0, v); });
       base.stickers = st;
       base.certs = { ...(remote.certs || {}), ...(local.certs || {}) };
+      base.lessons = { ...(remote.lessons || {}), ...(local.lessons || {}) };
       base.xp = Math.max(local.xp || 0, remote.xp || 0);
       return base;
     },

@@ -6,6 +6,7 @@
   const Sync = window.Sync;
   const L = (a, b) => window.L(a, b);
   const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const math = (s) => String(s).replace(/(\d+)\/(\d+)/g, '<span class="fr"><span>$1</span><span>$2</span></span>');
   const LET = 'ABCD';
@@ -529,6 +530,7 @@
           <a class="btn primary" href="#/ujian?t=${t}">📝 ${L('Ujian Rawak', 'Random Test')}</a>
           <a class="btn dark" href="#/latihan/${t}/kbat">🧠 ${L('Cabaran KBAT', 'HOTS Challenge')}</a>
           <a class="btn game-btn" href="#/main?t=${t}">🎮 ${L('Jom Main!', 'Play!')}</a>
+          <a class="btn sifir-btn" href="#/sifir">✖️ ${L('Sifir 1–12', 'Times tables')}</a>
           <a class="btn album-btn" href="#/album">🐾 ${Object.keys(S.p.stickers || {}).length}/${STICKERS.list.length}</a>
         </div>
       </section>
@@ -549,25 +551,102 @@
 
   function viewUnit(t, id) {
     const u = unitOf(t, id); if (!u) return viewHome(t);
-    const pr = unitProg(t, id);
+    const pr = unitProg(t, id), sc = (k) => (pr[k] == null ? '' : `<em class="${pr[k] >= 80 ? 'hi' : pr[k] >= 50 ? 'mid' : 'lo'}">${pr[k]}%</em>`);
+    const tiles = [
+      [`#/latihan/${t}/${id}`, '✏️', L('Latihan Objektif', 'Objective Practice'), L('10 soalan · pilih A–D', '10 questions · pick A–D'), 'bo', 'a'],
+      [`#/latihan/${t}/${id}?m=s`, '✍️', L('Latihan Subjektif', 'Subjective Practice'), L('Tulis jawapan sendiri', 'Write your own answer'), 'bs', 'b'],
+      ...(id !== 'kbat' ? [[`#/latihan/${t}/${id}?k=1`, '🧠', 'KBAT', L('Soalan berfikir aras tinggi', 'Higher-order thinking'), 'bk', 'c']] : []),
+      [`#/ujian?t=${t}&u=${id}`, '📝', L('Ujian Bab', 'Chapter Test'), L('Bermasa · markah & gred', 'Timed · marks & grade'), 'bt', 'd'],
+    ];
+    const tabs = [...(window.KIDS && KIDS(t, id).length ? [['kidTop', '🐱', L('Belajar', 'Learn')]] : []), ['notesTop', '📖', L('Nota', 'Notes')], ...(window.EXAMTIPS && EXAMTIPS(t, id) ? [['examTop', '🎯', L('Cara Jawab', 'How to Answer')]] : []), ['exTop', '🧮', L('Contoh', 'Examples')], ...(['operasi', 'nombor'].includes(id) ? [['#/sifir', '✖️', L('Sifir', 'Times tables')]] : [])];
     return shell(`
       <div class="crumbs"><a href="#/tahun/${t}">${T(t)}</a> › ${u.title}</div>
       <section class="unit-head" style="--uc:${u.color}">
         <span class="uicon big">${u.icon}</span>
-        <div><h2>${u.title}</h2><p>${stars(pr.best)} &nbsp; ${L(`Skor terbaik keseluruhan ${pr.best}% · ${pr.n} soalan dijawab`, `Overall best ${pr.best}% · ${pr.n} questions answered`)}</p>
-        ${scoreChips(pr, id)}</div>
+        <div><h2>${u.title}</h2><p>${stars(pr.best)} &nbsp; ${L(`Skor terbaik ${pr.best}% · ${pr.n} soalan dijawab`, `Best ${pr.best}% · ${pr.n} questions answered`)}</p></div>
       </section>
-      <div class="actions-row">
-        <a class="btn primary" href="#/latihan/${t}/${id}">✏️ ${L('Latihan Objektif', 'Objective Practice')}</a>
-        <a class="btn" href="#/latihan/${t}/${id}?m=s">✍️ ${L('Latihan Subjektif', 'Subjective Practice')}</a>
-        ${id !== 'kbat' ? `<a class="btn dark" href="#/latihan/${t}/${id}?k=1">🧠 KBAT</a>` : ''}
-        <a class="btn test-btn" href="#/ujian?t=${t}&u=${id}">📝 ${L('Ujian Bab', 'Chapter Test')}</a>
-        <button class="btn" data-act="print-notes" data-t="${t}" data-id="${id}">🖨️ ${L('Cetak Nota', 'Print Notes')}</button>
-        <button class="btn" data-act="print-ws" data-t="${t}" data-id="${id}">📄 ${L('Cetak Lembaran Kerja', 'Print Worksheet')}</button>
-      </div>
-      <div class="notejump"><a href="#" data-act="jump" data-to="notesTop">📖 ${L('Nota', 'Notes')}</a><a href="#" data-act="jump" data-to="exTop">🧮 ${L(`${EX_N} Contoh Lagi`, `${EX_N} More Examples`)}</a></div>
-      <article class="notes" id="notesTop">${math(u.notes())}</article>
+      <div class="utiles">${tiles.map(([h, i, l, d, k, c]) => `<a class="utile ${c}" href="${h}"><span class="ut-i">${i}</span><span class="ut-l">${l}</span><span class="ut-d">${d}</span>${sc(k)}</a>`).join('')}</div>
+      <div class="uprint"><button class="btn sm" data-act="print-notes" data-t="${t}" data-id="${id}">🖨️ ${L('Cetak Nota', 'Print Notes')}</button><button class="btn sm" data-act="print-ws" data-t="${t}" data-id="${id}">📄 ${L('Lembaran Kerja', 'Worksheet')}</button></div>
+      <nav class="utabs" id="utabs">${tabs.map(([to, i, l], k) => to.startsWith('#') ? `<a href="${to}">${i} ${l}</a>` : `<a href="#" data-act="jump" data-to="${to}" class="${k === 0 ? 'on' : ''}">${i} ${l}</a>`).join('')}</nav>
+      ${viewKids(t, id)}
+      <article class="notes" id="notesTop"><div class="notes-tag">📖 ${L('Nota penuh', 'Full notes')}</div>${math(u.notes())}${window.EXAMTIPS ? math(EXAMTIPS(t, id)) : ''}</article>
       ${viewExamples(t, id)}`, '#/');
+  }
+  // ----- Belajar dengan Momo (child-friendly slides) -----
+  function viewKids(t, id) {
+    if (!window.KIDS) return '';
+    const sl = KIDS(t, id); if (!sl.length) return '';
+    const key = `${t}-${id}`; if (!S.kid || S.kid.key !== key) S.kid = { key, i: 0, pick: null };
+    const K = S.kid, i = Math.min(K.i, sl.length - 1), x = sl[i], last = i === sl.length - 1, done = (S.p.lessons || {})[key];
+    const tr = x.try;
+    return `<section class="kid-lesson" id="kidTop" aria-live="polite">
+      <div class="kl-top"><span class="kl-badge">🐱 ${L('Belajar dengan Momo', 'Learn with Momo')}${done ? ' · ✅' : ''}</span>
+        <div class="kl-dots">${sl.map((_, k) => `<button data-act="kidgo" data-i="${k}" class="${k === i ? 'on' : k < i ? 'past' : ''}" aria-label="${k + 1}"></button>`).join('')}</div></div>
+      <div class="kl-body">
+        <div class="kl-say"><span class="kl-momo" aria-hidden="true">${tr ? '🤔' : ['🐱', '😺', '😸', '😻'][i % 4]}</span><div class="kl-bubble">${math(x.say)}${speechOK() ? ` <button class="kl-sound" data-act="kidsay" aria-label="${L('Dengar', 'Listen')}">🔊</button>` : ''}</div></div>
+        ${x.pic ? `<div class="kl-pic">${math(x.pic)}</div>` : ''}
+        ${tr ? `<div class="kl-try"><div class="kl-q">${math(tr.q)}</div><div class="kl-ch">${tr.c.map((c, k) => `<button class="choice ${K.pick == null ? '' : k === tr.a ? 'right' : k === K.pick ? 'wrong' : 'dim'}" data-act="kidpick" data-i="${k}" ${K.pick != null && K.pick === tr.a ? 'disabled' : ''}><span class="lbl">${LET[k]}</span><span>${math(c)}</span></button>`).join('')}</div>
+          ${K.pick == null ? '' : K.pick === tr.a ? `<div class="feedback ok">🎉 ${L('Hebat! Betul!', 'Great! That\'s right!')} ${L('Momo bangga dengan kamu!', 'Momo is proud of you!')}</div>` : `<div class="feedback bad">💪 ${L('Hampir! Cuba lagi.', 'Almost! Try again.')}</div>`}</div>` : ''}
+      </div>
+      <div class="kl-nav"><button class="btn" data-act="kidprev" ${i === 0 ? 'disabled' : ''}>← ${L('Kembali', 'Back')}</button><span class="fine">${i + 1} / ${sl.length}</span>
+        ${last ? `<a class="btn primary" href="#/latihan/${t}/${id}">${L('Jom berlatih!', 'Let\'s practise!')} ✏️</a>` : `<button class="btn primary" data-act="kidnext">${L('Seterusnya', 'Next')} →</button>`}</div>
+    </section>`;
+  }
+  const speechOK = () => 'speechSynthesis' in window && typeof SpeechSynthesisUtterance !== 'undefined';
+  function speak(html) {
+    if (!speechOK()) return;
+    const txt = String(html).replace(/<svg[\s\S]*?<\/svg>/g, ' ').replace(/<[^>]+>/g, ' ').replace(/(\d+)\/(\d+)/g, (m, a, b) => window.LANG() === 'en' ? `${a} over ${b}` : `${a} per ${b}`).replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/gu, ' ').replace(/\s+/g, ' ').trim();
+    const u = new SpeechSynthesisUtterance(txt), en = window.LANG() === 'en', vs = speechSynthesis.getVoices();
+    const v = en ? vs.find((x) => /^en/i.test(x.lang)) : vs.find((x) => /^ms/i.test(x.lang)) || vs.find((x) => /^id/i.test(x.lang));
+    if (v) u.voice = v; u.lang = v ? v.lang : en ? 'en-GB' : 'ms-MY'; u.rate = 0.9; u.pitch = 1.1;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }
+  // ----- Sifir 1–12 (times tables) -----
+  function viewSifir(params) {
+    const n = Math.min(12, Math.max(1, +(params.get('n') || S.sifirN || 2))), mode = params.get('m') || 'lihat'; S.sifirN = n;
+    const tabsN = `<div class="sf-nums">${Array.from({ length: 12 }, (_, i) => i + 1).map((k) => `<a href="#/sifir?n=${k}&m=${mode}" class="${k === n ? 'on' : ''}">${k}</a>`).join('')}</div>`;
+    const modes = [['lihat', '📋', L('Lihat', 'Learn')], ['sorok', '🙈', L('Uji diri', 'Self-test')], ['kuiz', '⚡', L('Kuiz', 'Quiz')], ['jadual', '🔢', L('Jadual 12×12', '12×12 grid')]];
+    const modeBar = `<div class="modesw sf-modes">${modes.map(([k, i, l]) => `<a href="#/sifir?n=${n}&m=${k}" class="${k === mode ? 'on' : ''}">${i} ${l}</a>`).join('')}</div>`;
+    let body = '';
+    if (mode === 'lihat' || mode === 'sorok') {
+      body = `<div class="sf-wrap"><div class="sf-list">${Array.from({ length: 12 }, (_, i) => i + 1).map((k) => `<div class="sf-row"><span class="sf-e">${n} × ${k}</span><span class="sf-eq">=</span>${mode === 'sorok' ? `<button class="sf-ans hide" data-act="sfreveal">${n * k}</button>` : `<b class="sf-ans">${n * k}</b>`}<span class="sf-dots" aria-hidden="true">${k <= 6 && n <= 6 ? Array.from({ length: k }, () => `<i>${'●'.repeat(n)}</i>`).join('') : ''}</span></div>`).join('')}</div>
+        <div class="sf-side">${window.SV ? SV.pattern([n, n * 2, n * 3, n * 4], n * 5) : ''}
+          <div class="nbox tip"><div class="nbox-t">💡 ${L('Tip', 'Tip')}</div>${sifirTip(n)}</div>
+          ${mode === 'sorok' ? `<p class="fine">${L('Tekan setiap kotak untuk semak jawapan anda.', 'Tap each box to check your answer.')}</p>` : ''}</div></div>`;
+    } else if (mode === 'kuiz') {
+      const Q = S.sfQuiz && S.sfQuiz.n === n ? S.sfQuiz : (S.sfQuiz = { n, qs: R.shuffle(Array.from({ length: 12 }, (_, i) => i + 1)).slice(0, 10), i: 0, ok: 0, last: null });
+      if (Q.i >= Q.qs.length) body = `<div class="card sf-done"><div class="big-score ${Q.ok >= 9 ? 'great' : Q.ok >= 6 ? 'ok' : 'low'}">${Q.ok}/10</div><h3>${Q.ok === 10 ? L('Hebat! Anda hafal sifir ', 'Brilliant! You know the ') + n + L('!', ' times table!') : L('Teruskan berlatih!', 'Keep practising!')}</h3><div class="actions-row center"><button class="btn primary" data-act="sfagain">🔁 ${L('Cuba lagi', 'Try again')}</button>${n < 12 ? `<a class="btn" href="#/sifir?n=${n + 1}&m=kuiz">${L('Sifir', 'Table')} ${n + 1} →</a>` : ''}</div></div>`;
+      else { const k = Q.qs[Q.i]; body = `<div class="card sf-quiz"><div class="progress"><i style="width:${(Q.i / 10) * 100}%"></i></div><p class="fine">${L('Soalan', 'Question')} ${Q.i + 1}/10 · ✅ ${Q.ok}</p><div class="sf-qq">${n} × ${k} = ?</div>
+        <form id="sfForm" autocomplete="off"><div class="subj-row"><input name="ans" inputmode="numeric" pattern="[0-9]*" required autofocus aria-label="${L('Jawapan', 'Answer')}"><button class="btn primary big" type="submit">${L('Semak', 'Check')} ✔</button></div></form>
+        ${Q.last ? `<div class="feedback ${Q.last.ok ? 'ok' : 'bad'}">${Q.last.ok ? '🎉 ' + L('Betul!', 'Correct!') : `💪 ${L('Jawapan', 'Answer')}: ${Q.last.a} × ${Q.last.b} = <b>${Q.last.a * Q.last.b}</b>`}</div>` : ''}</div>`; }
+    } else {
+      body = `<div class="card sf-gridcard"><p class="fine">${L('Tekan mana-mana petak: baris × lajur.', 'Tap any square: row × column.')}</p><div class="scroll"><table class="sf-grid" id="sfGrid"><tr><th>×</th>${Array.from({ length: 12 }, (_, i) => `<th>${i + 1}</th>`).join('')}</tr>${Array.from({ length: 12 }, (_, r) => `<tr><th>${r + 1}</th>${Array.from({ length: 12 }, (_, c) => `<td data-act="sfcell" data-r="${r + 1}" data-c="${c + 1}" class="${r + 1 === n || c + 1 === n ? 'hl' : ''}">${(r + 1) * (c + 1)}</td>`).join('')}</tr>`).join('')}</table></div><div class="sf-pick" id="sfPick">${L('Contoh', 'e.g.')}: ${n} × 7 = <b>${n * 7}</b></div></div>`;
+    }
+    return shell(`<h2 class="page-t">✖️ ${L('Sifir 1 – 12', 'Times Tables 1 – 12')}</h2>
+      <p class="lead">${L('Hafal sifir supaya darab dan bahagi menjadi cepat dan mudah.', 'Learn your times tables so multiplying and dividing become quick and easy.')}</p>
+      ${modeBar}${mode === 'jadual' ? '' : tabsN}${body}
+      <div class="actions-row center"><button class="btn" data-act="print-sifir">🖨️ ${L('Cetak carta Sifir 1–12', 'Print times tables 1–12')}</button></div>`, '#/');
+  }
+  function sifirTip(n) {
+    const t = {
+      1: L('Apa-apa nombor × 1 = nombor itu sendiri.', 'Any number × 1 = the same number.'),
+      2: L('× 2 = gandakan (tambah nombor itu kepada dirinya).', '× 2 = double it.'),
+      3: L('Jumlah digit jawapan sifir 3 sentiasa boleh dibahagi dengan 3 (cth. 27 → 2 + 7 = 9).', 'The digits of a 3× answer always add up to a multiple of 3 (e.g. 27 → 2 + 7 = 9).'),
+      4: L('× 4 = gandakan, kemudian gandakan lagi.', '× 4 = double, then double again.'),
+      5: L('Jawapan sifir 5 sentiasa berakhir dengan 0 atau 5.', '5× answers always end in 0 or 5.'),
+      6: L('× 6 = × 5 tambah satu lagi kumpulan.', '× 6 = × 5 plus one more group.'),
+      7: L('Hafal yang sukar: 7 × 7 = 49, 7 × 8 = 56 (5, 6, 7, 8!).', 'Learn the tricky ones: 7 × 7 = 49, 7 × 8 = 56 (5, 6, 7, 8!).'),
+      8: L('× 8 = gandakan tiga kali (× 2 × 2 × 2).', '× 8 = double three times.'),
+      9: L('Jari ajaib: digit jawapan berjumlah 9 (cth. 9 × 6 = 54 → 5 + 4 = 9).', 'Magic fingers: the digits add up to 9 (e.g. 9 × 6 = 54 → 5 + 4 = 9).'),
+      10: L('× 10 = tambah satu sifar di hujung.', '× 10 = put a zero on the end.'),
+      11: L('11 × 1 hingga 9: ulang digit (11 × 4 = 44).', '11 × 1 to 9: repeat the digit (11 × 4 = 44).'),
+      12: L('× 12 = × 10 tambah × 2 (12 × 6 = 60 + 12 = 72).', '× 12 = × 10 plus × 2 (12 × 6 = 60 + 12 = 72).'),
+    };
+    return t[n] + `<br><span class="fine">${L(`Ingat juga: ${n} × 3 = 3 × ${n} (tukar susunan, jawapan sama).`, `Also: ${n} × 3 = 3 × ${n} (swap the order, same answer).`)}</span>`;
+  }
+  function printSifir() {
+    const tbl = (n) => `<div class="psf"><h3>${L('Sifir', 'Table')} ${n}</h3>${Array.from({ length: 12 }, (_, i) => `<div>${n} × ${i + 1} = <b>${n * (i + 1)}</b></div>`).join('')}</div>`;
+    doPrint(`<div class="ph"><div class="ph-school">${esc(CFG.schoolName || '')}</div><h1>${L('Sifir 1 – 12', 'Times Tables 1 – 12')}</h1></div><div class="psfs">${Array.from({ length: 12 }, (_, i) => tbl(i + 1)).join('')}</div>`, L('Sifir 1-12', 'Times tables 1-12'));
   }
   // ----- extra worked examples (generated, each with the full working steps) -----
   const EX_N = 12;
@@ -596,7 +675,7 @@
         <div class="qtext">${math(q.q)}</div>
         ${q.objOnly ? `<div class="ex-ch">${q.choices.map((c, j) => `<span><b>${LET[j]}</b> ${math(c)}</span>`).join('')}</div>` : ''}
         <details class="ex-sol"><summary>👀 ${L('Tunjuk jalan kira', 'Show working')}</summary>
-          <ol class="ex-steps">${q.steps.map((st) => `<li>${math(st)}</li>`).join('')}</ol>
+          ${window.SV ? SV.auto(q) : ''}<ol class="ex-steps">${q.steps.map((st) => `<li>${math(st)}</li>`).join('')}</ol>
           <div class="ex-ans">✅ ${L('Jawapan', 'Answer')}: <b>${math(q.answer)}</b></div>
         </details></div>`).join('')}</div>
       <div class="actions-row center"><button class="btn primary" data-act="newex" data-t="${t}" data-id="${id}">🔄 ${L(`${EX_N} contoh baharu`, `${EX_N} new examples`)}</button><a class="btn" href="#/latihan/${t}/${id}">✏️ ${L('Sekarang cuba latihan', 'Now try the practice')}</a></div>
@@ -659,7 +738,7 @@
     const marks = marksOf(q), steps = q.steps;
     const tags = steps.map(() => '');
     if (q.subj) { tags[steps.length - 1] = 'N1'; let k = marks - 1; for (let i = steps.length - 2; i >= 0 && k > 0; i--, k--) tags[i] = 'K1'; }
-    return `<div class="scheme"><div class="scheme-t">📋 ${L('Skema jawapan · Langkah kerja', 'Answer scheme · Working steps')}${q.subj ? ` · ${marks} ${L('markah', 'marks')}` : ''}</div><ol>${steps.map((s, i) => `<li>${math(s)}${tags[i] ? ` <span class="mk">${tags[i]}</span>` : ''}</li>`).join('')}</ol>${q.subj ? `<div class="fine">${L('K1 = markah kaedah · N1 = markah jawapan', 'K1 = method mark · N1 = answer mark')}</div>` : ''}</div>`;
+    return `<div class="scheme"><div class="scheme-t">📋 ${L('Skema jawapan · Langkah kerja', 'Answer scheme · Working steps')}${q.subj ? ` · ${marks} ${L('markah', 'marks')}` : ''}</div><ol>${steps.map((s, i) => `<li>${math(s)}${tags[i] ? ` <span class="mk">${tags[i]}</span>` : ''}</li>`).join('')}</ol>${window.SV ? SV.auto(q) : ''}${q.subj ? `<div class="fine">${L('K1 = markah kaedah · N1 = markah jawapan', 'K1 = method mark · N1 = answer mark')}</div>` : ''}</div>`;
   }
   function viewPracticeDone() {
     const s = S.session, u = unitOf(s.t, s.id), sc = pct(s.correct, s.qs.length);
@@ -1079,7 +1158,7 @@
     doPrint(`${header(title, t, code ? ` · ${L('Kod set', 'Set code')}: ${code}` : '')}${instr}<div class="pmark">${L('Markah', 'Marks')}: ______ / ${totalMarks}</div><div class="pqs">${body}</div>${keyHtml}`, `${title} ${T(t)}`);
   }
   function printNotes(t, ids) {
-    const html = ids.map((id) => { const u = unitOf(t, id); return `<section class="pnote"><h2>${u.icon} ${u.title}</h2>${math(u.notes())}</section>`; }).join('<div class="pbreak"></div>');
+    const html = ids.map((id) => { const u = unitOf(t, id); return `<section class="pnote"><h2>${u.icon} ${u.title}</h2>${math(u.notes())}${window.EXAMTIPS ? math(EXAMTIPS(t, id)) : ''}</section>`; }).join('<div class="pbreak"></div>');
     doPrint(`<div class="ph"><div class="ph-school">${esc(CFG.schoolName || '')}</div><h1>${ids.length > 1 ? L('Buku Nota Matematik', 'Mathematics Notes Book') : L('Nota Matematik', 'Mathematics Notes')}</h1><div class="ph-sub">${T(t)}</div></div>${html}`, `${L('Nota Matematik', 'Maths Notes')} ${T(t)}`);
   }
   function printReport() {
@@ -1138,6 +1217,7 @@
       case 'sijil': html = viewCerts(); break;
       case 'main': html = parts[1] ? viewGame(parts[1], params) : viewGames(params); break;
       case 'cetak': html = viewPrint(params); break;
+      case 'sifir': html = viewSifir(params); break;
       case 'laporan': html = viewReport(); break;
       case 'profil': html = viewProfile(); break;
       default: html = viewHome();
@@ -1222,6 +1302,7 @@
       const fb = $('.feedback'); fb && fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
     if (f.id === 'testSubj') { saveSubj(); const Tt = S.test; if (Tt.i < Tt.n - 1) { Tt.i++; render(); startTimer(); } else submitTest(false); }
+    if (f.id === 'sfForm') { const Q = S.sfQuiz; if (!Q) return; const k = Q.qs[Q.i], ok = +String(d.ans).trim() === Q.n * k; if (ok) Q.ok++; Q.last = { ok, a: Q.n, b: k }; Q.i++; beep(ok); if (Q.i >= Q.qs.length) { S.p.xp += Q.ok * 3; Store.put(S.p); if (Q.ok === 10) { confetti(); award(0, L(`Hafal Sifir ${Q.n}`, `Knows the ${Q.n} times table`)); } } rerenderKeepScroll(); const i = $('#sfForm input'); if (i) i.focus(); return; }
     if (f.id === 'forgotForm') { const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = L('Menghantar…', 'Sending…'); await sendForgot(d.email.trim()); if (btn.isConnected) { btn.disabled = false; btn.textContent = '📧 ' + L('Hantar pautan set semula', 'Send reset link'); } return; }
     if (f.id === 'testForm') { const u = d.u && unitOf(+d.t, d.u) ? d.u : ''; const code = makeCode(+d.t, +d.n, !!d.kbat, d.kind, u); if (startTest(code, !!d.timer)) go('#/ujian/jalan'); }
     if (f.id === 'codeForm') { if (startTest(d.code, !!d.timer)) go('#/ujian/jalan'); }
@@ -1323,7 +1404,14 @@
     if (a === 'export' && window.AndroidBridge) { const ok = window.AndroidBridge.saveText(`matemagik-${String(S.p.name).replace(/[^a-z0-9]/gi, '_')}-${S.p.id}.json`, JSON.stringify(S.p, null, 1)); if (!ok) toast(L('⚠️ Gagal menyimpan fail.', '⚠️ Could not save the file.')); return; }
     if (a === 'export') { const blob = new Blob([JSON.stringify(S.p, null, 1)], { type: 'application/json' }); const u = URL.createObjectURL(blob); const l = document.createElement('a'); l.href = u; l.download = `matemagik-${String(S.p.name).replace(/[^a-z0-9]/gi, '_')}-${S.p.id}.json`; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); }
     if (a === 'install') { openInstall(); return; }
-    if (a === 'jump') { e.preventDefault(); const el = document.getElementById(b.dataset.to); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    if (a === 'kidnext' || a === 'kidprev' || a === 'kidgo') { if (!S.kid) return; S.kid.i = a === 'kidgo' ? +b.dataset.i : S.kid.i + (a === 'kidnext' ? 1 : -1); S.kid.pick = null; if (speechOK()) speechSynthesis.cancel(); if (window.SFX) SFX.flip(); rerenderKeepScroll(); const el = $('#kidTop'); if (el && el.getBoundingClientRect().top < 60) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
+    if (a === 'kidsay') { const x = KIDS(+S.kid.key.split('-')[0], S.kid.key.split('-').slice(1).join('-'))[S.kid.i]; if (!x) return; speak(x.say + (x.try ? ' ' + x.try.q : '')); return; }
+    if (a === 'kidpick') { const [tt, uid] = [+S.kid.key.split('-')[0], S.kid.key.split('-').slice(1).join('-')]; const x = KIDS(tt, uid)[S.kid.i]; if (!x || !x.try) return; S.kid.pick = +b.dataset.i; const ok = S.kid.pick === x.try.a; beep(ok); if (ok) { S.p.lessons = S.p.lessons || {}; if (!S.p.lessons[S.kid.key]) { S.p.lessons[S.kid.key] = Date.now(); S.p.xp += 15; Store.put(S.p); confetti(); } } rerenderKeepScroll(); return; }
+    if (a === 'sfreveal') { b.classList.toggle('hide'); if (window.SFX) SFX.pop(); return; }
+    if (a === 'sfagain') { S.sfQuiz = null; render(); return; }
+    if (a === 'sfcell') { const r = +b.dataset.r, c = +b.dataset.c; $$('#sfGrid td.sel, #sfGrid td.hl').forEach((x) => x.classList.remove('sel', 'hl')); $$('#sfGrid td').forEach((x) => { if (+x.dataset.r === r && +x.dataset.c <= c || +x.dataset.c === c && +x.dataset.r <= r) x.classList.add('hl'); }); b.classList.add('sel'); const pk = $('#sfPick'); if (pk) pk.innerHTML = `${r} × ${c} = <b>${r * c}</b>`; if (window.SFX) SFX.pop(); return; }
+    if (a === 'print-sifir') { printSifir(); return; }
+    if (a === 'jump') { e.preventDefault(); const el = document.getElementById(b.dataset.to); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); $$('#utabs a').forEach((x) => x.classList.toggle('on', x === b)); } return; }
     if (a === 'newex') { const key = `${b.dataset.t}-${b.dataset.id}|${window.LANG()}`; S.examples[key] = makeExamples(+b.dataset.t, b.dataset.id); const y = window.scrollY; render(); const el = document.getElementById('exTop'); if (el) { window.scrollTo(0, y); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.classList.add('ex-new'); } return; }
     if (a === 'chkupd') { checkUpdate(true); return; }
   });
@@ -1349,6 +1437,9 @@
   });
 
   window.addEventListener('hashchange', () => { S.navFresh = true; render(); });
+  // highlight the topic-page tab for the section on screen
+  let spyT = 0;
+  window.addEventListener('scroll', () => { if (spyT) return; spyT = requestAnimationFrame(() => { spyT = 0; const tabs = $$('#utabs a[data-to]'); if (!tabs.length) return; let on = tabs[0]; tabs.forEach((a) => { const el = document.getElementById(a.dataset.to); if (el && el.getBoundingClientRect().top < 160) on = a; }); tabs.forEach((a) => a.classList.toggle('on', a === on)); }); }, { passive: true });
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); S.deferredInstall = e; if (S.p) rerenderKeepScroll(); });
   window.addEventListener('afterprint', () => document.body.classList.remove('printing'));
 

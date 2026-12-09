@@ -12,6 +12,8 @@
    ========================================================= */
 window.MM_CONFIG = {
   appName: 'MateMagik',
+  // Alamat laman web (untuk pautan 'kembali ke app' selepas set semula kata laluan)
+  siteUrl: 'https://00neko00.github.io/matemagik/',
   // Pautan APK Android terkini (GitHub Release). Kosongkan jika tiada.
   apkUrl: 'https://github.com/00Neko00/matemagik/releases/download/v1.0.7/MateMagik.apk',
   // Fail versi untuk semakan kemas kini APK (dalam repo GitHub, dipaparkan oleh GitHub Pages).

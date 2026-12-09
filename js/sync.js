@@ -54,7 +54,13 @@
     async signUp(email, pw) { await this.init(); try { const r = await this.auth.createUserWithEmailAndPassword(email, pw); this.user = r.user; return r.user; } catch (e) { throw nice(e); } },
     async signIn(email, pw) { await this.init(); try { const r = await this.auth.signInWithEmailAndPassword(email, pw); this.user = r.user; return r.user; } catch (e) { throw nice(e); } },
     async signOut() { Object.keys(timers).forEach((k) => this.flush(k)); if (this.auth) await this.auth.signOut(); this.user = null; },
-    async resetPassword(email) { await this.init(); try { await this.auth.sendPasswordResetEmail(email); } catch (e) { throw nice(e); } },
+    async resetPassword(email) {
+      await this.init();
+      this.auth.languageCode = (window.LANG && window.LANG() === 'en') ? 'en' : 'ms';
+      const back = ((window.MM_CONFIG && window.MM_CONFIG.siteUrl) || 'https://00neko00.github.io/matemagik/');
+      try { await this.auth.sendPasswordResetEmail(email, { url: back }); }
+      catch (e) { if ((e.code || '').includes('unauthorized-continue-uri') || (e.code || '').includes('invalid-continue-uri')) { try { await this.auth.sendPasswordResetEmail(email); return; } catch (e2) { throw nice(e2); } } throw nice(e); }
+    },
 
     col() { return this.db.collection('users').doc(this.user.uid).collection('profiles'); },
 

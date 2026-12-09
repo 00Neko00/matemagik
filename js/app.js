@@ -398,6 +398,43 @@
   const T = (t) => `${L('Tahun', 'Year')} ${t}`;
 
   // ---------------- views ----------------
+  function viewForgot() {
+    const sent = S.forgotSent, wait = Math.max(0, Math.ceil(((S.forgotAt || 0) + 60000 - Date.now()) / 1000));
+    if (sent) return `<div class="forgot">
+        <div class="fg-icon sent">📬</div>
+        <h2>${L('Semak e-mel anda!', 'Check your email!')}</h2>
+        <p>${L('Kami telah menghantar pautan set semula kata laluan ke', 'We sent a password reset link to')}<br><b class="fg-mail">${esc(sent)}</b></p>
+        <ol class="fg-steps">
+          <li><span>1</span><div>${L('Buka e-mel daripada <b>MateMagik</b> (lihat juga folder <b>Spam</b> / <b>Promosi</b>).', 'Open the email from <b>MateMagik</b> (also check <b>Spam</b> / <b>Promotions</b>).')}</div></li>
+          <li><span>2</span><div>${L('Tekan pautan dan tulis <b>kata laluan baharu</b>.', 'Tap the link and type a <b>new password</b>.')}</div></li>
+          <li><span>3</span><div>${L('Kembali ke sini dan log masuk. Semua kemajuan anak masih ada. 🎉', 'Come back and log in. All your children\'s progress is still there. 🎉')}</div></li>
+        </ol>
+        <a class="btn big primary" href="https://mail.google.com/" target="_blank" rel="noopener">📧 ${L('Buka Gmail', 'Open Gmail')}</a>
+        <button class="btn" data-act="forgot-resend" ${wait ? 'disabled' : ''}>🔁 ${wait ? L(`Hantar semula (${wait}s)`, `Resend (${wait}s)`) : L('Hantar semula', 'Resend')}</button>
+        <p class="fine">${L('Pautan sah selama 1 jam. Tiada e-mel? Pastikan e-mel ditaip betul.', 'The link works for 1 hour. No email? Make sure the address is spelled correctly.')}</p>
+        <button class="btn ghost" data-act="atab" data-t="masuk">← ${L('Kembali ke Log Masuk', 'Back to Log In')}</button>
+      </div>`;
+    return `<div class="forgot">
+        <div class="fg-icon">🔐</div>
+        <h2>${L('Lupa kata laluan?', 'Forgot your password?')}</h2>
+        <p>${L('Jangan risau! Tulis e-mel akaun anda dan kami akan hantar pautan untuk buat kata laluan baharu.', 'No worries! Type your account email and we\'ll send you a link to make a new password.')}</p>
+        <form id="forgotForm" autocomplete="on">
+          <label>${L('E-mel akaun', 'Account email')}<input type="email" name="email" required autocomplete="email" placeholder="nama@gmail.com" value="${esc(S.forgotEmail || '')}"></label>
+          <button class="btn big primary" type="submit">📧 ${L('Hantar pautan set semula', 'Send reset link')}</button>
+          <div id="authErr" class="err"></div>
+        </form>
+        <div class="fg-safe">🛡️ ${L('Kemajuan, pelekat dan sijil anak <b>tidak akan hilang</b>.', 'Your children\'s progress, stickers and certificates <b>will not be lost</b>.')}</div>
+        <button class="btn ghost" data-act="atab" data-t="masuk">← ${L('Kembali ke Log Masuk', 'Back to Log In')}</button>
+      </div>`;
+  }
+  async function sendForgot(email) {
+    const err = $('#authErr'); if (err) err.textContent = '';
+    try {
+      await Sync.resetPassword(email);
+      S.forgotSent = email; S.forgotEmail = email; S.forgotAt = Date.now(); render();
+      clearInterval(S.forgotTick); S.forgotTick = setInterval(() => { if (S.loginTab !== 'lupa' || !S.forgotSent || Date.now() - S.forgotAt > 61000) clearInterval(S.forgotTick); if (S.loginTab === 'lupa' && !S.p) render(); }, 1000);
+    } catch (e) { if (err) err.textContent = e.message; else toast('⚠️ ' + esc(e.message)); }
+  }
   function viewLogin() {
     const known = Store.list().map((e) => Store.get(e)).filter((p) => p && !p.owner);
     const tab = S.loginTab || (Sync.enabled ? 'masuk' : 'daftar');
@@ -409,10 +446,10 @@
         <div class="langsw center" role="group"><button data-act="lang" data-l="ms" class="${en ? '' : 'on'}">Bahasa Melayu</button><button data-act="lang" data-l="en" class="${en ? 'on' : ''}">English</button></div>
         <div class="hero-mark">✦</div>
         <h1>${esc(CFG.appName || 'MateMagik')}</h1>
-        <p class="sub">${L('Nota · Latihan · Ujian Rawak · KBAT · Permainan<br>Matematik KSSR Tahun 1 – 6', 'Notes · Practice · Random Tests · HOTS · Games<br>KSSR Mathematics Year 1 – 6')}</p>
-        <div class="authtabs">${[['masuk', '🔑 ' + L('Log Masuk', 'Log In')], ['daftar', '✨ ' + L('Daftar', 'Sign Up')], ['tetamu', '👤 ' + L('Tetamu', 'Guest')]].map(([k, l]) => `<button data-act="atab" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>
-        ${tab === 'masuk' ? `${offline}<form id="signinForm" autocomplete="on">
-          <label>${L('E-mel ibu bapa / murid', 'Parent / pupil email')}<input type="email" name="email" required autocomplete="email" placeholder="nama@gmail.com"></label>
+        ${tab === 'lupa' ? '' : `<p class="sub">${L('Nota · Latihan · Ujian Rawak · KBAT · Permainan<br>Matematik KSSR Tahun 1 – 6', 'Notes · Practice · Random Tests · HOTS · Games<br>KSSR Mathematics Year 1 – 6')}</p>`}
+        ${tab === 'lupa' ? '' : `<div class="authtabs">${[['masuk', '🔑 ' + L('Log Masuk', 'Log In')], ['daftar', '✨ ' + L('Daftar', 'Sign Up')], ['tetamu', '👤 ' + L('Tetamu', 'Guest')]].map(([k, l]) => `<button data-act="atab" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`}
+        ${tab === 'lupa' ? viewForgot() : tab === 'masuk' ? `${offline}<form id="signinForm" autocomplete="on">
+          <label>${L('E-mel ibu bapa / murid', 'Parent / pupil email')}<input type="email" name="email" required autocomplete="email" placeholder="nama@gmail.com" value="${esc(S.forgotEmail || '')}"></label>
           <label>${L('Kata laluan', 'Password')}<input type="password" name="pw" required minlength="6" autocomplete="current-password"></label>
           <button class="btn big primary" type="submit" ${dis}>${L('Log Masuk', 'Log In')} ☁️</button>
           <p class="fine"><a href="#" data-act="forgot">${L('Lupa kata laluan?', 'Forgot password?')}</a> · ${L('Belum ada akaun?', 'No account yet?')} <a href="#" data-act="atab" data-t="daftar">${L('Daftar', 'Sign up')}</a></p>
@@ -1147,6 +1184,7 @@
       const fb = $('.feedback'); fb && fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
     if (f.id === 'testSubj') { saveSubj(); const Tt = S.test; if (Tt.i < Tt.n - 1) { Tt.i++; render(); startTimer(); } else submitTest(false); }
+    if (f.id === 'forgotForm') { const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = L('Menghantar…', 'Sending…'); await sendForgot(d.email.trim()); if (btn.isConnected) { btn.disabled = false; btn.textContent = '📧 ' + L('Hantar pautan set semula', 'Send reset link'); } return; }
     if (f.id === 'testForm') { const u = d.u && unitOf(+d.t, d.u) ? d.u : ''; const code = makeCode(+d.t, +d.n, !!d.kbat, d.kind, u); if (startTest(code, !!d.timer)) go('#/ujian/jalan'); }
     if (f.id === 'codeForm') { if (startTest(d.code, !!d.timer)) go('#/ujian/jalan'); }
     if (f.id === 'profForm') { S.p.name = d.name.trim() || S.p.name; if (d.dob) S.p.dob = d.dob; if (d.tahun === 'auto') { S.p.tahunAuto = true; syncTahun(S.p); } else { S.p.tahunAuto = false; S.p.tahun = +d.tahun; } S.p.sound = !!d.sound; if (window.SFX) { SFX.enabled = !!d.sound; SFX.music = !!d.music; } Store.put(S.p); window.setLang(d.lang); toast(L('✅ Disimpan', '✅ Saved')); render(); }
@@ -1235,8 +1273,9 @@
       go('#/'); render(); toast(L('Akaun dan semua data telah dipadam.', 'The account and all its data have been deleted.'));
       return;
     }
-    if (a === 'atab') { e.preventDefault(); S.loginTab = b.dataset.t; render(); return; }
-    if (a === 'forgot') { e.preventDefault(); const em = ($('#signinForm') && $('#signinForm').email.value.trim()) || ''; if (!em) { $('#authErr').textContent = L('Isi e-mel dahulu, kemudian tekan "Lupa kata laluan?".', 'Type your email first, then tap "Forgot password?".'); return; } try { await Sync.resetPassword(em); $('#authErr').textContent = ''; toast(L('📧 Pautan set semula dihantar ke ', '📧 Reset link sent to ') + esc(em)); } catch (err) { $('#authErr').textContent = err.message; } return; }
+    if (a === 'atab') { e.preventDefault(); S.loginTab = b.dataset.t; S.forgotSent = null; render(); return; }
+    if (a === 'forgot') { e.preventDefault(); S.forgotEmail = ($('#signinForm') && $('#signinForm').email.value.trim()) || S.forgotEmail || ''; S.forgotSent = null; S.loginTab = 'lupa'; render(); const i = $('#forgotForm input[name=email]'); if (i) i.focus(); return; }
+    if (a === 'forgot-resend') { if (S.forgotSent) { b.disabled = true; await sendForgot(S.forgotSent); toast(L('📧 Pautan dihantar semula', '📧 Link sent again')); } return; }
     if (a === 'pickkid') { const k = (S.kids || []).find((x) => x.id === b.dataset.id); if (k) { S.p = k; S.navFresh = true; Store.put(k); go('#/'); render(); } return; }
     if (a === 'kids') { openChildren(); return; }
     if (a === 'upgrade') { S.upgrade = S.p.id; S.loginTab = 'daftar'; S.p = null; Store.clearCurrent(); go('#/'); render(); return; }

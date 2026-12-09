@@ -188,15 +188,26 @@
       hid.dispatchEvent(new Event('input', { bubbles: true }));
     }
   });
-  function askPassword(msg) {
+  function askPassword(msg, btn) {
     return new Promise((res) => {
       const d = document.createElement('div'); d.className = 'gover modal';
-      d.innerHTML = `<form class="gover-c" autocomplete="off"><p style="font-weight:800;font-size:17px">${msg}</p><label>${L('Kata laluan', 'Password')}<input type="password" name="pw" required minlength="6" autocomplete="current-password"></label><label class="check"><input type="checkbox" name="sure" required> ${L('Saya faham, data tidak boleh dipulihkan.', 'I understand the data cannot be recovered.')}</label><div class="actions-row center"><button class="btn danger" type="submit">${L('Padam selama-lamanya', 'Delete forever')}</button><button class="btn" type="button" data-n>${L('Batal', 'Cancel')}</button></div></form>`;
+      d.innerHTML = `<form class="gover-c" autocomplete="off"><p style="font-weight:800;font-size:17px">${msg}</p><label>${L('Kata laluan', 'Password')}<input type="password" name="pw" required minlength="6" autocomplete="current-password"></label><label class="check"><input type="checkbox" name="sure" required> ${L('Saya faham, data tidak boleh dipulihkan.', 'I understand the data cannot be recovered.')}</label><div class="actions-row center"><button class="btn danger" type="submit">${btn || L('Padam selama-lamanya', 'Delete forever')}</button><button class="btn" type="button" data-n>${L('Batal', 'Cancel')}</button></div></form>`;
       document.body.appendChild(d);
       const f = d.querySelector('form'); f.pw.focus();
       f.onsubmit = (e) => { e.preventDefault(); e.stopPropagation(); const v = f.pw.value; d.remove(); res(v); };
       d.querySelector('[data-n]').onclick = () => { d.remove(); res(null); };
     });
+  }
+  /** Delete one pupil from the account, after the parent re-enters the account password. */
+  async function deleteKidWithPassword(k) {
+    const pw = await askPassword(L(`🗑️ Padam murid <b>${esc(k.name)}</b> (${T(k.tahun)})?<br><span class="fine">Semua kemajuan, ujian, pelekat dan sijil murid ini akan dipadam. Masukkan kata laluan akaun untuk sahkan.</span>`, `🗑️ Delete the pupil <b>${esc(k.name)}</b> (${T(k.tahun)})?<br><span class="fine">All of this pupil's progress, tests, stickers and certificates will be deleted. Enter the account password to confirm.</span>`), L('Padam murid', 'Delete pupil'));
+    if (!pw) return false;
+    try { await Sync.verifyPassword(pw); }
+    catch (err) { toast('⚠️ ' + esc(err.message)); return false; }
+    try { await Sync.removeProfile(k.id); } catch (err) { toast('⚠️ ' + esc(err.message)); return false; }
+    Store.remove(k.id);
+    toast(L(`🗑️ ${esc(k.name)} telah dipadam.`, `🗑️ ${esc(k.name)} was deleted.`));
+    return true;
   }
   function beep(ok) { if (window.SFX) ok ? SFX.correct() : SFX.wrong(); }
   function confetti() {
@@ -441,7 +452,7 @@
       <div class="hero-mark">👨‍👩‍👧</div>
       <h1>${L('Pilih Murid', 'Choose a Pupil')}</h1>
       <p class="sub">☁️ ${esc(Sync.user ? Sync.user.email : '')}</p>
-      ${S.kidsLoading ? `<p class="fine">${L('Memuatkan…', 'Loading…')}</p>` : kids.length ? `<div class="kids">${kids.map((k) => `<button class="kid" data-act="pickkid" data-id="${esc(k.id)}"><b>${esc(k.name)}</b><span>${T(k.tahun)} · ⭐ ${k.xp || 0}</span></button>`).join('')}</div>` : `<p class="fine">${L('Belum ada murid dalam akaun ini. Tambah anak anda di bawah.', 'No pupils in this account yet. Add your child below.')}</p>`}
+      ${S.kidsLoading ? `<p class="fine">${L('Memuatkan…', 'Loading…')}</p>` : kids.length ? `<div class="kids">${kids.map((k) => `<div class="kidwrap"><button class="kid" data-act="pickkid" data-id="${esc(k.id)}"><b>${esc(k.name)}</b><span>${T(k.tahun)} · ⭐ ${k.xp || 0}</span></button><button class="kiddel" data-act="delkid" data-id="${esc(k.id)}" title="${L('Padam murid', 'Delete pupil')}" aria-label="${L('Padam', 'Delete')} ${esc(k.name)}">🗑️</button></div>`).join('')}</div>` : `<p class="fine">${L('Belum ada murid dalam akaun ini. Tambah anak anda di bawah.', 'No pupils in this account yet. Add your child below.')}</p>`}
       <details class="linkbox" ${kids.length ? '' : 'open'}><summary>➕ ${L('Tambah anak / murid', 'Add a child / pupil')}</summary>
         <form id="childForm" autocomplete="off">
           <label>${L('Nama murid', 'Pupil\'s name')}<input name="name" required maxlength="40"></label>
@@ -1180,6 +1191,16 @@
     if (a === 'mus' && window.SFX) { SFX.music = !SFX.music; b.classList.toggle('on', SFX.music); if (SFX.music && SFX.enabled) SFX.startMusic(Math.floor(Math.random() * 3)); }
     if (a === 'print-cert') { printCert(+b.dataset.t); return; }
     if (a === 'stksnd') { STICKERS.sound(b.dataset.id); b.classList.remove('wiggle'); void b.offsetWidth; b.classList.add('wiggle'); return; }
+    if (a === 'delkid') {
+      const k = (S.kids || []).find((x) => x.id === b.dataset.id); if (!k) return;
+      if (await deleteKidWithPassword(k)) { S.kids = S.kids.filter((x) => x.id !== k.id); render(); }
+      return;
+    }
+    if (a === 'del-pupil' && S.p && S.p.owner) {
+      const pp = S.p;
+      if (await deleteKidWithPassword(pp)) { S.p = null; S.session = null; S.test = null; openChildren(); }
+      return;
+    }
     if (a === 'del-pupil') {
       const pp = S.p;
       if (!(await ask(L(`Padam <b>${esc(pp.name)}</b> dan semua kemajuan, ujian dan pelekatnya? Tindakan ini tidak boleh dibatalkan.`, `Delete <b>${esc(pp.name)}</b> and all their progress, tests and stickers? This cannot be undone.`), L('Padam', 'Delete')))) return;

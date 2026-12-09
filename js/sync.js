@@ -95,7 +95,16 @@
         this.user = null;
       } catch (e) { throw nice(e); }
     },
-    async removeProfile(pid) { await this.init(); if (!this.user) return; try { await this.col().doc(pid).delete(); } catch (e) { throw nice(e); } },
+    /** Check the account password again (Firebase re-authentication). */
+    async verifyPassword(pw) {
+      await this.init(); if (!this.user) throw new Error(L('Tidak log masuk.', 'Not logged in.'));
+      try { await this.user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(this.user.email, pw)); }
+      catch (e) { if (/wrong-password|invalid-credential|invalid-login/.test(e.code || '')) throw new Error(L('Kata laluan salah. Murid tidak dipadam.', 'Wrong password. The pupil was not deleted.')); throw nice(e); }
+    },
+    async removeProfile(pid) {
+      clearTimeout(timers[pid]); delete timers[pid]; // cancel any pending save so the pupil is not re-created
+      await this.init(); if (!this.user) return; try { await this.col().doc(pid).delete(); } catch (e) { throw nice(e); }
+    },
 
     merge(local, remote) {
       if (!remote) return local;

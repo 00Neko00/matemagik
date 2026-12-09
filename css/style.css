@@ -601,3 +601,10 @@ input[hidden] { display: none !important; }
 @media(min-width:900px){.updbanner{left:auto;right:20px;bottom:20px;max-width:440px}}
 @keyframes upin{from{transform:translateY(20px);opacity:0}to{transform:none;opacity:1}}
 @media print{.updbanner{display:none!important}}
+/* delete pupil from the "Choose a pupil" list */
+.kidwrap{position:relative;display:flex}
+.kidwrap .kid{flex:1;width:100%}
+.kiddel{position:absolute;top:6px;right:6px;width:34px;height:34px;border-radius:50%;border:2px solid var(--line);background:#fff;font-size:15px;line-height:1;cursor:pointer;display:grid;place-items:center;opacity:.85}
+.kiddel:hover,.kiddel:focus-visible{opacity:1;border-color:#e5484d;background:#fff1f1}
+.kidwrap .kid{padding:40px 10px 16px}
+.kiddel{width:32px;height:32px;font-size:14px}

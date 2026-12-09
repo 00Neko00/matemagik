@@ -608,3 +608,13 @@ input[hidden] { display: none !important; }
 .kiddel:hover,.kiddel:focus-visible{opacity:1;border-color:#e5484d;background:#fff1f1}
 .kidwrap .kid{padding:40px 10px 16px}
 .kiddel{width:32px;height:32px;font-size:14px}
+/* best score per mode */
+.mchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.mchip{font-size:13px;font-weight:700;padding:4px 10px;border-radius:99px;background:#f3eee4;color:var(--ink2);border:1.5px solid transparent}
+.mchip b{color:var(--ink)}
+.mchip.hi{background:#e6f7ee;border-color:#9fdcb9}.mchip.mid{background:#fff5e0;border-color:#ffd58a}.mchip.lo{background:#ffecec;border-color:#ffb3b3}
+.umodes{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
+.umodes i{font-style:normal;font-size:12px;font-weight:700;background:#f3eee4;border-radius:99px;padding:2px 8px;color:var(--ink2)}
+.unit-kbat .umodes i{background:rgba(255,255,255,.15);color:#fff}
+.btn.test-btn{background:#2f80ed;color:#fff;border-color:#1f5fb8}
+.result p.tag{display:inline-block;padding:4px 12px}

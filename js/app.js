@@ -178,6 +178,7 @@
       </div><input type="hidden" name="dob" value="${esc(val || '')}" ${detect ? 'id="dobIn"' : ''}></fieldset>`;
   }
   document.addEventListener('change', (e) => {
+    if (e.target.matches('[data-retopic]')) { go(`#/ujian?t=${e.target.value}`); return; }
     const sel = e.target.closest('[data-dob]'); if (!sel) return;
     const fs = sel.closest('.dob'), g = (k) => +fs.querySelector(`[data-dob="${k}"]`).value;
     const y = g('y'), m = g('m'); let d = g('d');
@@ -347,15 +348,16 @@
     return out;
   }
   // test code: <tahun>-<n>-<K|B><O|S|C>-<seed>   K = with KBAT, B = without; O objective, S subjective, C mixed (A + B)
-  function makeCode(t, n, kbat, kind = 'O') { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += a[Math.floor(Math.random() * a.length)]; return `${t}-${n}-${kbat ? 'K' : 'B'}${kind === 'O' ? '' : kind}-${s}`; }
+  function makeCode(t, n, kbat, kind = 'O', unit = '') { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let s = ''; for (let i = 0; i < 5; i++) s += a[Math.floor(Math.random() * a.length)]; return `${t}-${n}-${kbat ? 'K' : 'B'}${kind === 'O' ? '' : kind}-${s}${unit ? '-' + unit.toUpperCase() : ''}`; }
   function parseCode(code) {
-    const m = String(code).trim().toUpperCase().match(/^([1-6])-(\d{1,2})-([KB])([OSC])?-([A-Z0-9]{3,8})$/);
+    const m = String(code).trim().toUpperCase().match(/^([1-6])-(\d{1,2})-([KB])([OSC])?-([A-Z0-9]{3,8})(?:-([A-Z]{2,12}))?$/);
     if (!m) return null; const n = +m[2]; if (n < 5 || n > 40) return null;
-    return { t: +m[1], n, kbat: m[3] === 'K', kind: m[4] || 'O', code: m[0] };
+    const u = m[6] ? m[6].toLowerCase() : ''; if (u && !unitOf(+m[1], u)) return null;
+    return { t: +m[1], n, kbat: m[3] === 'K', kind: m[4] || 'O', code: m[0], u };
   }
   function genTest(code, unitIds) {
     const c = parseCode(code); if (!c) return null;
-    const ids = unitIds || C[c.t].units.filter((u) => u.id !== 'kbat').map((u) => u.id);
+    const ids = unitIds || (c.u ? [c.u] : C[c.t].units.filter((u) => u.id !== 'kbat').map((u) => u.id));
     R.seed(c.code + '|' + ids.join(','));
     const ks = c.kbat ? 0.2 : 0;
     let qs;
@@ -387,7 +389,10 @@
     <nav class="bottomnav">${navB.map(([h, i, l]) => `<a href="${h}" class="${active === h ? 'on' : ''}"><b>${i}</b>${l}</a>`).join('')}</nav>`;
   }
   const tahunTabs = (t, base) => `<div class="tahun-tabs">${[1, 2, 3, 4, 5, 6].map((k) => `<a href="${base}${k}" class="tt c${k} ${k === t ? 'on' : ''}">${L('Tahun', 'Year')} ${k}</a>`).join('')}</div>`;
-  function unitProg(t, id) { const u = S.p.units[`${t}-${id}`]; return u ? { n: u.n, c: u.c, best: u.best || 0, pct: pct(u.c, u.n) } : { n: 0, c: 0, best: 0, pct: 0 }; }
+  function unitProg(t, id) { const u = S.p.units[`${t}-${id}`]; return u ? { n: u.n, c: u.c, best: u.best || 0, pct: pct(u.c, u.n), bo: u.bo, bs: u.bs, bk: u.bk, bt: u.bt, nt: u.nt || 0 } : { n: 0, c: 0, best: 0, pct: 0, nt: 0 }; }
+  // best score per mode: bo = objective practice, bs = subjective practice, bk = KBAT practice, bt = chapter test
+  const MODES = () => [['bo', '✏️', L('Objektif', 'Objective')], ['bs', '✍️', L('Subjektif', 'Subjective')], ['bk', '🧠', 'KBAT'], ['bt', '📝', L('Ujian Bab', 'Chapter Test')]];
+  const scoreChips = (pr, id) => `<div class="mchips">${MODES().filter(([k]) => !(id === 'kbat' && k === 'bk')).map(([k, i, l]) => `<span class="mchip ${pr[k] == null ? 'none' : pr[k] >= 80 ? 'hi' : pr[k] >= 50 ? 'mid' : 'lo'}" title="${l}">${i} ${l} <b>${pr[k] == null ? '–' : pr[k] + '%'}</b></span>`).join('')}</div>`;
   const stars = (best) => (best >= 90 ? '⭐⭐⭐' : best >= 70 ? '⭐⭐☆' : best >= 40 ? '⭐☆☆' : '☆☆☆');
   const T = (t) => `${L('Tahun', 'Year')} ${t}`;
 
@@ -499,6 +504,7 @@
             <span class="ustars">${stars(pr.best)}</span>
             <span class="ubar"><i style="width:${pr.best}%"></i></span>
             <span class="umeta">${pr.n ? L(`${pr.n} soalan · ${pr.pct}% betul`, `${pr.n} questions · ${pr.pct}% correct`) : L('Belum dicuba', 'Not tried yet')}</span>
+            ${pr.n ? `<span class="umodes">${MODES().filter(([k]) => pr[k] != null).map(([k, i]) => `<i title="${k}">${i} ${pr[k]}%</i>`).join('')}</span>` : ''}
           </a>`; }).join('')}
       </section>`, '#/');
   }
@@ -510,12 +516,14 @@
       <div class="crumbs"><a href="#/tahun/${t}">${T(t)}</a> › ${u.title}</div>
       <section class="unit-head" style="--uc:${u.color}">
         <span class="uicon big">${u.icon}</span>
-        <div><h2>${u.title}</h2><p>${stars(pr.best)} &nbsp; ${L(`Skor terbaik ${pr.best}% · ${pr.n} soalan dijawab`, `Best score ${pr.best}% · ${pr.n} questions answered`)}</p></div>
+        <div><h2>${u.title}</h2><p>${stars(pr.best)} &nbsp; ${L(`Skor terbaik keseluruhan ${pr.best}% · ${pr.n} soalan dijawab`, `Overall best ${pr.best}% · ${pr.n} questions answered`)}</p>
+        ${scoreChips(pr, id)}</div>
       </section>
       <div class="actions-row">
         <a class="btn primary" href="#/latihan/${t}/${id}">✏️ ${L('Latihan Objektif', 'Objective Practice')}</a>
         <a class="btn" href="#/latihan/${t}/${id}?m=s">✍️ ${L('Latihan Subjektif', 'Subjective Practice')}</a>
         ${id !== 'kbat' ? `<a class="btn dark" href="#/latihan/${t}/${id}?k=1">🧠 KBAT</a>` : ''}
+        <a class="btn test-btn" href="#/ujian?t=${t}&u=${id}">📝 ${L('Ujian Bab', 'Chapter Test')}</a>
         <button class="btn" data-act="print-notes" data-t="${t}" data-id="${id}">🖨️ ${L('Cetak Nota', 'Print Notes')}</button>
         <button class="btn" data-act="print-ws" data-t="${t}" data-id="${id}">📄 ${L('Cetak Lembaran Kerja', 'Print Worksheet')}</button>
       </div>
@@ -609,7 +617,8 @@
   function recordPractice() {
     const s = S.session, key = `${s.t}-${s.id}`;
     const u = S.p.units[key] || { n: 0, c: 0, best: 0 };
-    u.n += s.qs.length; u.c += s.correct; u.best = Math.max(u.best || 0, pct(s.correct, s.qs.length)); u.last = Date.now();
+    const sc0 = pct(s.correct, s.qs.length), mk = s.kbatOnly || s.id === 'kbat' ? 'bk' : s.subj ? 'bs' : 'bo';
+    u.n += s.qs.length; u.c += s.correct; u.best = Math.max(u.best || 0, sc0); u[mk] = Math.max(u[mk] ?? 0, sc0); u.last = Date.now();
     S.p.units[key] = u;
     S.p.xp += s.correct * 10 + s.qs.length * 2;
     touchStreak(); Store.put(S.p);
@@ -621,16 +630,18 @@
   // ----- test -----
   const kindSelect = (sel = 'O') => `<label>${L('Jenis soalan', 'Question type')}<select name="kind"><option value="O" ${sel === 'O' ? 'selected' : ''}>✏️ ${kindLabel('O')}</option><option value="S" ${sel === 'S' ? 'selected' : ''}>✍️ ${kindLabel('S')}</option><option value="C" ${sel === 'C' ? 'selected' : ''}>📑 ${kindLabel('C')}</option></select></label>`;
   function viewTestSetup(params) {
-    const t = +(params.get('t') || S.p.tahun);
+    const t = +(params.get('t') || S.p.tahun), uid = params.get('u') || '', uu = uid && unitOf(t, uid);
     return shell(`
-      <h2 class="page-t">📝 ${L('Ujian Rawak', 'Random Test')}</h2>
+      ${uu ? `<div class="crumbs"><a href="#/tahun/${t}">${T(t)}</a> › <a href="#/unit/${t}/${uid}">${uu.title}</a> › ${L('Ujian Bab', 'Chapter Test')}</div>` : ''}
+      <h2 class="page-t">📝 ${uu ? L('Ujian Bab: ', 'Chapter Test: ') + uu.title : L('Ujian Rawak', 'Random Test')}</h2>
       <p class="lead">${L('Soalan dijana secara rawak daripada semua topik — setiap ujian berbeza. Setiap ujian ada <b>kod set</b>: kongsi kod dengan rakan atau murid untuk mendapat kertas yang <b>sama</b>.', 'Questions are generated at random from every topic — every test is different. Each test has a <b>set code</b>: share it so others get the <b>same</b> paper.')}</p>
       <div class="grid2">
         <form class="card" id="testForm">
           <h3>${L('Ujian baharu', 'New test')}</h3>
-          <label>${L('Tahun', 'Year')}<select name="t">${[1, 2, 3, 4, 5, 6].map((k) => `<option ${k === t ? 'selected' : ''} value="${k}">${T(k)}</option>`).join('')}</select></label>
-          <label>${L('Bilangan soalan', 'Number of questions')}<select name="n"><option>10</option><option selected>20</option><option>30</option><option>40</option></select></label>
-          ${kindSelect('O')}
+          <label>${L('Tahun', 'Year')}<select name="t" data-retopic>${[1, 2, 3, 4, 5, 6].map((k) => `<option ${k === t ? 'selected' : ''} value="${k}">${T(k)}</option>`).join('')}</select></label>
+          <label>${L('Topik', 'Topic')}<select name="u"><option value="">📚 ${L('Semua topik (ujian penuh)', 'All topics (full test)')}</option>${C[t].units.map((x) => `<option value="${x.id}" ${x.id === uid ? 'selected' : ''}>${x.icon} ${x.title}</option>`).join('')}</select></label>
+          <label>${L('Bilangan soalan', 'Number of questions')}<select name="n"><option>10</option><option ${uu ? 'selected' : ''}>15</option><option ${uu ? '' : 'selected'}>20</option><option>30</option><option>40</option></select></label>
+          ${kindSelect(uu ? 'C' : 'O')}
           <label class="check"><input type="checkbox" name="kbat" checked> ${L('Sertakan soalan KBAT (≈20%)', 'Include HOTS questions (≈20%)')}</label>
           <label class="check"><input type="checkbox" name="timer" checked> ${L('Pemasa', 'Timer')}</label>
           <button class="btn primary big" type="submit">${L('Mula Ujian ⏱️', 'Start Test ⏱️')}</button>
@@ -638,7 +649,7 @@
         </form>
         <form class="card" id="codeForm">
           <h3>${L('Ada kod set?', 'Have a set code?')}</h3>
-          <p class="fine">${L('Contoh', 'Example')}: <code>4-20-K-7QX2P</code> · <code>5-20-KC-AB3CD</code></p>
+          <p class="fine">${L('Contoh', 'Example')}: <code>4-20-K-7QX2P</code> · <code>5-20-KC-AB3CD</code> · ${L('ujian bab', 'chapter test')} <code>5-15-KC-AB3CD-WANG</code></p>
           <label>${L('Kod set', 'Set code')}<input name="code" required placeholder="T-N-K-XXXXX" style="text-transform:uppercase"></label>
           <label class="check"><input type="checkbox" name="timer" checked> ${L('Pemasa', 'Timer')}</label>
           <button class="btn dark big" type="submit">${L('Buka Kertas 🔑', 'Open Paper 🔑')}</button>
@@ -659,7 +670,7 @@
     const section = Tt.kind === 'C' ? (Tt.i < firstB || firstB < 0 ? L('Bahagian A · Objektif', 'Section A · Objective') : L('Bahagian B · Subjektif', 'Section B · Subjective')) : kindLabel(Tt.kind);
     return shell(`
       <div class="test-bar">
-        <span><b>${T(Tt.t)}</b> · ${section} · ${L('Kod', 'Code')} <code>${Tt.code}</code></span>
+        <span><b>${T(Tt.t)}</b>${Tt.u ? ` · 📝 ${esc(unitOf(Tt.t, Tt.u).title)}` : ''} · ${section} · ${L('Kod', 'Code')} <code>${Tt.code}</code></span>
         ${Tt.limit ? `<span class="timer" id="timer">⏱️ --:--</span>` : ''}
         <span>${answeredCount(Tt)}/${Tt.n} ${L('dijawab', 'answered')}</span>
       </div>
@@ -685,6 +696,7 @@
     Tt.qs.forEach((q, i) => { const ok = isRight(q, Tt.picks[i]); maxMarks += marksOf(q); if (ok) { score++; marks += marksOf(q); } const b = (byUnit[q.unit] = byUnit[q.unit] || [0, 0]); b[1]++; if (ok) b[0]++; });
     Object.assign(Tt, { score, marks, maxMarks, dur: Math.round((Date.now() - Tt.start) / 1000) });
     const rec = { id: Tt.code + '@' + Date.now(), code: Tt.code, t: Tt.t, n: Tt.n, score, marks, maxMarks, dur: Tt.dur, date: Date.now(), byUnit, picks: Tt.picks };
+    if (Tt.u) { rec.u = Tt.u; const k = `${Tt.t}-${Tt.u}`, uu = S.p.units[k] || { n: 0, c: 0, best: 0 }, ts = pct(marks, maxMarks); uu.bt = Math.max(uu.bt ?? 0, ts); uu.nt = (uu.nt || 0) + 1; uu.best = Math.max(uu.best || 0, ts); S.p.units[k] = uu; }
     S.p.tests.unshift(rec); S.p.tests = S.p.tests.slice(0, 200);
     Object.entries(byUnit).forEach(([uid, [c, n]]) => { const k = `${Tt.t}-${uid}`, u = S.p.units[k] || { n: 0, c: 0, best: 0 }; u.n += n; u.c += c; u.last = Date.now(); S.p.units[k] = u; });
     S.p.xp += score * 12 + Tt.n * 2; touchStreak(); Store.put(S.p);
@@ -702,11 +714,13 @@
     return shell(`
       <section class="result">
         <div class="big-score ${sc >= 80 ? 'great' : sc >= 50 ? 'ok' : 'low'}">${sc}%</div>
+        ${Tt.u ? `<p class="tag">📝 ${L('Ujian Bab', 'Chapter Test')}: ${esc(unitOf(Tt.t, Tt.u).title)}</p>` : ''}
         <h2>${L('Gred', 'Grade')} ${g} — ${gl}</h2>
         <p>${L('Markah', 'Marks')} <b>${mk}/${maxM}</b> · ${Tt.score}/${Tt.n} ${L('soalan betul', 'questions correct')} · ${fmtDur(Tt.dur)} · ${L('Kod', 'Code')} <code>${Tt.code}</code></p>
         <div class="actions-row center">
           <button class="btn primary" data-act="print-test-result">🖨️ ${L('Cetak kertas + skema', 'Print paper + scheme')}</button>
-          <a class="btn" href="#/ujian?t=${Tt.t}">📝 ${L('Ujian baharu', 'New test')}</a>
+          <a class="btn" href="#/ujian?t=${Tt.t}${Tt.u ? '&u=' + Tt.u : ''}">📝 ${Tt.u ? L('Ujian bab lagi', 'Another chapter test') : L('Ujian baharu', 'New test')}</a>
+          ${Tt.u ? `<a class="btn" href="#/unit/${Tt.t}/${Tt.u}">📖 ${L('Kembali ke topik', 'Back to topic')}</a>` : ''}
         </div>
       </section>
       <h3 class="sec">${L('Prestasi mengikut topik', 'Performance by topic')}</h3>
@@ -817,7 +831,7 @@
     const units = C[t].units.filter((u) => u.id !== 'kbat');
     const pr = units.map((u) => ({ u, ...unitProg(t, u.id) }));
     const passed = pr.filter((x) => x.best >= CERT_PASS);
-    const tests = S.p.tests.filter((x) => x.t === t).map((x) => pct(x.marks ?? x.score, x.maxMarks || x.n));
+    const tests = S.p.tests.filter((x) => x.t === t && !x.u && !/-[A-Z]{2,12}$/.test(x.code)).map((x) => pct(x.marks ?? x.score, x.maxMarks || x.n));
     const bestTest = tests.length ? Math.max(...tests) : 0;
     const avg = Math.round(pr.reduce((a, x) => a + x.best, 0) / units.length);
     return { t, units, pr, passed: passed.length, total: units.length, bestTest, testOk: bestTest >= CERT_TEST, avg, done: passed.length === units.length && bestTest >= CERT_TEST, cert: (S.p.certs || {})[t] };
@@ -1132,7 +1146,7 @@
       const fb = $('.feedback'); fb && fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
     if (f.id === 'testSubj') { saveSubj(); const Tt = S.test; if (Tt.i < Tt.n - 1) { Tt.i++; render(); startTimer(); } else submitTest(false); }
-    if (f.id === 'testForm') { const code = makeCode(+d.t, +d.n, !!d.kbat, d.kind); if (startTest(code, !!d.timer)) go('#/ujian/jalan'); }
+    if (f.id === 'testForm') { const u = d.u && unitOf(+d.t, d.u) ? d.u : ''; const code = makeCode(+d.t, +d.n, !!d.kbat, d.kind, u); if (startTest(code, !!d.timer)) go('#/ujian/jalan'); }
     if (f.id === 'codeForm') { if (startTest(d.code, !!d.timer)) go('#/ujian/jalan'); }
     if (f.id === 'profForm') { S.p.name = d.name.trim() || S.p.name; if (d.dob) S.p.dob = d.dob; if (d.tahun === 'auto') { S.p.tahunAuto = true; syncTahun(S.p); } else { S.p.tahunAuto = false; S.p.tahun = +d.tahun; } S.p.sound = !!d.sound; if (window.SFX) { SFX.enabled = !!d.sound; SFX.music = !!d.music; } Store.put(S.p); window.setLang(d.lang); toast(L('✅ Disimpan', '✅ Saved')); render(); }
     if (f.id === 'wsForm') {

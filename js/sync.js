@@ -114,7 +114,12 @@
       [...(local.tests || []), ...(remote.tests || [])].forEach((t) => tests.set(t.id, t));
       base.tests = [...tests.values()].sort((a, b) => b.date - a.date).slice(0, 200);
       const units = { ...(local.units || {}) };
-      Object.entries(remote.units || {}).forEach(([k, v]) => { if (!units[k] || (v.n || 0) > (units[k].n || 0)) units[k] = v; });
+      Object.entries(remote.units || {}).forEach(([k, v]) => {
+        const a = units[k]; if (!a) { units[k] = v; return; }
+        const m = { ...((v.n || 0) > (a.n || 0) ? v : a) };
+        ['best', 'bo', 'bs', 'bk', 'bt', 'nt'].forEach((f) => { if (a[f] != null || v[f] != null) m[f] = Math.max(a[f] ?? 0, v[f] ?? 0); });
+        units[k] = m;
+      });
       base.units = units;
       const games = { ...(local.games || {}) };
       Object.entries(remote.games || {}).forEach(([k, v]) => { games[k] = Math.max(games[k] || 0, v); });

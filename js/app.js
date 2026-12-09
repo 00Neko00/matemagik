@@ -1165,3 +1165,25 @@
   boot();
   window.MM = { S, genTest, parseCode, makeCode, checkAns };
 })();
+
+/* Show/hide password: adds a 👁 button to every password box (sign in, sign up, delete account) */
+(function () {
+  function addEye(inp) {
+    if (inp.dataset.eye) return;
+    inp.dataset.eye = '1';
+    const wrap = document.createElement('span');
+    wrap.className = 'pwwrap';
+    inp.parentNode.insertBefore(wrap, inp);
+    wrap.appendChild(inp);
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'pweye';
+    const setLbl = (shown) => { b.textContent = shown ? '🙈' : '👁'; b.setAttribute('aria-label', shown ? L('Sembunyi kata laluan', 'Hide password') : L('Tunjuk kata laluan', 'Show password')); b.title = b.getAttribute('aria-label'); };
+    setLbl(false);
+    b.addEventListener('click', (e) => { e.preventDefault(); const show = inp.type === 'password'; inp.type = show ? 'text' : 'password'; setLbl(show); inp.focus(); });
+    wrap.appendChild(b);
+  }
+  const scan = (root) => (root.querySelectorAll ? root.querySelectorAll('input[type="password"]') : []).forEach(addEye);
+  const start = () => { scan(document); new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1) { if (n.matches && n.matches('input[type="password"]')) addEye(n); scan(n); } }))).observe(document.body, { childList: true, subtree: true }); };
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
+})();

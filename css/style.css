@@ -580,3 +580,9 @@ input[hidden] { display: none !important; }
 .notice { background: #fff6e0; border: 2px dashed #ffd377; border-radius: 12px; padding: 10px 12px; font-size: 14px; font-weight: 700; margin: 8px 0 12px; text-align: left; }
 .formsec { font-weight: 900; color: #d94f2b; margin: 14px 0 8px; font-size: 15px; border-bottom: 2px solid #ffe1d6; padding-bottom: 4px; }
 .authtabs button { font-size: 14px; }
+
+/* show/hide password eye */
+.pwwrap{position:relative;display:block}
+.pwwrap input{width:100%;padding-right:48px;box-sizing:border-box}
+.pweye{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:transparent;font-size:20px;line-height:1;padding:8px;cursor:pointer;border-radius:8px}
+.pweye:focus-visible{outline:2px solid #6c4cf1}

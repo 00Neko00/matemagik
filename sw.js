@@ -1,5 +1,5 @@
 /* Service worker: app shell offline cache */
-const CACHE = 'matemagik-v5';
+const CACHE = 'matemagik-v6';
 const SHELL = ['./', './index.html', './config.js', './js/i18n.js', './manifest.json', './css/style.css', './js/visuals.js', './js/engine.js', './js/curriculum.js', './js/sound.js', './js/stickers.js', './js/games.js', './js/games2.js', './js/sync.js', './js/app.js', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });

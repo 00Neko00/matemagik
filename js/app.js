@@ -141,10 +141,11 @@
   }
   // new APK published -> show download link to Android visitors of the website
   async function checkWebApk() {
-    if (IS_NATIVE || !IS_ANDROID || !CFG.versionUrl) return;
+    if (IS_NATIVE || !CFG.versionUrl) return;
     try {
       const info = await (await fetch(CFG.versionUrl + '?t=' + Date.now(), { cache: 'no-store' })).json();
-      if (!info || !info.version || localStorage.getItem('mm_apk_seen') === info.version) return;
+      if (info && info.apk) CFG.apkUrl = info.apk; // exact download link of the newest APK
+      if (!IS_ANDROID || !info || !info.version || localStorage.getItem('mm_apk_seen') === info.version) return;
       const url = info.apk || CFG.apkUrl;
       banner('apkBanner', `📱 ${L('APK Android baharu', 'New Android APK')} <b>v${esc(info.version)}</b>${info.notes_ms ? ' — ' + esc(L(info.notes_ms, info.notes_en || info.notes_ms)) : ''}`, `⬇ ${L('Muat turun', 'Download')}`,
         (b) => { localStorage.setItem('mm_apk_seen', info.version); b.remove(); window.location.href = url; });

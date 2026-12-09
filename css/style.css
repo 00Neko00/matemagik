@@ -586,3 +586,8 @@ input[hidden] { display: none !important; }
 .pwwrap input{width:100%;padding-right:48px;box-sizing:border-box}
 .pweye{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:transparent;font-size:20px;line-height:1;padding:8px;cursor:pointer;border-radius:8px}
 .pweye:focus-visible{outline:2px solid #6c4cf1}
+
+/* install chooser */
+.install-c{display:flex;flex-direction:column;gap:12px;max-width:420px}
+.install-c .btn{display:block;text-align:center;text-decoration:none}
+.install-c .btn.big{font-size:17px;padding:14px 16px}

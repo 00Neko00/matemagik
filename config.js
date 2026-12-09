@@ -12,6 +12,8 @@
    ========================================================= */
 window.MM_CONFIG = {
   appName: 'MateMagik',
+  // Pautan APK Android terkini (GitHub Release). Kosongkan jika tiada.
+  apkUrl: 'https://github.com/00Neko00/matemagik/releases/latest/download/MateMagik.apk',
   schoolName: '', // contoh: 'SK Pangkalan TLDM Kota Kinabalu' (dipaparkan pada kertas cetakan)
   firebase: {
     apiKey: 'AIzaSyCTUenGNt_n02FvA226JezK9uT4HyOo_Xc',

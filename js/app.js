@@ -64,6 +64,24 @@
       d.querySelector('[data-n]').onclick = () => { d.remove(); res(false); };
     });
   }
+  // install: Android -> latest APK from GitHub Release; others -> web app (PWA)
+  const IS_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  const IS_ANDROID = /Android/i.test(navigator.userAgent);
+  const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const canInstall = () => !IS_NATIVE && ((IS_ANDROID && CFG.apkUrl) || S.deferredInstall);
+  function openInstall() {
+    const d = document.createElement('div'); d.className = 'gover modal';
+    const apk = CFG.apkUrl ? `<a class="btn primary big" href="${CFG.apkUrl}" data-apk>🤖 ${L('Muat turun APK Android (terkini)', 'Download Android APK (latest)')}</a>
+      <p class="fine">${L('Selepas muat turun, buka fail <b>MateMagik.apk</b> dan tekan <b>Pasang</b>. Jika diminta, benarkan <i>Pasang apl tidak diketahui</i>. Log masuk dengan e-mel yang sama untuk teruskan kemajuan.', 'After downloading, open <b>MateMagik.apk</b> and tap <b>Install</b>. If asked, allow <i>Install unknown apps</i>. Sign in with the same email to continue your progress.')}</p>` : '';
+    const pwa = S.deferredInstall ? `<button class="btn" data-pwa>🌐 ${L('Pasang sebagai web app', 'Install as web app')}</button>` : '';
+    const ios = IS_IOS ? `<p class="fine">${L('<b>iPhone / iPad:</b> tekan butang Kongsi → <i>Add to Home Screen</i>.', '<b>iPhone / iPad:</b> tap Share → <i>Add to Home Screen</i>.')}</p>` : '';
+    d.innerHTML = `<div class="gover-c install-c"><p style="font-weight:800;font-size:19px">📱 ${L('Pasang MateMagik', 'Install MateMagik')}</p>${IS_IOS ? '' : apk}${pwa}${ios}<div class="actions-row center"><button class="btn" data-n>${L('Tutup', 'Close')}</button></div></div>`;
+    document.body.appendChild(d);
+    d.addEventListener('click', (e) => { if (e.target === d) d.remove(); });
+    d.querySelector('[data-n]').onclick = () => d.remove();
+    const a = d.querySelector('[data-apk]'); if (a) a.onclick = () => { setTimeout(() => d.remove(), 300); toast(L('⬇ Memuat turun MateMagik.apk…', '⬇ Downloading MateMagik.apk…')); };
+    const w = d.querySelector('[data-pwa]'); if (w) w.onclick = async () => { d.remove(); S.deferredInstall.prompt(); await S.deferredInstall.userChoice; S.deferredInstall = null; render(); };
+  }
     // friendly date-of-birth picker: Day / Month / Year dropdowns (year shows the school Year)
   const MONTHS = () => L(['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'], ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']);
   function dobPicker(val, detect = true) {
@@ -269,7 +287,7 @@
         <div class="langsw" role="group" aria-label="Bahasa / Language"><button data-act="lang" data-l="ms" class="${en ? '' : 'on'}">BM</button><button data-act="lang" data-l="en" class="${en ? 'on' : ''}">EN</button></div>
         <span class="pill" title="XP">⭐ ${p.xp}</span>
         <span class="pill" title="${L('Hari berturut-turut', 'Day streak')}">🔥 ${p.streak.count || 0}</span>
-        ${S.deferredInstall ? `<button class="pill install" data-act="install">⬇ ${L('Pasang app', 'Install app')}</button>` : ''}
+        ${canInstall() ? `<button class="pill install" data-act="install">⬇ ${L('Pasang app', 'Install app')}</button>` : ''}
       </div>
     </header>
     <main class="wrap">${inner}</main>
@@ -853,7 +871,8 @@
       </div>
       <div class="card"><h3>📱 ${L('Pasang sebagai aplikasi', 'Install as an app')}</h3>
         <p>${L('<b>Android / Chrome:</b> menu ⋮ → <i>Install app / Tambah ke skrin utama</i>.<br><b>iPhone / iPad (Safari):</b> butang Kongsi → <i>Add to Home Screen</i>.<br><b>Komputer (Chrome/Edge):</b> ikon pasang ⊕ di bar alamat.', '<b>Android / Chrome:</b> ⋮ menu → <i>Install app / Add to Home screen</i>.<br><b>iPhone / iPad (Safari):</b> Share → <i>Add to Home Screen</i>.<br><b>Computer (Chrome/Edge):</b> the install ⊕ icon in the address bar.')}</p>
-        ${S.deferredInstall ? `<button class="btn primary" data-act="install">⬇ ${L('Pasang sekarang', 'Install now')}</button>` : ''}
+        ${!IS_NATIVE && CFG.apkUrl && !IS_IOS ? `<p><a class="btn primary" href="${CFG.apkUrl}">🤖 ${L('Muat turun APK Android terkini', 'Download the latest Android APK')}</a></p>` : ''}
+        ${S.deferredInstall ? `<button class="btn" data-act="install">⬇ ${L('Pasang sebagai web app', 'Install as web app')}</button>` : ''}
       </div>`, '#/profil');
   }
 
@@ -1107,7 +1126,7 @@
     if (a === 'reset-data') { if (await ask(L(`Padam semua kemajuan untuk ${esc(S.p.name)}? Tindakan ini tidak boleh dibatalkan.`, `Erase all progress for ${esc(S.p.name)}? This cannot be undone.`), L('Padam', 'Erase'))) { const p = { ...newProfile(S.p.name, S.p.dob, S.p.tahun, S.p.tahunAuto !== false), id: S.p.id, owner: S.p.owner, streak: { last: today(), count: 0 } }; /* keep today so no new daily gift */ S.p = p; Store.put(p); toast(L('Kemajuan dipadam.', 'Progress erased.')); render(); } }
     if (a === 'export' && window.AndroidBridge) { const ok = window.AndroidBridge.saveText(`matemagik-${String(S.p.name).replace(/[^a-z0-9]/gi, '_')}-${S.p.id}.json`, JSON.stringify(S.p, null, 1)); if (!ok) toast(L('⚠️ Gagal menyimpan fail.', '⚠️ Could not save the file.')); return; }
     if (a === 'export') { const blob = new Blob([JSON.stringify(S.p, null, 1)], { type: 'application/json' }); const u = URL.createObjectURL(blob); const l = document.createElement('a'); l.href = u; l.download = `matemagik-${String(S.p.name).replace(/[^a-z0-9]/gi, '_')}-${S.p.id}.json`; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); }
-    if (a === 'install' && S.deferredInstall) { S.deferredInstall.prompt(); await S.deferredInstall.userChoice; S.deferredInstall = null; render(); }
+    if (a === 'install') { openInstall(); return; }
   });
 
   document.addEventListener('change', (e) => {

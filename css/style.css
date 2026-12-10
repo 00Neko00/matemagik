@@ -846,3 +846,5 @@ button.sf-ans.hide::after{content:'?';position:absolute;inset:0;display:grid;pla
 .stucls .subj-row input{font-size:18px}
 @media (max-width:560px){.rolepick{gap:6px}.rp-i{font-size:24px}.codebig{font-size:32px}}
 @media (max-width:560px){.stats .pill.fbpill,.stats .pill.planpill{display:inline-flex;align-items:center;padding:4px 9px}}
+
+.sec-link{display:block;margin-top:14px;text-align:center;text-decoration:none;font-size:14px;line-height:1.4;white-space:normal}

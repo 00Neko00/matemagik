@@ -919,3 +919,61 @@ table{max-width:100%}
 .native .topbar{padding-top:max(10px,env(safe-area-inset-top))}
 .native .login-foot a[data-act="apk"]{display:none}
 @media (max-width:420px){ .auth-tabs button{font-size:14px} .login-card h1{font-size:26px} }
+
+/* trial paper library */
+.tp-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin:10px 0 18px}
+.tp-card{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 8px 22px -16px rgba(60,50,180,.35)}
+.tp-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;background:linear-gradient(135deg,rgba(91,75,255,.08),rgba(0,190,220,.08))}
+.tp-head b{display:block;font-size:17px}.tp-head small{color:var(--ink2,#666);font-weight:600}
+.tp-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
+.tp-row>b{min-width:76px;color:#1d3a8a}
+.tp-row .btn.sm{padding:8px 12px;font-size:14px;min-height:40px;text-decoration:none}
+.tp-none{font-size:13px;color:#999;background:#f3f4f8;border-radius:10px;padding:8px 10px}
+.tp-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+.tp-chips>b{min-width:62px;font-size:14px}
+.tp-chips .chip{text-decoration:none;color:inherit}.tp-chips .chip.on{background:var(--grad,#5b4bff);color:#fff;border-color:transparent}
+.tp-filter input{flex:1}
+
+/* v5: plan, activity frames, live quiz */
+.av-ring{--s:40px;--fc:#c9cfe0;display:inline-grid;place-items:center;width:var(--s);height:var(--s);border-radius:50%;padding:3px;background:var(--fc);flex:none;position:relative}
+.av-in{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:linear-gradient(135deg,#5b4bff,#00bcd4);color:#fff;font-weight:800;font-size:calc(var(--s)*.42);border:2px solid #fff}
+.av-ring.fr-jarang{box-shadow:0 0 0 2px rgba(46,139,255,.25)}
+.av-ring.fr-epik{background:conic-gradient(#9b5cff,#ff5ca8,#9b5cff);box-shadow:0 0 12px rgba(155,92,255,.55)}
+.av-ring.fr-legenda{background:conic-gradient(#ffb400,#fff3b0,#ff8a00,#ffd84d,#ffb400);box-shadow:0 0 16px rgba(255,180,0,.7);animation:frspin 4s linear infinite}
+.av-ring.fr-legenda .av-in{animation:frspin 4s linear infinite reverse}
+@keyframes frspin{to{transform:rotate(360deg)}}
+.lite .av-ring.fr-legenda,.lite .av-ring.fr-legenda .av-in{animation:none}
+.avpill{padding:2px!important;background:transparent!important;border:0!important}
+.prof-hero{display:flex;align-items:center;gap:14px;margin:6px 0 14px}.prof-hero b{display:block;font-size:20px}.prof-hero small{color:var(--ink2,#666)}
+.fr-bar{margin:8px 0 12px}
+.fr-list{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.fr-pick{display:flex;flex-direction:column;align-items:center;gap:4px;border:2px solid var(--line);background:#fff;border-radius:16px;padding:10px 8px;min-width:84px;cursor:pointer;font:inherit}
+.fr-pick.on{border-color:var(--fc);box-shadow:0 0 0 3px color-mix(in srgb,var(--fc) 30%,transparent)}
+.fr-pick:disabled{opacity:.55;cursor:default}.fr-pick small{font-weight:800}.fr-pick em{font-style:normal;font-size:12px;color:#888}
+.plancard{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:14px 16px;border-radius:18px;background:#f4f5fb;border:1px solid var(--line);margin:0 0 12px}
+.plancard.on{background:linear-gradient(135deg,#fff6d6,#ffe9a8);border-color:#f3c64a}
+.plancard small{display:block;color:var(--ink2,#666)}.plancard b{display:block;font-size:18px}
+.planpill{text-decoration:none}.planpill.on{background:linear-gradient(135deg,#ffe58a,#ffc43d)!important;color:#5a3c00!important}
+.live-btn{background:linear-gradient(135deg,#ff4d8d,#ff9a3c)!important;color:#fff!important;border:0!important}
+.lv-topics{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 12px}
+.lv-row{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}.lv-row label{flex:1;min-width:160px}
+@media (max-width:600px){.planpill span{display:none}}
+
+/* login matches MateMagik Tahun 1–6 */
+.lv-joinpill{display:block;text-align:center;margin:-4px 0 14px;padding:10px 12px;border-radius:999px;background:linear-gradient(135deg,#ff6b6b,#ffb84d);color:#fff;font-weight:800;text-decoration:none;box-shadow:0 8px 20px -10px rgba(255,107,107,.7)}
+.auth-tabs button.on{background:linear-gradient(135deg,#5b4bff,#00bcd4)!important;color:#fff!important}
+.formsec{font-weight:800;color:#5b3fd1;margin:14px 0 8px;font-size:15px;border-bottom:2px solid rgba(124,92,255,.2);padding-bottom:4px;text-align:left}
+.rolepick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px}
+.rolepick label{margin:0;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;padding:12px 6px;border-radius:16px;border:1.5px solid var(--line);background:#fff;cursor:pointer;transition:border-color .2s,box-shadow .2s,transform .15s}
+.rolepick label.on{border-color:#7c5cff;box-shadow:0 0 0 4px rgba(124,92,255,.15);transform:translateY(-2px)}
+.rolepick input{position:absolute;opacity:0;pointer-events:none}
+.rp-i{font-size:30px;line-height:1.1}.rolepick b{font-size:15px}.rolepick small{font-size:11px;color:var(--ink2,#666);font-weight:600}
+.consent{font-size:13.5px;font-weight:600;align-items:flex-start!important;line-height:1.4;text-align:left}.consent input{margin-top:2px;flex:none}
+.pilotbar{margin:10px 0 4px;padding:10px 12px;border-radius:14px;background:linear-gradient(135deg,#fff3c4,#ffe1f0);border:1px solid #ffd377;font-size:14px;text-align:left}
+.sec-link{display:block;margin-top:14px;text-align:center;text-decoration:none;font-size:14px;line-height:1.4;white-space:normal}
+.err{color:#d6335f;font-weight:700;font-size:14px;margin-top:6px}
+
+.planchip{display:inline-block;padding:2px 10px;border-radius:99px;background:#eee9de;font-weight:800;font-size:.92em}
+.planchip.on{background:linear-gradient(135deg,#ffe08a,#ffb648);color:#5a3a00}
+.kid{font:inherit;font-size:17px}
+.kid .av-ring{font-size:inherit}.kid .av-in{color:#fff;font-size:calc(var(--s)*.42)}

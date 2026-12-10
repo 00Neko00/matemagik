@@ -140,7 +140,7 @@
   function buildK2(forms, seed) {
     R.seed('K2|' + seed + '|' + forms.join(''));
     const keys = new Set(chaptersFor(forms).map((c) => c.key));
-    const bank = BANK.filter((it) => keys.has(it.ch));
+    const bank = BANK.filter((it) => keys.has(it.ch)).map((it) => (it.make ? Object.assign({ sec: it.sec, ch: it.ch, fresh: true }, it.make()) : it));
     const chs = chaptersFor(forms);
     // fill each section to its exact mark budget: some hand-written bank items + generated items
     const pickSec = (sec, n, budget, bankShare) => {

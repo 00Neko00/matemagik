@@ -208,7 +208,7 @@
     const navB = nav.filter((n) => !['#/cetak', '#/makmal', '#/album'].includes(n[0]));
     return `<header class="top"><a class="brand" href="#/"><span class="logo">∑</span><span>${esc(APP)}</span></a>
       <nav class="topnav">${nav.map(([h, i, l]) => `<a href="${h}" class="${active === h ? 'on' : ''}">${i} <span>${l}</span></a>`).join('')}</nav>
-      <div class="stats"><div class="langsw" role="group" aria-label="Bahasa / Language"><button data-act="lang" data-l="ms" class="${en ? '' : 'on'}">BM</button><button data-act="lang" data-l="en" class="${en ? 'on' : ''}">EN</button></div><span class="pill" title="XP">⭐ ${p.xp}</span><span class="pill" title="${L('Hari berturut-turut', 'Day streak')}">🔥 ${p.streak.count || 0}</span>${S.deferredInstall ? `<button class="pill install" data-act="install">⬇ ${L('Pasang', 'Install')}</button>` : ''}</div></header>
+      <div class="stats"><div class="langsw" role="group" aria-label="Bahasa / Language"><button data-act="lang" data-l="ms" class="${en ? '' : 'on'}">BM</button><button data-act="lang" data-l="en" class="${en ? 'on' : ''}">EN</button></div>${HAS_SYNC() && p.owner ? `<a class="pill planpill ${PREM() ? 'on' : ''}" href="#/premium">${PREM() ? '⭐' : '🆓'}<span> ${PREM() ? 'Premium' : L('Percuma', 'Free')}</span></a>` : ''}<a class="pill avpill" href="#/profil" title="${esc(p.name)}">${avatarHtml(p, 26)}</a><span class="pill" title="XP">⭐ ${p.xp}</span><span class="pill" title="${L('Hari berturut-turut', 'Day streak')}">🔥 ${p.streak.count || 0}</span>${S.deferredInstall ? `<button class="pill install" data-act="install">⬇ ${L('Pasang', 'Install')}</button>` : ''}</div></header>
       <main class="wrap">${inner}</main>
       <nav class="bottomnav">${navB.map(([h, i, l]) => `<a href="${h}" class="${active === h ? 'on' : ''}"><b>${i}</b>${l}</a>`).join('')}</nav>`;
   }
@@ -279,7 +279,7 @@
     } catch (e) { /* offline */ }
   }
   function watchWebUpdate() {
-    const had = !!navigator.serviceWorker.controller;
+    const c0 = navigator.serviceWorker.controller; const had = !!(c0 && /\/sw\.js$/.test(c0.scriptURL) && new URL(c0.scriptURL).pathname === new URL('sw.js', location.href).pathname); // ignore the parent Tahun 1–6 worker handing over
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) banner('webBanner', `🆕 ${L('Versi baharu sudah sedia!', 'A new version is ready!')}`, `🔄 ${L('Muat semula', 'Refresh')}`, () => location.reload()); });
     navigator.serviceWorker.ready.then((reg) => { document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); }); setInterval(() => reg.update().catch(() => {}), 30 * 60e3); }).catch(() => {});
   }
@@ -294,6 +294,67 @@
     render();
   }
 
+
+  // ---------- date of birth → Tingkatan (Malaysia: Tingkatan 1 in the calendar year the student turns 13) ----------
+  const ageThisYear = (dob) => new Date().getFullYear() - +String(dob).slice(0, 4);
+  const formFromDob = (dob) => Math.min(5, Math.max(1, ageThisYear(dob) - 12));
+  const MONTHS = () => L(['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'], ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']);
+  function dobPicker(val) {
+    const [y, m, d] = (val || '').split('-').map(Number), Y = new Date().getFullYear();
+    const years = []; for (let yy = Y - 11; yy >= Y - 19; yy--) years.push(yy);
+    const tag = (yy) => { const age = Y - yy; return age < 13 ? L('SR', 'Pri') : age > 17 ? L('lepas SPM', 'post-SPM') : `T${age - 12}`; };
+    return `<fieldset class="dob"><legend>🎂 ${L('Tarikh lahir', 'Date of birth')}</legend><div class="dob-row">
+      <label><span>${L('Hari', 'Day')}</span><select data-dob="d" required><option value="">--</option>${Array.from({ length: 31 }, (_, i) => `<option ${d === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>
+      <label><span>${L('Bulan', 'Month')}</span><select data-dob="m" required><option value="">--</option>${MONTHS().map((mn, i) => `<option value="${i + 1}" ${m === i + 1 ? 'selected' : ''}>${mn}</option>`).join('')}</select></label>
+      <label><span>${L('Tahun lahir', 'Birth year')}</span><select data-dob="y" required><option value="">--</option>${years.map((yy) => `<option value="${yy}" ${y === yy ? 'selected' : ''}>${yy} (${tag(yy)})</option>`).join('')}</select></label>
+      </div><input type="hidden" name="dob" value="${esc(val || '')}" id="dobIn"></fieldset><div class="tahun-detect" id="formDetect"></div>
+      <label>${L('Tingkatan', 'Form')}<select name="form"><option value="auto">${L('Automatik (ikut umur)', 'Automatic (by age)')}</option>${FORMS.map((f) => `<option value="${f}">${T(f)}</option>`).join('')}</select></label>`;
+  }
+  const pickForm = (d) => (d.form === 'auto' || !d.form ? (d.dob ? formFromDob(d.dob) : 4) : +d.form);
+
+  // ---------------- plan · frames ----------------
+  const PREM = () => !!((window.Sync && Sync.enabled && Sync.user && Sync.plan && Sync.plan.premium) || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && localStorage.getItem('mmm_dev_prem') === '1'));
+  const ROLE = () => (window.Sync && Sync.acct && Sync.acct.role) || (S.p && S.p.owner ? 'student' : 'guest');
+  const roleName = (r) => ({ parent: L('Ibu bapa', 'Parent'), student: L('Pelajar', 'Student'), teacher: L('Guru', 'Teacher'), guest: L('Tetamu', 'Guest') })[r] || r;
+  const planLabel = () => { const pl = (window.Sync && Sync.plan) || {}; if (!pl.premium) return L('Percuma', 'Free'); return ({ admin: 'Admin', pilot: L('Perintis (Premium)', 'Pilot (Premium)'), premium: 'Premium', temp: L('Premium sementara', 'Temporary Premium'), class: L('Premium melalui kelas', 'Premium via class') })[pl.source] || 'Premium'; };
+  const FRAMES = [
+    { id: 'biasa', ms: 'Biasa', en: 'Common', need: 0, c: '#9aa3b5' },
+    { id: 'luarbiasa', ms: 'Luar Biasa', en: 'Uncommon', need: 300, c: '#3cc27a' },
+    { id: 'jarang', ms: 'Jarang', en: 'Rare', need: 1000, c: '#2e8bff' },
+    { id: 'epik', ms: 'Epik', en: 'Epic', need: 2500, c: '#9b5cff' },
+    { id: 'legenda', ms: 'Legenda', en: 'Legendary', need: 5000, c: '#ffb400' },
+  ];
+  // activity points: XP + streak + tests + SPM papers + album cards (same scale as Tahun 1–6)
+  const activity = (p) => Math.round((p.xp || 0) + ((p.streak && (p.streak.best || p.streak.count)) || 0) * 25 + (p.tests || []).length * 40 + (p.papers || []).length * 60 + Object.keys(p.stickers || {}).length * 15);
+  const frameOf = (p) => { if (!PREM()) return null; const un = FRAMES.filter((f) => activity(p) >= f.need); return un.find((f) => f.id === p.frame) || un[un.length - 1]; };
+  const avatarHtml = (p, size = 40) => { const f = frameOf(p); const ini = esc(((p.name || '?').trim()[0] || '?').toUpperCase()); return `<span class="av-ring ${f ? 'fr-' + f.id : ''}" style="--s:${size}px${f ? `;--fc:${f.c}` : ''}" title="${f ? L('Bingkai', 'Frame') + ': ' + L(f.ms, f.en) : ''}"><span class="av-in">${ini}</span></span>`; };
+  function framesCard() {
+    const p = S.p, pts = activity(p), cur = frameOf(p); const next = FRAMES.find((f) => pts < f.need);
+    return `<div class="card"><h3>🖼️ ${L('Bingkai keaktifan', 'Activity frames')} ${PREM() ? '' : '<span class="pill">⭐ Premium</span>'}</h3>
+      <p class="fine">${L('Kumpul mata keaktifan dengan berlatih, ujian, kertas SPM, cabaran harian dan kad album. Bingkai naik daripada Biasa hingga Legenda.', 'Earn activity points from practice, tests, SPM papers, daily challenges and album cards. Frames rise from Common to Legendary.')}</p>
+      <div class="fr-bar"><b>${pts}</b> ${L('mata keaktifan', 'activity points')}${next ? ` · ${next.need - pts} ${L('lagi ke', 'more to')} <b style="color:${next.c}">${L(next.ms, next.en)}</b>` : ' · 👑'}</div>
+      <div class="fr-list">${FRAMES.map((f) => { const ok = pts >= f.need; return `<button class="fr-pick ${cur && cur.id === f.id ? 'on' : ''}" ${ok && PREM() ? `data-act="frame" data-f="${f.id}"` : 'disabled'} style="--fc:${f.c}"><span class="av-ring fr-${f.id}" style="--s:46px;--fc:${f.c}"><span class="av-in">${esc(((p.name || '?')[0] || '?').toUpperCase())}</span></span><small>${L(f.ms, f.en)}</small><em>${ok ? (PREM() ? '' : '🔒') : f.need}</em></button>`; }).join('')}</div>
+      ${PREM() ? '' : `<a class="btn primary" href="#/premium?f=frame">⭐ ${L('Naik taraf untuk pakai bingkai', 'Upgrade to wear frames')}</a>`}</div>`;
+  }
+  function viewPremiumM(why) {
+    const pl = (window.Sync && Sync.plan) || {}; const signed = HAS_SYNC() && Sync.user;
+    const reason = { spm: L('Kertas SPM penuh (Kertas 1 & 2) ialah ciri Premium.', 'Full SPM papers (Paper 1 & 2) are a Premium feature.'), print: L('Cetak kertas & lembaran ialah ciri Premium.', 'Printing papers & worksheets is a Premium feature.'), frame: L('Bingkai keaktifan ialah ciri Premium.', 'Activity frames are a Premium feature.'), live: L('Permainan Kelas Langsung untuk guru ialah ciri Premium.', 'Live Class Games for teachers are a Premium feature.') }[why] || '';
+    const row = (t, free, prem) => `<tr><td>${t}</td><td>${free ? '✅' : '—'}</td><td>✅</td></tr>`;
+    return shell(`<h2 class="page-t">⭐ Premium</h2>${reason ? `<div class="card ok-note">${reason}</div>` : ''}
+      <div class="card"><h3>${L('Pelan anda', 'Your plan')}: ${pl.premium ? '⭐ ' : ''}${planLabel()}${pl.until ? ` <small>${L('hingga', 'until')} ${fmtDate(pl.until)}</small>` : ''}</h3>
+      <table class="ntable"><tr><th></th><th>${L('Percuma', 'Free')}</th><th>Premium</th></tr>
+      ${row(L('Nota, contoh langkah demi langkah, semak faham', 'Notes, step-by-step examples, quick checks'), 1)}
+      ${row(L('Latihan & ujian rawak semua bab', 'Practice & random tests, all chapters'), 1)}
+      ${row(L('Perpustakaan kertas percubaan SPM', 'SPM trial paper library'), 1)}
+      ${row(L('Makmal & permainan', 'Labs & games'), 1)}
+      ${row(L('Kertas SPM penuh (Kertas 1 & 2) dengan skema', 'Full SPM papers (Paper 1 & 2) with schemes'), 0)}
+      ${row(L('Cetak kertas, lembaran & sijil', 'Print papers, worksheets & certificates'), 0)}
+      ${row(L('Bingkai keaktifan Biasa → Legenda', 'Activity frames Common → Legendary'), 0)}
+      ${row(L('Guru: Kuiz Langsung untuk kelas', 'Teachers: Live Quiz for the class'), 0)}</table>
+      <p class="fine">${L('Satu langganan untuk MateMagik Tahun 1–6 dan Tingkatan 1–5 (akaun yang sama). Pelan tahunan: bayar 11 bulan, dapat 12.', 'One subscription covers MateMagik Year 1–6 and Form 1–5 (same account). Yearly plan: pay 11 months, get 12.')}</p>
+      ${pl.premium ? '' : signed ? `<a class="btn big primary" href="${esc(CFG.premiumUrl || '../index.html#/premium')}">⭐ ${L('Langgan / hantar resit', 'Subscribe / send receipt')}</a>` : `<a class="btn big primary" href="#/" data-act="relogin">☁️ ${L('Daftar / log masuk dahulu', 'Sign up / log in first')}</a>`}</div>`, '#/profil');
+  }
+
   // ---------------- views ----------------
   function viewLogin() {
     const known = Store.list().map((id) => Store.get(id)).filter(Boolean); const en = window.LANG() === 'en';
@@ -302,33 +363,76 @@
     let body;
     if (user) {
       const c = S.cloud || { loading: true, list: [] }; if (!S.cloud) setTimeout(loadCloudList, 0);
-      body = `<div class="acct-bar">☁️ <b>${esc(user.email)}</b> <button class="link" data-act="signout">${L('Log keluar', 'Sign out')}</button></div>
-        ${S.linking ? `<p class="fine ok-note">${L(`Profil <b>${esc(S.linking.name)}</b> akan disambung ke akaun ini.`, `Profile <b>${esc(S.linking.name)}</b> will be linked to this account.`)}</p><button class="btn big primary" data-act="link-now">🔗 ${L('Sambung & segerakkan', 'Link & sync')}</button>` : `
-        <h3 class="mini-h">${L('Pilih pelajar', 'Choose a student')}</h3>
-        ${c.loading ? `<div class="spin-sm"></div>` : c.err ? `<p class="fine bad-note">${esc(c.err)}</p>` : c.list.length ? `<div class="known">${c.list.map((k) => `<button class="chip big" data-act="cloud-pick" data-id="${esc(k.id)}">👤 ${esc(k.name)} · T${k.form}</button>`).join('')}</div>` : `<p class="fine">${L('Belum ada pelajar dalam akaun ini.', 'No students in this account yet.')}</p>`}
-        <form id="cloudNewForm" autocomplete="off" class="sub-form"><label>${L('Tambah pelajar', 'Add a student')}<input name="name" required maxlength="40" placeholder="${L('Nama', 'Name')}"></label>${formSel()}<button class="btn primary" type="submit">➕ ${L('Tambah & mula', 'Add & start')}</button></form>`}`;
+      const kids = c.list || [], lim = Sync.profileLimit(), r = ROLE();
+      if (!S.linking) return `<div class="login"><div class="login-card wide">
+        <div class="hero-mark">👨‍👩‍👧</div>
+        <h1>${r === 'teacher' ? L('Profil Guru', 'Teacher Profile') : r === 'student' ? L('Profil Saya', 'My Profile') : L('Pilih Anak', 'Choose a Child')}</h1>
+        <p class="sub">☁️ ${esc(user.email)} · ${roleName(r)} · <span class="planchip ${PREM() ? 'on' : ''}">${planLabel()}</span></p>
+        ${r === 'parent' ? `<p class="fine">${kids.length}/5 ${L('anak', 'children')}</p>` : ''}
+        ${c.loading ? `<div class="spin-sm"></div>` : c.err ? `<p class="fine bad-note">${esc(c.err)}</p>` : kids.length ? `<div class="kids">${kids.map((k) => `<button class="kid" data-act="cloud-pick" data-id="${esc(k.id)}">${avatarHtml(k, 52)}<b>${esc(k.name)}</b><span>${T(k.form)} · ⭐ ${k.xp || 0}</span></button>`).join('')}</div>` : `<p class="fine">${r === 'parent' ? L('Belum ada murid dalam akaun ini. Tambah anak anda di bawah.', 'No pupils in this account yet. Add your child below.') : L('Belum ada profil. Buat profil di bawah.', 'No profile yet. Create one below.')}</p>`}
+        ${kids.length >= lim ? '' : `<details class="linkbox" ${kids.length ? '' : 'open'}><summary>➕ ${r === 'parent' ? L('Tambah anak', 'Add a child') : L('Buat profil', 'Create profile')}</summary>
+          <form id="cloudNewForm" autocomplete="off">
+            <label>${L('Nama murid', 'Pupil\'s name')}<input name="name" required maxlength="40"></label>
+            ${r === 'teacher' ? `<label>${L('Tingkatan yang diajar', 'Form you teach')}<select name="form">${FORMS.map((f) => `<option value="${f}" ${f === 4 ? 'selected' : ''}>${T(f)}</option>`).join('')}</select></label>` : dobPicker('')}
+            <button class="btn primary" type="submit">${L('Tambah', 'Add')}</button><div id="childErr" class="err"></div>
+          </form></details>`}
+        <div class="actions-row center"><button class="btn ghost" data-act="signout">🚪 ${L('Log keluar', 'Log out')}</button></div>
+      </div></div>`;
+      body = `<div class="acct-bar">☁️ <b>${esc(user.email)}</b> <button class="link" data-act="signout">${L('Log keluar', 'Log out')}</button></div>
+        <p class="fine ok-note">${L(`Profil <b>${esc(S.linking.name)}</b> akan disambung ke akaun ini.`, `Profile <b>${esc(S.linking.name)}</b> will be linked to this account.`)}</p><button class="btn big primary" data-act="link-now">🔗 ${L('Sambung & segerakkan', 'Link & sync')}</button>`;
     } else {
-      const tabs = sync ? `<div class="auth-tabs" role="tablist">${[['in', L('Log Masuk', 'Log In')], ['up', L('Daftar', 'Sign Up')], ['guest', L('Tetamu', 'Guest')]].map(([k, t]) => `<button role="tab" data-act="auth-tab" data-t="${k}" class="${tab === k ? 'on' : ''}" aria-selected="${tab === k}">${t}</button>`).join('')}</div>` : '';
+      const tabs = sync ? `<div class="auth-tabs" role="tablist">${[['in', '🔑 ' + L('Log Masuk', 'Log In')], ['up', '✨ ' + L('Daftar', 'Sign Up')], ['guest', '👤 ' + L('Tetamu', 'Guest')]].map(([k, t]) => `<button role="tab" data-act="auth-tab" data-t="${k}" class="${tab === k ? 'on' : ''}" aria-selected="${tab === k}">${t}</button>`).join('')}</div>` : '';
       const guest = `<form id="loginForm" autocomplete="off">
-          <label>${L('Nama pelajar', 'Student name')}<input name="name" required maxlength="40" placeholder="${L('cth: Aisyah', 'e.g. Aisyah')}"></label>${formSel()}
-          <button class="btn big primary" type="submit">${L('Mula Belajar 🚀', 'Start Learning 🚀')}</button>
-          <p class="fine">${L('Mod tetamu: kemajuan disimpan dalam peranti ini sahaja. Anda boleh daftar akaun kemudian di Profil.', 'Guest mode: progress stays on this device only. You can create an account later in Profile.')}</p></form>`;
-      const auth = `<form id="authForm" autocomplete="on" data-mode="${tab}">
-          <label>${L('E-mel', 'Email')}<input name="email" type="email" required autocomplete="email" inputmode="email" placeholder="nama@contoh.com"></label>
-          <label>${L('Kata laluan', 'Password')}<span class="pw"><input name="pw" type="password" required minlength="6" autocomplete="${tab === 'up' ? 'new-password' : 'current-password'}"><button type="button" class="eye" data-act="eye" aria-label="${L('Tunjuk kata laluan', 'Show password')}">👁</button></span></label>
-          <button class="btn big primary" type="submit">${tab === 'up' ? L('Daftar akaun ✨', 'Create account ✨') : L('Log masuk ☁️', 'Log in ☁️')}</button>
-          ${tab === 'in' ? `<button type="button" class="link" data-act="forgot">${L('Lupa kata laluan?', 'Forgot password?')}</button>` : ''}
-          <p class="fine">${L('Akaun menyimpan kemajuan di awan — buka di telefon, komputer atau app Android. Akaun yang sama dengan MateMagik Tahun 1–6.', 'An account saves progress in the cloud — open it on a phone, computer or the Android app. Same account as MateMagik Year 1–6.')}</p></form>`;
+          <label>${L('Nama murid', 'Pupil\'s name')}<input name="name" required maxlength="40" placeholder="${L('cth: Aisyah binti Amirul', 'e.g. Aisyah binti Amirul')}"></label>${dobPicker('')}
+          <button class="btn big primary" type="submit">${L('Main sebagai Tetamu 🚀', 'Play as Guest 🚀')}</button>
+          <p class="fine">${L('Tetamu: kemajuan disimpan dalam peranti ini sahaja.', 'Guest: progress is saved on this device only.')}${sync ? ' ' + L('Daftar akaun untuk menyimpannya di awan.', 'Sign up to keep it in the cloud.') : ''}</p></form>`;
+      const pwBox = (name, ac, ph = '') => `<span class="pw"><input name="${name}" type="password" required minlength="6" autocomplete="${ac}" ${ph}><button type="button" class="eye" data-act="eye" aria-label="${L('Tunjuk kata laluan', 'Show password')}">👁</button></span>`;
+      let auth;
+      if (tab === 'up') {
+        const r = S.signRole || 'parent';
+        if (S.pilot === undefined && sync) { S.pilot = null; Sync.pilotInfo().then((x) => { S.pilot = x; if (!Sync.user && (S.authTab === 'up')) render(); }); }
+        const P = S.pilot;
+        auth = `<form id="authForm" autocomplete="on" data-mode="up">
+          ${P && P.open && P.count < P.max ? `<div class="pilotbar">🎉 ${L(`<b>Program Perintis:</b> ${P.max - P.count} daripada ${P.max} tempat lagi — Premium percuma!`, `<b>Pilot programme:</b> ${P.max - P.count} of ${P.max} places left — free Premium!`)}</div>` : ''}
+          ${S.linking ? '' : `<div class="formsec">1 · ${L('Saya seorang…', 'I am a…')}</div>
+          <div class="rolepick">${[['parent', '👨‍👩‍👧', L('Ibu bapa', 'Parent'), L('hingga 5 anak', 'up to 5 children')], ['student', '🎒', L('Murid', 'Student'), L('akaun sendiri', 'own account')], ['teacher', '👩‍🏫', L('Guru', 'Teacher'), L('kelas 30 murid', 'class of 30')]].map(([k, i, l, d]) => `<label class="${r === k ? 'on' : ''}"><input type="radio" name="role" value="${k}" data-act="signrole" ${r === k ? 'checked' : ''}><span class="rp-i">${i}</span><b>${l}</b><small>${d}</small></label>`).join('')}</div>`}
+          <div class="formsec">${S.linking ? '1' : '2'} · ${L('Akaun', 'Account')}</div>
+          <label>${L('E-mel', 'Email')}<input name="email" type="email" required autocomplete="email" inputmode="email" placeholder="nama@gmail.com"></label>
+          <label>${L('Kata laluan (sekurang-kurangnya 6 aksara)', 'Password (at least 6 characters)')}${pwBox('pw', 'new-password')}</label>
+          <label>${L('Ulang kata laluan', 'Repeat password')}${pwBox('pw2', 'new-password')}</label>
+          ${S.linking ? '' : r === 'teacher' ? `<div class="formsec">3 · ${L('Maklumat guru', 'Teacher details')}</div>
+          <label>${L('Nama cikgu', 'Teacher\'s name')}<input name="dname" required maxlength="40" placeholder="${L('cth: Cikgu Amirul', 'e.g. Mr Amirul')}"></label>
+          <label>${L('Sekolah (pilihan)', 'School (optional)')}<input name="school" maxlength="60"></label>
+          <label>${L('Tingkatan yang diajar', 'Form you teach')}<select name="form">${FORMS.map((f) => `<option value="${f}" ${f === 4 ? 'selected' : ''}>${T(f)}</option>`).join('')}</select></label>
+          <label class="check consent"><input type="checkbox" name="consent" required> ${L('Saya akan memastikan ibu bapa/sekolah bersetuju sebelum menambah pelajar ke kelas saya.', 'I will make sure parents/the school agree before adding students to my class.')}</label>`
+          : `<div class="formsec">3 · ${r === 'student' ? L('Maklumat kamu', 'About you') : L('Maklumat anak pertama', 'First child\'s details')}</div>
+          <label>${r === 'student' ? L('Nama kamu', 'Your name') : L('Nama anak', 'Child\'s name')}<input name="dname" required maxlength="40" placeholder="${L('cth: Aisyah binti Amirul', 'e.g. Aisyah binti Amirul')}"></label>
+          ${dobPicker('')}
+          <label class="check consent"><input type="checkbox" name="consent" required> ${r === 'student' ? L('Ibu bapa/penjaga saya tahu dan bersetuju saya menggunakan MateMagik.', 'My parent/guardian knows and agrees that I use MateMagik.') : L('Saya ibu bapa/penjaga dan bersetuju kemajuan pembelajaran anak disimpan untuk tujuan pembelajaran.', 'I am the parent/guardian and agree that my child\'s learning progress is stored for learning.')}</label>`}
+          <button class="btn big primary" type="submit">${L('Daftar & Mula', 'Sign Up & Start')} ✨</button>
+          <p class="fine">${L('Kemajuan diikuti di app Android, laman web dan peranti lain — boleh dibuka serentak. Akaun yang sama dengan MateMagik Tahun 1–6.', 'Progress follows you to the Android app, the website and other devices — they can be open at the same time. Same account as MateMagik Year 1–6.')}</p>
+          <div id="authErr" class="err"></div></form>`;
+      } else {
+        auth = `<form id="authForm" autocomplete="on" data-mode="in">
+          <label>${L('E-mel ibu bapa / pelajar / guru', 'Parent / student / teacher email')}<input name="email" type="email" required autocomplete="email" inputmode="email" placeholder="nama@gmail.com"></label>
+          <label>${L('Kata laluan', 'Password')}${pwBox('pw', 'current-password')}</label>
+          <button class="btn big primary" type="submit">${L('Log Masuk', 'Log In')} ☁️</button>
+          <p class="fine"><a href="#" data-act="forgot">${L('Lupa kata laluan?', 'Forgot password?')}</a> · ${L('Belum ada akaun?', 'No account yet?')} <a href="#" data-act="auth-tab" data-t="up">${L('Daftar', 'Sign up')}</a></p>
+          <p class="fine">☁️ ${L('Sudah ada akaun MateMagik Tahun 1–6? Guna e-mel & kata laluan yang sama.', 'Already have a MateMagik Year 1–6 account? Use the same email & password.')}</p>
+          <div id="authErr" class="err"></div></form>`;
+      }
       body = tabs + (S.linking ? `<p class="fine ok-note">${L(`Log masuk atau daftar untuk menyambung <b>${esc(S.linking.name)}</b> ke akaun.`, `Log in or sign up to link <b>${esc(S.linking.name)}</b> to an account.`)} <button class="link" data-act="link-cancel">${L('Batal', 'Cancel')}</button></p>` : '') + (tab === 'guest' ? guest : auth);
     }
     return `<div class="login"><div class="login-card">
+      <a class="lv-joinpill" href="${esc(CFG.joinUrl || '../index.html#/sertai')}">⚡ ${L('Ada PIN permainan kelas? Sertai di sini', 'Got a class game PIN? Join here')}</a>
       <div class="langsw center" role="group"><button data-act="lang" data-l="ms" class="${en ? '' : 'on'}">Bahasa Melayu</button><button data-act="lang" data-l="en" class="${en ? 'on' : ''}">English</button></div>
       <div class="hero-mark">∑</div><h1>${esc(APP)}</h1>
       <p class="sub">${L('Nota · Latihan · Ujian Rawak · KBAT · Kertas Gaya SPM · Makmal · Permainan<br>Matematik KSSM Tingkatan 1 – 5', 'Notes · Practice · Random Tests · HOTS · SPM-style Papers · Labs · Games<br>KSSM Mathematics Form 1 – 5')}</p>
       ${body}
-      ${!user && !S.linking && known.length ? `<div class="known"><div class="fine">${L('Profil pada peranti ini:', 'Profiles on this device:')}</div>${known.map((k) => `<button class="chip" data-act="switch" data-id="${esc(k.id)}">${k.owner ? '☁️' : '👤'} ${esc(k.name)} · T${k.form}</button>`).join('')}</div>` : ''}
+      ${(() => { const g = known.filter((k, i, a) => !k.owner && a.findIndex((x) => x.id === k.id) === i); return !user && !S.linking && g.length ? `<div class="known"><div class="fine">${L('Tetamu pada peranti ini:', 'Guests on this device:')}</div>${g.map((k) => `<button class="chip" data-act="switch" data-id="${esc(k.id)}">👤 ${esc(k.name)} · T${k.form}</button>`).join('')}</div>` : ''; })()}
       ${!user && !S.linking ? `<details class="linkbox"><summary>📥 ${L('Pulihkan daripada fail sandaran', 'Restore from a backup file')}</summary><input type="file" accept=".json,application/json" data-act="import"></details>` : ''}
-      <div class="login-foot">${!IS_NATIVE && !IS_IOS && CFG.apkUrl ? `<a href="${esc(CFG.apkUrl)}" data-act="apk">🤖 ${L('App Android', 'Android app')}</a>` : ''}${CFG.primaryUrl && !IS_NATIVE ? `<a href="${esc(CFG.primaryUrl)}">🧒 MateMagik ${L('Tahun 1–6', 'Year 1–6')}</a>` : ''}</div>
+      ${CFG.primaryUrl && !IS_NATIVE && !user ? `<a class="btn sec-link" href="${esc(CFG.primaryUrl)}">🧒 ${L('Sekolah rendah? Buka <b>MateMagik</b> (Tahun 1–6) →', 'Primary school? Open <b>MateMagik</b> (Year 1–6) →')}</a>` : ''}
+      <div class="login-foot">${!IS_NATIVE && !IS_IOS && CFG.apkUrl ? `<a href="${esc(CFG.apkUrl)}" data-act="apk">🤖 ${L('App Android', 'Android app')}</a>` : ''}</div>
     </div></div>`;
   }
 
@@ -341,6 +445,7 @@
       <section class="hello"><div><h2>${greet}, ${esc(S.p.name)}! 👋</h2>
         <p>${L('Tahap', 'Level')} ${level(S.p.xp)} <span class="lvl-t">${levelName(level(S.p.xp))}</span> · ${L(`${done}/${chs.length} bab ${T(f)} dicuba`, `${done}/${chs.length} ${T(f)} chapters tried`)} · 🏅 ${nb}/${BADGES.length}${lastPaper ? ` · ${L('Kertas terakhir', 'Last paper')}: <b>${lastPaper.grade}</b>` : ''}</p></div>
         <div class="hello-actions">
+          ${ROLE() === 'teacher' ? `<a class="btn live-btn" href="#/live">⚡ ${L('Kuiz Langsung Kelas', 'Live Class Quiz')}${PREM() ? '' : ' 🔒'}</a>` : `<a class="btn live-btn" href="${esc(CFG.joinUrl || '../index.html#/sertai')}">⚡ ${L('Sertai kuiz kelas', 'Join a class quiz')}</a>`}
           <a class="btn primary" href="#/ujian?f=${f}">📝 ${L('Ujian Rawak', 'Random Test')}</a>
           <a class="btn dark" href="#/spm">🎓 ${L('Kertas SPM', 'SPM Papers')}</a>
           <a class="btn" href="#/kbat/${f}">🧠 KBAT</a>
@@ -534,11 +639,37 @@
       ${hist.length ? `<h3 class="sec">${L('Sejarah kertas', 'Paper history')}</h3><div class="review">${hist.map((x) => `<div class="rv"><b>${x.kind}</b> · ${x.marks}/${x.max} (${pct(x.marks, x.max)}%) · ${L('Gred', 'Grade')} <b>${x.grade}</b> · ${x.scope} · ${fmtDate(x.date)}</div>`).join('')}</div>` : ''}`, '#/spm');
   }
   const TRIALS = { edukaji: { name: 'EduKaji', base: 'https://edukaji.my/spm-trial-paper-download/mathematics/', years: [['2026', 61], ['2025', 37], ['2024', 34], ['2023', 100], ['2022', 48], ['2021', 74]], states: [['johor', 'Johor', 77], ['selangor', 'Selangor', 44], ['perak', 'Perak', 24], ['terengganu', 'Terengganu', 25], ['kedah', 'Kedah', 22], ['melaka', 'Melaka', 22], ['kelantan', 'Kelantan', 20], ['pahang', 'Pahang', 20], ['negeri_sembilan', 'Negeri Sembilan', 16], ['penang', 'Pulau Pinang', 16], ['sbp', 'SBP', 16], ['sabah', 'Sabah', 13], ['mrsm', 'MRSM', 12], ['sarawak', 'Sarawak', 12], ['perlis', 'Perlis', 9], ['putrajaya', 'Putrajaya', 4], ['kuala_lumpur', 'Kuala Lumpur', 2]] } };
-  const trialsHtml = () => `<div class="card"><h3>📂 ${L('Kertas Percubaan SPM Sebenar (luar app)', 'Real SPM Trial Papers (external)')}</h3>
-    <p class="fine">${L('Kertas percubaan sebenar dari negeri, MRSM dan SBP. Pautan dibuka di laman sumber — muat turun, cetak, jawab dengan masa sebenar, kemudian semak skema mereka. Kertas tersebut hak milik JPN/sekolah masing-masing, jadi app ini tidak menyalinnya.', 'Real trial papers from states, MRSM and SBP. Links open on the source site — download, print, sit them under exam timing, then check their schemes. Those papers belong to each state/school, so this app does not copy them.')}</p>
-    <h4>EduKaji · ${L('mengikut tahun', 'by year')}</h4><div class="trials">${TRIALS.edukaji.years.map(([y, n]) => `<a href="${TRIALS.edukaji.base}${y}-all" target="_blank" rel="noopener">📄 ${y}<small>${n} ${L('kertas', 'papers')}</small></a>`).join('')}</div>
-    <h4>EduKaji · ${L('mengikut negeri', 'by state')}</h4><div class="trials">${TRIALS.edukaji.states.map(([k, nm, n]) => `<a href="${TRIALS.edukaji.base}all-${k}" target="_blank" rel="noopener">📍 ${nm}<small>${n} ${L('kertas', 'papers')}</small></a>`).join('')}</div>
-    <h4>SPM Paper (trial.spmpaper.me)</h4><div class="trials"><a href="https://trial.spmpaper.me/?dir=Maths" target="_blank" rel="noopener">📁 ${L('Folder Matematik', 'Maths folder')}<small>${L('pelbagai negeri & tahun', 'various states & years')}</small></a></div></div>`;
+  // ---------- trial paper library (links to EduKaji; nothing copied) ----------
+  const ST_NAME = { johor: 'Johor', selangor: 'Selangor', perak: 'Perak', terengganu: 'Terengganu', kedah: 'Kedah', melaka: 'Melaka', kelantan: 'Kelantan', pahang: 'Pahang', negeri_sembilan: 'Negeri Sembilan', penang: 'Pulau Pinang', sbp: 'SBP', sabah: 'Sabah', mrsm: 'MRSM', sarawak: 'Sarawak', perlis: 'Perlis', putrajaya: 'Putrajaya', kuala_lumpur: 'Kuala Lumpur' };
+  const TI = () => window.TRIAL_INDEX || { base: '', sets: [] };
+  const trialUrl = (u) => (/^https?:/.test(u) ? u : TI().base + u);
+  const trialBtns = (set, i) => ['k1', 'k2'].map((k) => { const f = set[3][k] || {}; return `<div class="tp-row"><b>${L('Kertas', 'Paper')} ${k[1]}</b>${f.paper ? `<a class="btn sm primary" href="${esc(trialUrl(f.paper))}" target="_blank" rel="noopener" data-act="trial-open" data-i="${i}" data-k="${k}" data-t="paper">⬇ ${L('Kertas', 'Paper')}</a>` : `<span class="tp-none">${L('Tiada kertas', 'No paper')}</span>`}${f.skema ? `<a class="btn sm" href="${esc(trialUrl(f.skema))}" target="_blank" rel="noopener" data-act="trial-open" data-i="${i}" data-k="${k}" data-t="skema">✓ ${L('Skema', 'Scheme')}</a>` : `<span class="tp-none">${L('Tiada skema', 'No scheme')}</span>`}</div>`; }).join('');
+  const trialCard = (set, i) => `<article class="tp-card"><div class="tp-head"><div><b>SPM ${set[0]}</b><small>${esc(set[2])}</small></div><span class="pill">${ST_NAME[set[1]] || set[1]}</span></div>${trialBtns(set, i)}</article>`;
+  const trialsHtml = () => { const sets = TI().sets; const recent = ((S.p && S.p.trialsOpened) || []).map((i) => sets[i]).filter(Boolean).slice(0, 3);
+    return `<div class="card"><h3>📂 ${L('Kertas Percubaan SPM Sebenar', 'Real SPM Trial Papers')} <span class="pill">${sets.length} set</span></h3>
+    <p class="fine">${L('Kertas percubaan negeri, MRSM dan SBP (2021–2026) tersusun mengikut tahun dan negeri. Tekan untuk buka di EduKaji — muat turun, cetak dan semak skema. Kertas ialah hak milik JPN/sekolah masing-masing.', 'State, MRSM and SBP trial papers (2021–2026) sorted by year and state. Tap to open on EduKaji — download, print and check the scheme. Papers belong to each JPN/school.')}</p>
+    <a class="btn primary" href="#/kertas">📚 ${L('Buka perpustakaan kertas percubaan', 'Open the trial paper library')}</a>
+    ${recent.length ? `<h4>🕘 ${L('Dibuka baru-baru ini', 'Recently opened')}</h4><div class="tp-list">${recent.map((x) => trialCard(x, sets.indexOf(x))).join('')}</div>` : ''}</div>`; };
+  function viewTrials(params) {
+    const sets = TI().sets; const y = params.get('y') || 'all', st = params.get('s') || 'all', k = params.get('k') || 'all', qq = (params.get('q') || '').toLowerCase();
+    const years = [...new Set(sets.map((x) => x[0]))].sort((a, b) => b - a); const states = Object.keys(ST_NAME).filter((s) => sets.some((x) => x[1] === s));
+    const url = (o) => { const p = new URLSearchParams({ y, s: st, k, q: qq, ...o }); [...p.keys()].forEach((key) => { if (p.get(key) === 'all' || p.get(key) === '') p.delete(key); }); const str = p.toString(); return '#/kertas' + (str ? '?' + str : ''); };
+    const list = sets.map((x, i) => [x, i]).filter(([x]) => (y === 'all' || String(x[0]) === y) && (st === 'all' || x[1] === st) && (k === 'all' || (x[3][k] && (x[3][k].paper || x[3][k].skema))) && (!qq || (x[2] + ' ' + (ST_NAME[x[1]] || '')).toLowerCase().includes(qq)));
+    const recent = ((S.p && S.p.trialsOpened) || []).map((i) => [sets[i], i]).filter((r) => r[0]);
+    const chip = (label, href, on) => `<a class="chip ${on ? 'on' : ''}" href="${href}">${label}</a>`;
+    return shell(`<h2 class="page-t">📚 ${L('Perpustakaan Kertas Percubaan SPM', 'SPM Trial Paper Library')}</h2>
+      <p class="fine">${L('Pautan terus ke kertas & skema di EduKaji. Kertas tidak disalin ke dalam app ini. Mahu latihan dalam app? Cuba', 'Direct links to papers & schemes on EduKaji. Papers are not copied into this app. Want in-app practice? Try')} <a href="#/spm">${L('Kertas Gaya SPM (soalan asal kami)', 'SPM-style Papers (our original questions)')}</a>.</p>
+      ${recent.length ? `<h3 class="sec">🕘 ${L('Dibuka baru-baru ini', 'Recently opened')}</h3><div class="tp-list">${recent.slice(0, 4).map(([x, i]) => trialCard(x, i)).join('')}</div>` : ''}
+      <div class="card tp-filter">
+        <form id="trialSearch" class="subj-row"><input name="q" value="${esc(qq)}" placeholder="${L('Cari daerah / set… cth: Kluang', 'Search district / set… e.g. Kluang')}"><button class="btn" type="submit">🔍</button></form>
+        <div class="tp-chips"><b>${L('Tahun', 'Year')}</b>${chip(L('Semua', 'All'), url({ y: 'all' }), y === 'all')}${years.map((v) => chip(v, url({ y: String(v) }), y === String(v))).join('')}</div>
+        <div class="tp-chips"><b>${L('Negeri', 'State')}</b>${chip(L('Semua', 'All'), url({ s: 'all' }), st === 'all')}${states.map((v) => chip(ST_NAME[v], url({ s: v }), st === v)).join('')}</div>
+        <div class="tp-chips"><b>${L('Kertas', 'Paper')}</b>${chip(L('Semua', 'All'), url({ k: 'all' }), k === 'all')}${chip('Kertas 1', url({ k: 'k1' }), k === 'k1')}${chip('Kertas 2', url({ k: 'k2' }), k === 'k2')}</div>
+      </div>
+      <p class="fine"><b>${list.length}</b> ${L('set dijumpai', 'sets found')}</p>
+      <div class="tp-list">${list.map(([x, i]) => trialCard(x, i)).join('') || `<p class="fine">${L('Tiada set sepadan.', 'No matching sets.')}</p>`}</div>
+      <p class="fine center">${L('Sumber: edukaji.my · Juga lihat', 'Source: edukaji.my · Also see')} <a href="https://trial.spmpaper.me/?dir=Maths" target="_blank" rel="noopener">trial.spmpaper.me</a></p>`, '#/spm');
+  }
   const FORMULA = () => `<div class="formula"><h4>${L('RUMUS MATEMATIK', 'MATHEMATICAL FORMULAE')}</h4><table><tr><td>aᵐ × aⁿ = aᵐ⁺ⁿ ; aᵐ ÷ aⁿ = aᵐ⁻ⁿ ; (aᵐ)ⁿ = aᵐⁿ</td><td>${L('Jarak', 'Distance')} = √[(x₂ − x₁)² + (y₂ − y₁)²]</td></tr>
     <tr><td>m = (y₂ − y₁)/(x₂ − x₁) ; m = −${L('pintasan-y', 'y-intercept')}/${L('pintasan-x', 'x-intercept')}</td><td>${L('Titik tengah', 'Midpoint')} = ((x₁ + x₂)/2, (y₁ + y₂)/2)</td></tr>
     <tr><td>A⁻¹ = 1/(ad − bc) [d −b ; −c a]</td><td>P(A) = n(A)/n(S) ; P(A') = 1 − P(A)</td></tr>
@@ -670,7 +801,7 @@
   // ----- profile -----
   function viewProfile() {
     const p = S.p; const others = Store.list().filter((id) => id !== p.id).map((id) => Store.get(id)).filter(Boolean);
-    return shell(`<h2 class="page-t">👤 ${L('Profil', 'Profile')}</h2>${accountCard()}<div class="grid2">
+    return shell(`<h2 class="page-t">👤 ${L('Profil', 'Profile')}</h2><div class="prof-hero">${avatarHtml(S.p, 72)}<div><b>${esc(S.p.name)}</b><small>${roleName(ROLE())} · ${T(S.p.form)}</small></div></div>${accountCard()}${planCard()}${framesCard()}<div class="grid2">
       <form class="card" id="profileForm"><label>${L('Nama', 'Name')}<input name="name" value="${esc(p.name)}" required maxlength="40"></label><label>${L('Tingkatan', 'Form')}<select name="form">${FORMS.map((f) => `<option value="${f}" ${f === p.form ? 'selected' : ''}>${T(f)}</option>`).join('')}</select></label><label>${L('Bahasa', 'Language')}<select name="lang"><option value="ms" ${window.LANG() === 'ms' ? 'selected' : ''}>Bahasa Melayu</option><option value="en" ${window.LANG() === 'en' ? 'selected' : ''}>English (DLP)</option></select></label>
         <label class="check"><input type="checkbox" name="sound" ${window.SFX && SFX.enabled ? 'checked' : ''}> 🔊 ${L('Bunyi kesan', 'Sound effects')}</label>
         <label class="check"><input type="checkbox" name="music" ${window.SFX && SFX.music ? 'checked' : ''}> 🎵 ${L('Muzik latar permainan', 'Game background music')}</label>
@@ -684,6 +815,50 @@
       <p class="fine center">${esc(APP)} · ${L('Nota & soalan mengikut DSKP KSSM Matematik. Soalan gaya SPM ialah soalan asal.', 'Notes & questions follow the KSSM Mathematics DSKP. SPM-style questions are original.')}</p>`, '#/profil');
   }
 
+  function planCard() {
+    if (!HAS_SYNC() || !S.p.owner || !Sync.user) return '';
+    const pl = Sync.plan || {};
+    return `<div class="plancard ${pl.premium ? 'on' : ''}"><div><small>${L('Pelan', 'Plan')} · ${roleName(ROLE())}</small><b>${pl.premium ? '⭐ ' : ''}${planLabel()}</b>${pl.until ? `<small>${L('hingga', 'until')} ${fmtDate(pl.until)}</small>` : ''}</div><a class="btn sm ${pl.premium ? '' : 'primary'}" href="#/premium">${pl.premium ? L('Lihat', 'View') : L('Naik taraf', 'Upgrade')}</a></div>
+      ${ROLE() === 'teacher' ? `<div class="actions-row"><a class="btn live-btn" href="#/live">⚡ ${L('Kuiz Langsung Kelas', 'Live Class Quiz')}</a><a class="btn" href="${esc((CFG.primaryUrl || '../') + 'index.html#/kelas')}">🏫 ${L('Kelas Saya', 'My Class')}</a></div>` : ''}`;
+  }
+  // ---------- Live class quiz: questions from Form 1–5 chapters; the shared host screen (Tahun 1–6 app) runs the game ----------
+  function viewLiveSetup(params) {
+    if (!HAS_SYNC() || !Sync.user) return viewPremiumM('live');
+    const canHost = Sync.isAdmin() || (ROLE() === 'teacher' && PREM());
+    if (!canHost) return viewPremiumM('live');
+    const f = +(params.get('f') || S.p.form || 4);
+    return shell(`<h2 class="page-t">⚡ ${L('Kuiz Langsung Kelas', 'Live Class Quiz')}</h2>
+      <p class="fine">${L('Seperti Kahoot: soalan di projektor, pelajar jawab di telefon dengan PIN. Laju + betul = mata lebih. Juara mendapat sijil yang ditulis AI.', 'Like Kahoot: questions on the projector, students answer on phones with a PIN. Fast + correct = more points. Winners get AI-written certificates.')}</p>
+      ${formTabs(f, '#/live?f=')}
+      <form id="liveForm" class="card"><input type="hidden" name="f" value="${f}">
+        <fieldset class="lv-topics"><legend>${L('Bab', 'Chapters')}</legend>${MM.forms[f].map((c) => `<label class="check"><input type="checkbox" name="ch" value="${c.key}" checked> ${c.icon || ''} ${c.no}. ${esc(L(c.t[0], c.t[1]))}</label>`).join('')}</fieldset>
+        <div class="lv-row"><label>${L('Bilangan soalan', 'Questions')}<select name="n">${[5, 10, 15, 20].map((n) => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label>${L('Masa setiap soalan', 'Time per question')}<select name="dur">${[10, 20, 30, 45, 60].map((n) => `<option value="${n}" ${n === 30 ? 'selected' : ''}>${n} ${L('saat', 'sec')}</option>`).join('')}</select></label></div>
+        <button class="btn primary big" type="submit">🚀 ${L('Cipta kuiz', 'Create quiz')}</button></form>
+      <p class="fine center">📱 ${L('Pelajar buka', 'Students open')} <b>${esc(new URL(CFG.joinUrl || '../index.html#/sertai', location.href).href)}</b> ${L('dan masukkan PIN.', 'and enter the PIN.')}</p>`, '#/');
+  }
+  async function liveCreate(form) {
+    const d = Object.fromEntries(new FormData(form)); const f = +d.f, n = +d.n || 10;
+    const keys = [...form.querySelectorAll('input[name=ch]:checked')].map((x) => x.value);
+    if (!keys.length) { toast(L('Pilih sekurang-kurangnya satu bab.', 'Pick at least one chapter.')); return; }
+    const btn = form.querySelector('[type=submit]'); btn.disabled = true;
+    try {
+      const chs = MM.forms[f].filter((c) => keys.includes(c.key)); const out = [], seen = new Set(); let g = 0;
+      while (out.length < n && g++ < n * 60) {
+        const c = chs[out.length % chs.length]; const q = genOne(c, 'nokbat', false);
+        if (!q || !q.choices || q.choices.length < 2 || q.choices.length > 4) continue;
+        const key = String(q.q).replace(/<svg[\s\S]*?<\/svg>/g, '') + q.answer; if (seen.has(key)) continue; seen.add(key);
+        out.push({ html: math(q.q), choices: q.choices.map((x) => math(String(x))), ans: q.choices.indexOf(q.answer), topic: L(c.t[0], c.t[1]) });
+      }
+      const db = Sync.db; let pin = '', tries = 0;
+      do { pin = String(100000 + Math.floor(Math.random() * 900000)); tries++; } while ((await db.collection('live').doc(pin).get().catch(() => ({ exists: false }))).exists && tries < 6);
+      const game = { host: Sync.user.uid, kind: 'quiz', tahun: f, form: f, level: 'form', units: keys, unitNames: chs.map((c) => L(c.t[0], c.t[1])), dur: +d.dur || 30, state: 'lobby', i: '', k: -1, n: out.length, round: 0, createdAt: Date.now(), lang: window.LANG() };
+      await db.collection('live').doc(pin).set(game);
+      await db.collection('live').doc(pin).collection('secret').doc('key').set({ qs: out, roles: {} });
+      try { localStorage.setItem('mm_lv_last', pin); } catch (e) { /* */ }
+      location.href = (CFG.liveUrl || '../index.html#/live') + '?pin=' + pin;
+    } catch (e) { btn.disabled = false; toast('⚠️ ' + esc(e.message)); }
+  }
   function accountCard() {
     if (!HAS_SYNC()) return '';
     const p = S.p, u = Sync.user;
@@ -711,6 +886,7 @@
         html = viewPractice(); break;
       }
       case 'ujian': html = parts[1] === 'jalan' ? viewTestRun() : viewTestSetup(params); break;
+      case 'kertas': html = viewTrials(params); break;
       case 'spm': html = parts[1] === 'k1' ? viewK1() : parts[1] === 'k2' ? viewK2() : viewSpmHub(); break;
       case 'makmal': html = parts[1] ? viewLab(parts[1]) : viewLabs(); break;
       case 'main': html = parts[1] ? viewGame(parts[1]) : viewGames(params); break;
@@ -718,7 +894,9 @@
       case 'album': html = viewAlbum(); break;
       case 'sijil': html = viewCerts(); break;
       case 'harian': { const s = S.session; if (!s || !s.daily || S.navFresh) startDaily(); html = viewPractice(); break; }
-      case 'cetak': html = viewPrint(params); break;
+      case 'cetak': html = PREM() ? viewPrint(params) : viewPremiumM('print'); break;
+      case 'premium': html = viewPremiumM(params.get('f') || ''); break;
+      case 'live': html = viewLiveSetup(params); break;
       case 'profil': html = viewProfile(); break;
       default: html = viewHome(S.p.form);
     }
@@ -735,27 +913,50 @@
   // ---------------- events ----------------
   document.addEventListener('submit', async (e) => {
     const f = e.target; const d = Object.fromEntries(new FormData(f)); e.preventDefault();
+    if (f.id === 'liveForm') { liveCreate(f); return; }
+    if (f.id === 'trialSearch') { const p = new URLSearchParams(location.hash.split('?')[1] || ''); if (d.q.trim()) p.set('q', d.q.trim()); else p.delete('q'); go('#/kertas' + (p.toString() ? '?' + p : '')); return; }
     if (f.id === 'authForm') {
       const btn = f.querySelector('[type=submit]'); btn.disabled = true; const mode = f.dataset.mode;
-      try { if (mode === 'up') await Sync.signUp(d.email.trim(), d.pw); else await Sync.signIn(d.email.trim(), d.pw); S.cloud = null; toast('✅ ' + (mode === 'up' ? L('Akaun dicipta!', 'Account created!') : L('Log masuk berjaya', 'Logged in'))); render(); }
-      catch (err) { btn.disabled = false; toast('⚠️ ' + esc(err.message)); }
+      const err = (m) => { btn.disabled = false; const e = $('#authErr'); if (e) e.textContent = m; else toast('⚠️ ' + m); };
+      if (mode === 'up' && d.pw !== d.pw2) { err(L('Kata laluan tidak sama.', 'Passwords do not match.')); return; }
+      try { if (mode === 'up') {
+          const role = S.linking ? 'student' : (d.role || S.signRole || 'parent');
+          await Sync.signUp(d.email.trim(), d.pw); await Sync.ensureAccount({ role, name: (d.dname || '').trim(), school: (d.school || '').trim(), consent: !!d.consent || !!S.linking });
+          if (Sync.plan.source === 'pilot') toast('🎉 ' + L('Anda peserta perintis — Premium percuma!', 'You are a pilot tester — free Premium!'));
+          if (!S.linking && d.dname) { const p = newProfile(d.dname.trim(), role === 'teacher' ? (+d.form || 4) : pickForm(d)); if (d.dob) p.dob = d.dob; p.owner = Sync.user.uid; try { await Sync.saveNow(p); } catch (e2) { /* saved later */ } S.p = p; Store.put(p); S.cloud = null; S.signRole = null; toast(L(`Selamat datang, ${esc(p.name)}! 🎉`, `Welcome, ${esc(p.name)}! 🎉`)); go(role === 'teacher' ? '#/profil' : '#/'); render(); return; }
+        } else { await Sync.signIn(d.email.trim(), d.pw); await Sync.ensureAccount({}); } S.cloud = null; toast('✅ ' + (mode === 'up' ? L('Akaun dicipta!', 'Account created!') : L('Log masuk berjaya', 'Logged in'))); render(); }
+      catch (e2) { err(e2.message); }
       return;
     }
-    if (f.id === 'cloudNewForm') { const p = newProfile(d.name.trim(), d.form); p.owner = Sync.user.uid; try { await Sync.saveNow(p); } catch (err) { toast('⚠️ ' + esc(err.message)); } S.p = p; Store.put(p); S.cloud = null; toast(L(`Selamat datang, ${esc(p.name)}! 🎉`, `Welcome, ${esc(p.name)}! 🎉`)); go('#/'); render(); return; }
-    if (f.id === 'loginForm') { const p = newProfile(d.name.trim(), d.form); S.p = p; Store.put(p); toast(L(`Selamat datang, ${esc(p.name)}! 🎉`, `Welcome, ${esc(p.name)}! 🎉`)); go('#/'); render(); return; }
+    if (f.id === 'cloudNewForm') { const lim = Sync.profileLimit(); if (((S.cloud && S.cloud.list) || []).length >= lim) { toast(L(`Had akaun ${roleName(ROLE())}: ${lim} profil pelajar. ` + (lim === 1 ? 'Akaun ibu bapa boleh ada hingga 5 anak.' : ''), `${roleName(ROLE())} account limit: ${lim} student profile(s). ` + (lim === 1 ? 'Parent accounts can have up to 5 children.' : ''))); return; } const p = newProfile(d.name.trim(), ROLE() === 'teacher' ? (+d.form || 4) : pickForm(d)); if (d.dob) p.dob = d.dob; p.owner = Sync.user.uid; try { await Sync.saveNow(p); } catch (err) { toast('⚠️ ' + esc(err.message)); } S.p = p; Store.put(p); S.cloud = null; toast(L(`Selamat datang, ${esc(p.name)}! 🎉`, `Welcome, ${esc(p.name)}! 🎉`)); go('#/'); render(); return; }
+    if (f.id === 'loginForm') { const p = newProfile(d.name.trim(), pickForm(d)); if (d.dob) p.dob = d.dob; S.p = p; Store.put(p); toast(L(`Selamat datang, ${esc(p.name)}! 🎉`, `Welcome, ${esc(p.name)}! 🎉`)); go('#/'); render(); return; }
     if (f.id === 'subjForm') { const s = S.session, v = f.ans.value.trim(); if (!v) return; s.picks[s.i] = v; const ok = isRight(s.qs[s.i], v); if (ok) s.correct++; beep(ok); rerender(); return; }
     if (f.id === 'testSubj') { const t = S.test; t.picks[t.i] = f.ans.value.trim(); if (t.i < t.qs.length - 1) t.i++; rerender(); return; }
     if (f.id === 'testForm') { const ids = [...f.querySelectorAll('[name=ch]:checked')].map((x) => x.value); if (!ids.length) { toast(L('Pilih sekurang-kurangnya satu bab', 'Pick at least one chapter')); return; } const code = makeCode(+d.f, +d.n, !!d.kbat, d.kind); if (startTest(code, !!d.timer, ids)) go('#/ujian/jalan'); return; }
     if (f.id === 'codeForm') { if (startTest(d.code, !!d.timer)) go('#/ujian/jalan'); return; }
+    if ((f.id === 'k1Form' || f.id === 'k2Form') && !PREM()) { go('#/premium?f=spm'); return; }
     if (f.id === 'k1Form') { startK1(d.scope, !!d.timer); go('#/spm/k1'); return; }
     if (f.id === 'k2Form') { startK2(d.scope); go('#/spm/k2'); return; }
     if (f.id === 'printForm') { const ids = [...f.querySelectorAll('[name=ch]:checked')].map((x) => x.value); if (!ids.length) return; const code = makeCode(+d.f, +d.n, !!d.kbat, d.kind); const g = genTest(code, ids); printQuestions(L('Lembaran Kerja Matematik', 'Mathematics Worksheet'), T(+d.f), g.qs, { code }); return; }
     if (f.id === 'profileForm') { S.p.name = d.name.trim(); S.p.form = +d.form; if (window.SFX) { SFX.enabled = !!d.sound; SFX.music = !!d.music; } if (d.lang && d.lang !== window.LANG()) { window.setLang(d.lang); S.navFresh = true; } Store.put(S.p); toast('✅ ' + L('Disimpan', 'Saved')); render(); }
   });
+  // birth-date dropdowns → hidden yyyy-mm-dd value + Tingkatan hint
+  document.addEventListener('change', (e) => {
+    const sel = e.target.closest && e.target.closest('[data-dob]'); if (!sel) return;
+    const fs = sel.closest('.dob'), g = (k) => +fs.querySelector(`[data-dob="${k}"]`).value;
+    const y = g('y'), m = g('m'); let d = g('d'); if (!(y && m && d)) return;
+    const maxD = new Date(y, m, 0).getDate(); if (d > maxD) { d = maxD; fs.querySelector('[data-dob="d"]').value = String(d); }
+    const hid = fs.querySelector('input[name=dob]'); hid.value = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const box = $('#formDetect'); if (!box) return; const age = ageThisYear(hid.value), t = formFromDob(hid.value);
+    box.innerHTML = age < 13 ? L(`🧒 Umur ${age} tahun ini — masih sekolah rendah. Akan guna <b>Tingkatan 1</b> (persediaan). Untuk Tahun 1–6, buka MateMagik Tahun 1–6.`, `🧒 Age ${age} this year — still primary. Will use <b>Form 1</b> (preparation). For Year 1–6, open MateMagik Year 1–6.`)
+      : age > 17 ? L(`🎓 Umur ${age} tahun ini — akan guna <b>Tingkatan 5</b> (ulang kaji SPM).`, `🎓 Age ${age} this year — will use <b>Form 5</b> (SPM revision).`)
+      : L(`✅ Umur ${age} tahun ini → <b>Tingkatan ${t}</b>`, `✅ Age ${age} this year → <b>Form ${t}</b>`);
+  });
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-act], [data-sym]'); if (!b) return;
     if (b.dataset.sym) { const inp = b.closest('form').querySelector('input[name=ans]'); if (inp && !inp.disabled) { inp.value += b.dataset.sym; inp.focus(); } return; }
     const a = b.dataset.act;
+    if (b.tagName === 'A' && b.getAttribute('href') === '#') e.preventDefault();
     if (a === 'stksnd') { STICKERS.sound(b.dataset.id); b.classList.remove('wiggle'); void b.offsetWidth; b.classList.add('wiggle'); return; }
     if (a === 'print-cert') { const h = certHTML(+b.dataset.f); if (h) doPrint(h, `${L('Sijil', 'Certificate')} ${S.p.name} ${T(+b.dataset.f)}`); return; }
     if (a === 'jump') { e.preventDefault(); const t = document.getElementById(b.dataset.to); if (t) window.scrollTo({ top: t.getBoundingClientRect().top + window.scrollY - 80, behavior: 'smooth' }); return; }
@@ -767,6 +968,10 @@
     if (a === 'qc-new') { const k = b.dataset.k, [f, id] = b.dataset.ch.split('-'); const box = b.closest('.qc'); box.outerHTML = quickCheckHtml(MM.chapter(+f, id), k); return; }
     if (a === 'more-ex') { const c = MM.chapter(+b.dataset.f, b.dataset.id); $('#exlist').innerHTML = examplesHtml(c); return; }
     if (a === 'mus') { if (window.SFX) { SFX.music = !SFX.music; if (SFX.music) SFX.startMusic(3); } b.classList.toggle('on', window.SFX && SFX.music); return; }
+    if (a === 'trial-open') { const i = +b.dataset.i; S.p.trialsOpened = [i, ...(S.p.trialsOpened || []).filter((x) => x !== i)].slice(0, 8); Store.put(S.p); return; }
+    if (a === 'frame') { S.p.frame = b.dataset.f; Store.put(S.p); rerender(); return; }
+    if (a === 'live-create') { liveCreate(b); return; }
+    if (a === 'signrole') { S.signRole = b.value; setTimeout(render, 0); return; }
     if (a === 'auth-tab') { S.authTab = b.dataset.t; render(); return; }
     if (a === 'eye') { const i = b.parentNode.querySelector('input'); i.type = i.type === 'password' ? 'text' : 'password'; return; }
     if (a === 'forgot') { const em = ($('#authForm [name=email]') || {}).value || ''; if (!em.includes('@')) { toast(L('Taip e-mel anda dahulu.', 'Type your email first.')); return; } try { await Sync.resetPassword(em.trim()); toast('📧 ' + L('Pautan set semula dihantar ke e-mel.', 'Reset link sent to your email.')); } catch (err) { toast('⚠️ ' + esc(err.message)); } return; }
@@ -824,7 +1029,7 @@
   const cur = Store.current(); if (cur) S.p = Store.get(cur);
   S.navFresh = true; render();
   if (HAS_SYNC()) {
-    Sync.init().then(() => { if (S.p && S.p.owner) pullLatest(); else if (!S.p) render(); }).catch(() => {});
+    Sync.init().then(async () => { if (Sync.user) { await Sync.ensureAccount({}); } if (S.p && S.p.owner) pullLatest(); if (!S.session && !S.test && !S.paper) rerender(); }).catch(() => {});
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pullLatest(); });
   }
   if (window.AndroidBridge) document.documentElement.classList.add('native');

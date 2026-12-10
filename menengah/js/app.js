@@ -279,7 +279,7 @@
     } catch (e) { /* offline */ }
   }
   function watchWebUpdate() {
-    const had = !!navigator.serviceWorker.controller;
+    const c0 = navigator.serviceWorker.controller; const had = !!(c0 && /\/sw\.js$/.test(c0.scriptURL) && new URL(c0.scriptURL).pathname === new URL('sw.js', location.href).pathname); // ignore the parent Tahun 1–6 worker handing over
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) banner('webBanner', `🆕 ${L('Versi baharu sudah sedia!', 'A new version is ready!')}`, `🔄 ${L('Muat semula', 'Refresh')}`, () => location.reload()); });
     navigator.serviceWorker.ready.then((reg) => { document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); }); setInterval(() => reg.update().catch(() => {}), 30 * 60e3); }).catch(() => {});
   }

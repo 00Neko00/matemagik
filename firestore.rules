@@ -50,6 +50,12 @@ service cloud.firestore {
         && request.resource.data.get('pilot', false) == resource.data.get('pilot', false));
       allow delete: if signedIn() && (me() == uid || isAdmin());
 
+      // MateMagik Menengah (Tingkatan 1–5): students' progress, same account as Tahun 1–6
+      match /menengah/{pid} {
+        allow read: if signedIn() && (me() == uid || isAdmin());
+        allow create, update: if signedIn() && me() == uid;
+        allow delete: if signedIn() && (me() == uid || isAdmin());
+      }
       match /profiles/{pid} {
         allow read: if signedIn() && (me() == uid || isAdmin());
         allow create, update: if signedIn() && me() == uid

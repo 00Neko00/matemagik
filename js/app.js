@@ -496,6 +496,7 @@
           <div id="loginErr" class="err"></div>
         </form>
         ${known.length ? `<div class="known"><div class="fine">${L('Tetamu pada peranti ini:', 'Guests on this device:')}</div>${known.map((k) => `<button class="chip" data-act="switch" data-id="${esc(k.id)}">👤 ${esc(k.name)} · T${syncTahun(k).tahun}</button>`).join('')}</div>` : ''}`}
+        ${tab === 'lupa' ? '' : `<a class="btn sec-link" href="${esc(CFG.secondaryUrl || 'menengah/')}">🎓 ${L('Sekolah menengah? Buka <b>MateMagik Menengah</b> (Tingkatan 1–5) →', 'Secondary school? Open <b>MateMagik Menengah</b> (Form 1–5) →')}</a>`}
       </div></div>`;
   }
 

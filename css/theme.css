@@ -534,3 +534,5 @@ html.lite .fr-legenda::after{animation:none}
   .units{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
 }
 @media (max-width:700px){.avmaker{grid-template-columns:1fr}.avstage{position:static}}
+.login-foot{display:flex;justify-content:center;margin-top:14px}
+.login-foot button{border:0;background:none;color:#4a3cf0;font-weight:800;font-size:15px;font-family:inherit;cursor:pointer;padding:6px 10px}

@@ -1776,6 +1776,7 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
           <button class="btn primary" type="submit">${L('Simpan', 'Save')}</button>
         </form>
         ${adult ? '' : idBox(p)}
+        ${!adult && ROLE() === 'parent' && Sync.user && p.owner ? `<div class="card mineprof"><b>👨‍👩 ${L('Ini profil anda sendiri, bukan anak?', 'Is this your own profile, not a child\'s?')}</b><p class="fine">${L('Tukar kepada profil Ayah / Ibu: dapat maklumat dewasa (umur, pekerjaan), 📊 Pantau dalam menu, dan tidak dikira dalam 5 anak.', 'Make it the Dad / Mum profile: adult details (age, occupation), 📊 Monitor in the menu, and it no longer counts as one of the 5 children.')}</p><div class="actions-row">${[['ayah', '👨', L('Ini profil Ayah', 'This is Dad')], ['ibu', '👩', L('Ini profil Ibu', 'This is Mum')]].map(([k, i, l]) => `<button class="btn sm" data-act="mkparent" data-w="${k}">${i} ${l}</button>`).join('')}</div></div>` : ''}
         <div class="card">
           <h3>${L('Simpanan data', 'Data storage')}</h3>
           ${p.owner ? `<div class="synccode"><span>☁️ ${L('Akaun', 'Account')}</span><b>${esc(Sync.user ? Sync.shownLogin() : '')}</b></div><p>${L('Kemajuan disimpan di awan dan mengikut akaun ini di app Android, laman web dan peranti lain.', 'Progress is saved in the cloud and follows this account to the Android app, the website and other devices.')}</p>`
@@ -2297,6 +2298,7 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
       catch (e2) { toast('⚠️ ' + esc(e2.message)); b.disabled = false; }
       return;
     }
+    if (a === 'mkparent') { if (!(await needPin())) return; S.p.kind = 'parent'; S.p.who = b.dataset.w; S.p.tahunAuto = false; setWho(b.dataset.w); Store.put(S.p); toast((b.dataset.w === 'ayah' ? '👨 ' : '👩 ') + L('Kini profil ' + whoName(b.dataset.w), 'Now the ' + whoName(b.dataset.w) + ' profile')); render(); return; }
     if (a === 'kidtoid') { if (!(await needPin())) return; S.conv = b.dataset.id; S.cred = null; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (a === 'convclose') { S.conv = null; rerenderKeepScroll(); return; }
     if (a === 'playas') {

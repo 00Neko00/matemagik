@@ -994,3 +994,4 @@ table{max-width:100%}
 .playasbtn.me{border-color:var(--pri)}.playasbtn .pa-i{font-size:30px}.playasbtn b{font-size:14px}.playasbtn small{font-size:11px;opacity:.75}
 .agebox{background:rgba(124,92,255,.08);border-radius:12px;padding:10px 14px;margin:4px 0 10px}
 @media (max-width:480px){.famact small{display:none}}
+.mineprof{background:#fff8e6;border:1px dashed #ffb84d}

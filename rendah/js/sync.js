@@ -517,7 +517,7 @@
     async myClass() { await this.init(); try { const d = await this.clsRef().get(); return d.exists ? { id: d.id, ...d.data() } : null; } catch (e) { throw nice(e); } },
     async saveClass(c) {
       await this.init();
-      const data = { teacher: this.user.uid, teacherName: c.teacherName || '', name: c.name || 'Kelas', tahun: c.tahun || 4, code: c.code, students: c.students || [], info: c.info || {}, ...this.famPrem(), tasks: (c.tasks || []).slice(-12), updatedAt: Date.now() };
+      const data = { teacher: this.user.uid, teacherName: c.teacherName || '', name: c.name || 'Kelas', tahun: c.tahun || 4, form: c.form || 4, code: c.code, students: c.students || [], info: c.info || {}, ...this.famPrem(), tasks: (c.tasks || []).slice(-12), updatedAt: Date.now() };
       try {
         await this.clsRef().set(data);
         await this.db.collection('classCodes').doc(c.code).set({ cls: this.user.uid, name: data.name, teacherName: data.teacherName });

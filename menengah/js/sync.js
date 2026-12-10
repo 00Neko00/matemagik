@@ -249,6 +249,36 @@
     async myClass() { await this.init(); try { const d = await this.clsRef().get(); return d.exists ? { id: d.id, ...d.data() } : null; } catch (e) { return null; } },
     async classMembers() { await this.init(); try { const q = await this.clsRef().collection('members').get(); return Object.fromEntries(q.docs.map((d) => [d.id, d.data()])); } catch (e) { return {}; } },
     idRe: ID_RE,
+    async saveClass(c) {
+      await this.init();
+      const data = { teacher: this.user.uid, teacherName: c.teacherName || '', name: c.name || 'Kelas', tahun: c.tahun || 4, form: c.form || 4, code: c.code, students: c.students || [], info: c.info || {}, ...this.famPrem(), tasks: (c.tasks || []).slice(-12), updatedAt: Date.now() };
+      try { await this.clsRef().set(data); await this.db.collection('classCodes').doc(c.code).set({ cls: this.user.uid, name: data.name, teacherName: data.teacherName }); return data; } catch (e) { throw nice(e); }
+    },
+    async joinByCode(code) {
+      await this.init();
+      try {
+        const c = await this.db.collection('classCodes').doc(code.toUpperCase().trim()).get();
+        if (!c.exists) throw new Error(L('Kod kelas tidak dijumpai.', 'Class code not found.'));
+        const { cls, name, teacherName } = c.data();
+        await this.clsRef(cls).collection('requests').doc(this.user.uid).set({ uid: this.user.uid, email: this.user.email, name: (this.acct && this.acct.name) || '', at: Date.now() });
+        return { cls, name, teacherName };
+      } catch (e) { throw e.code ? nice(e) : e; }
+    },
+    async classRequests() { await this.init(); try { const q = await this.clsRef().collection('requests').get(); return q.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { return []; } },
+    async dropRequest(sid) { try { await this.clsRef().collection('requests').doc(sid).delete(); } catch (e) { /* */ } },
+    async dropMember(sid) { try { await this.clsRef().collection('members').doc(sid).delete(); } catch (e) { /* */ } },
+    async classCreds(sid) { await this.init(); try { const d = await this.clsRef().collection('creds').doc(sid).get(); return d.exists ? d.data() : null; } catch (e) { return null; } },
+    async lookupEmail(email) { await this.init(); try { const d = await this.db.collection('emails').doc(email.toLowerCase().trim()).get(); return d.exists ? d.data() : null; } catch (e) { throw nice(e); } },
+    async classCreateKid(loginId, pw, prof, c) {
+      await this.init(); const tid = this.user.uid;
+      const r = await this.createIdAccount(loginId, pw, prof, { teacher: tid }, async (uid, kDb, email, id) => {
+        c.students = [...new Set([...(c.students || []), uid])]; c.info = { ...(c.info || {}), [uid]: { name: prof.name, lid: id } };
+        try { await this.saveClass(c); } catch (e) { c.students = c.students.filter((x) => x !== uid); throw e; }
+        await kDb.collection('classes').doc(tid).collection('members').doc(uid).set({ name: prof.name, lid: id, mm: this.summaryOf(prof), at: Date.now() }).catch(() => {});
+      });
+      await this.clsRef().collection('creds').doc(r.uid).set({ id: r.id, pw, name: prof.name, at: Date.now() }).catch((e) => console.warn('creds', e));
+      return r;
+    },
     async idTaken(id) {
       id = String(id || '').trim().toLowerCase(); if (!ID_RE.test(id)) return null;
       await this.init();

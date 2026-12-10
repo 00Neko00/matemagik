@@ -1063,3 +1063,5 @@ button.lv-ch{cursor:pointer;font-family:inherit}button.lv-ch:active{transform:tr
 .kadbtn{margin-top:10px}
 .jerseyin{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.jerseyin input{width:100%}.jerseyin small{grid-column:1/-1}
 .playas.one{grid-template-columns:1fr}
+.kmhead{display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between}.kmstats{font-size:1.05em;text-align:right}.kmstats b{font-size:1.6em}
+.kmtable{width:100%}.kmtable td,.kmtable th{white-space:nowrap}.kmtable td:first-child{white-space:normal}

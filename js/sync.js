@@ -135,6 +135,10 @@
     async ensureAccount(info = {}) {
       await this.init(); if (!this.user) return null;
       const ref = this.udoc(), email = (this.user.email || '').toLowerCase();
+      // remember what the person chose at sign-up, in case the app was closed before the account was saved
+      const pk = 'mm_pending_' + email;
+      if (info.role && info.name) { try { localStorage.setItem(pk, JSON.stringify(info)); } catch (e) { /* */ } }
+      else { try { const pend = JSON.parse(localStorage.getItem(pk) || 'null'); if (pend) info = { ...pend, profiles: [...new Set([...(pend.profiles || []), ...(info.profiles || [])])].slice(0, pend.role === 'parent' ? 5 : 1) }; } catch (e) { /* */ } }
       try {
         const cur = await ref.get();
         if (cur.exists) { this.acct = cur.data(); }
@@ -146,11 +150,13 @@
             const doc = { email, role: info.role || 'parent', name: info.name || '', school: info.school || '', profiles: info.profiles || [], plan: 'free', planUntil: null, pilot, createdAt: Date.now(), consentAt: info.consent ? Date.now() : null };
             tx.set(ref, doc);
             if (pilot) tx.set(this.pilotRef(), { count: (pd.count || 0) + 1, max: pd.max || 10, open: pd.open !== false });
-            this.acct = doc;
+            this._new = doc;
           });
+          this.acct = this._new; // only after the server has confirmed the save
+          try { localStorage.removeItem(pk); } catch (e) { /* */ }
           try { await this.db.collection('emails').doc(email).set({ uid: this.user.uid, role: this.acct.role, name: this.acct.name || '' }); } catch (e) { console.warn('email index', e); }
         }
-      } catch (e) { console.warn('account', e); this.acct = this.acct || { role: info.role || 'parent', profiles: [], plan: 'free', pilot: false, offline: true }; }
+      } catch (e) { console.warn('account', e); this.acct = (this.acct && !this.acct.offline ? this.acct : null) || { role: info.role || 'parent', profiles: [], plan: 'free', pilot: false, offline: true }; }
       await this.loadClasses();
       this.computePlan();
       return this.acct;

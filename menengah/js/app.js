@@ -205,7 +205,7 @@
   function shell(inner, active = '') {
     const p = S.p, en = window.LANG() === 'en', mon = HAS_SYNC() && (ROLE() === 'teacher' || (p && p.kind === 'parent')) ? [[(CFG.primaryUrl || '../rendah/') + '#/pantau', '📊', L('Pantau', 'Monitor')]] : [];
     // admin: the same Admin page as Tahun 1–6 (one account list, one Perintis record for both apps)
-    if (HAS_SYNC() && Sync.isAdmin()) mon.push([(CFG.primaryUrl || '../rendah/') + '#/admin', '🛠️', 'Admin']);
+    if (HAS_SYNC() && Sync.isAdmin()) mon.push(['../#/admin', '🛠️', 'Admin']);
     const nav = [['#/', '🏠', L('Utama', 'Home')], ['#/spm', '🎓', 'SPM'], ['#/ujian', '📝', L('Ujian', 'Tests')], ['#/makmal', '🧪', L('Makmal', 'Labs')], ['#/main', '🎮', L('Main', 'Games')], ['#/album', '🃏', L('Album', 'Album')], ['#/laporan', '📈', L('Laporan', 'Report')], ['#/cetak', '🖨️', L('Cetak', 'Print')], ['#/profil', '👤', L('Profil', 'Profile')], ...mon];
     const navB = nav.filter((n) => !['#/cetak', '#/makmal', '#/album'].includes(n[0]));
     return `<header class="top"><a class="brand" href="#/"><span class="logo">∑</span><span>${esc(APP)}</span></a>
@@ -303,7 +303,7 @@
   setInterval(() => {
     if (!S.p || document.visibilityState !== 'visible' || Date.now() - lastAct > 120000) return;
     const k = today(); S.p.time = S.p.time || {}; S.p.time[k] = (S.p.time[k] || 0) + 20;
-    if (++tickN % 3 === 0) { const keys = Object.keys(S.p.time).sort(); keys.slice(0, Math.max(0, keys.length - 60)).forEach((x) => delete S.p.time[x]); Store.put(S.p); if (window.Sync && Sync.push) Sync.push(S.p); }
+    if (++tickN % 3 === 0) { const keys = Object.keys(S.p.time).sort(); keys.slice(0, Math.max(0, keys.length - 60)).forEach((x) => delete S.p.time[x]); Store.put(S.p); if (tickN % 15 === 0 && window.Sync && Sync.push) Sync.push(S.p); } // cloud: every 5 minutes (or with any real progress)
   }, 20000);
   document.addEventListener('change', (e) => {
     const sel = e.target.closest && e.target.closest('[data-adob]'); if (!sel) return;
@@ -373,6 +373,12 @@
       <div class="fr-list">${FRAMES.map((f) => { const ok = pts >= f.need; return `<button class="fr-pick ${cur && cur.id === f.id ? 'on' : ''}" ${ok && PREM() ? `data-act="frame" data-f="${f.id}"` : 'disabled'} style="--fc:${f.c}"><span class="av-ring fr-${f.id}" style="--s:46px;--fc:${f.c}"><span class="av-in">${esc(((p.name || '?')[0] || '?').toUpperCase())}</span></span><small>${L(f.ms, f.en)}</small><em>${ok ? (PREM() ? '' : '🔒') : f.need}</em></button>`; }).join('')}</div>
       ${PREM() ? '' : `<a class="btn primary" href="#/premium?f=frame">⭐ ${L('Naik taraf untuk pakai bingkai', 'Upgrade to wear frames')}</a>`}</div>`;
   }
+  function viewJoinApp() {
+    return `<main class="wrap"><div class="card joinapp"><h2>🎓 ${L('Daftar untuk MateMagik Tingkatan 1–5', 'Sign up for MateMagik Form 1–5')}</h2>
+      <p>${L(`Akaun <b>${esc(Sync.shownLogin(Sync.user.email))}</b> didaftarkan untuk <b>MateMagik Tahun 1–6</b>. Untuk guna Tingkatan 1–5 dengan akaun yang sama, daftar dahulu — percuma.`, `The account <b>${esc(Sync.shownLogin(Sync.user.email))}</b> is signed up for <b>MateMagik Year 1–6</b>. To use Form 1–5 with the same account, sign up first — it is free.`)}</p>
+      <p class="fine">⭐ ${L('Premium dibeli berasingan: pakej <b>Tingkatan 1–5</b>, atau pakej <b>Tahun 1–6 + Tingkatan 1–5</b> (jimat).', 'Premium is bought separately: the <b>Form 1–5</b> package, or the <b>Year 1–6 + Form 1–5</b> package (saves money).')}</p>
+      <div class="actions-row"><button class="btn primary big" data-act="joinapp">✅ ${L('Daftar Tingkatan 1–5 (percuma)', 'Sign up for Form 1–5 (free)')}</button><a class="btn" href="../rendah/">🧒 ${L('Kembali ke Tahun 1–6', 'Back to Year 1–6')}</a><button class="btn" data-act="signout">🚪 ${L('Log keluar', 'Log out')}</button></div></div></main>`;
+  }
   function viewPremiumM(why) {
     const pl = (window.Sync && Sync.plan) || {}; const signed = HAS_SYNC() && Sync.user;
     const reason = { spm: L('Kertas SPM penuh (Kertas 1 & 2) ialah ciri Premium.', 'Full SPM papers (Paper 1 & 2) are a Premium feature.'), print: L('Cetak kertas & lembaran ialah ciri Premium.', 'Printing papers & worksheets is a Premium feature.'), frame: L('Bingkai keaktifan ialah ciri Premium.', 'Activity frames are a Premium feature.'), live: L('Permainan Kelas Langsung untuk guru ialah ciri Premium.', 'Live Class Games for teachers are a Premium feature.') }[why] || '';
@@ -388,8 +394,8 @@
       ${row(L('Cetak kertas, lembaran & sijil', 'Print papers, worksheets & certificates'), 0)}
       ${row(L('Bingkai keaktifan Biasa → Legenda', 'Activity frames Common → Legendary'), 0)}
       ${row(L('Guru: Kuiz Langsung untuk kelas', 'Teachers: Live Quiz for the class'), 0)}</table>
-      <p class="fine">${L('Satu langganan untuk MateMagik Tahun 1–6 dan Tingkatan 1–5 (akaun yang sama). Pelan tahunan: bayar 11 bulan, dapat 12.', 'One subscription covers MateMagik Year 1–6 and Form 1–5 (same account). Yearly plan: pay 11 months, get 12.')}</p>
-      ${pl.premium ? '' : signed ? `<a class="btn big primary" href="${esc(CFG.premiumUrl || '../rendah/index.html#/premium')}">⭐ ${L('Langgan / hantar resit', 'Subscribe / send receipt')}</a>` : `<a class="btn big primary" href="#/" data-act="relogin">☁️ ${L('Daftar / log masuk dahulu', 'Sign up / log in first')}</a>`}</div>`, '#/profil');
+      <p class="fine">${L('Pakej: <b>Tingkatan 1–5</b> sahaja, atau <b>Tahun 1–6 + Tingkatan 1–5</b> (jimat). Akaun yang sama untuk kedua-dua app. Pelan tahunan: bayar 11 bulan, dapat 12.', 'Packages: <b>Form 1–5</b> only, or <b>Year 1–6 + Form 1–5</b> (saves money). One account for both apps. Yearly plan: pay 11 months, get 12.')}</p>${!pl.premium && pl.own === 'rendah' ? `<div class="card ok-note">ℹ️ ${L('Premium anda untuk <b>Tahun 1–6</b> sahaja. Untuk Tingkatan 1–5, langgan pakej Tingkatan 1–5 atau pakej kedua-dua.', 'Your Premium is for <b>Year 1–6</b> only. For Form 1–5, subscribe to the Form 1–5 package or the both-apps package.')}</div>` : ''}
+      ${pl.premium ? '' : signed ? `<a class="btn big primary" href="${esc((CFG.premiumUrl || '../rendah/index.html#/premium') + '?app=menengah')}">⭐ ${L('Langgan / hantar resit', 'Subscribe / send receipt')}</a>` : `<a class="btn big primary" href="#/" data-act="relogin">☁️ ${L('Daftar / log masuk dahulu', 'Sign up / log in first')}</a>`}</div>`, '#/profil');
   }
 
   // ---------------- views ----------------
@@ -852,7 +858,7 @@
   }
   function viewProfile() {
     const p = S.p, adult = p.kind === 'parent' || ROLE() === 'teacher'; const others = Store.list().filter((id) => id !== p.id).map((id) => Store.get(id)).filter(Boolean);
-    return shell(`<h2 class="page-t">👤 ${L('Profil', 'Profile')}</h2><div class="prof-hero">${avatarHtml(S.p, 72)}<div><b>${esc(S.p.name)}</b><small>${roleName(ROLE())} · ${T(S.p.form)}</small></div></div>${accountCard()}${planCard()}${!adult && ROLE() === 'parent' && Sync.user && p.owner ? `<div class="card mineprof"><b>👨‍👩 ${L('Ini profil anda sendiri, bukan anak?', 'Is this your own profile, not a child\'s?')}</b><p class="fine">${L('Tukar kepada profil Ayah / Ibu: dapat maklumat dewasa (umur, pekerjaan), 📊 Pantau dalam menu, dan tidak dikira dalam 5 anak.', 'Make it the Dad / Mum profile: adult details (age, occupation), 📊 Monitor in the menu, and it no longer counts as one of the 5 children.')}</p><div class="actions-row">${[['ayah', '👨', L('Ini profil Ayah', 'This is Dad')], ['ibu', '👩', L('Ini profil Ibu', 'This is Mum')]].map(([k, i, l]) => `<button class="btn sm" data-act="mkparent" data-w="${k}">${i} ${l}</button>`).join('')}</div></div>` : ''}${framesCard()}<div class="grid2">
+    return shell(`<h2 class="page-t">👤 ${L('Profil', 'Profile')}</h2><div class="prof-hero">${avatarHtml(S.p, 72)}<div><b>${esc(S.p.name)}</b><small>${adult ? `${ROLE() === 'teacher' ? L('Guru', 'Teacher') : whoName(p.who) || roleName(ROLE())}${p.dob ? ' · ' + ageText(p.dob) : ''}${p.job ? ' · ' + esc(p.job) : ''}` : `${roleName(ROLE())} · ${T(S.p.form)}`}</small></div></div>${accountCard()}${planCard()}${!adult && ROLE() === 'parent' && Sync.user && p.owner ? `<div class="card mineprof"><b>👨‍👩 ${L('Ini profil anda sendiri, bukan anak?', 'Is this your own profile, not a child\'s?')}</b><p class="fine">${L('Tukar kepada profil Ayah / Ibu: dapat maklumat dewasa (umur, pekerjaan), 📊 Pantau dalam menu, dan tidak dikira dalam 5 anak.', 'Make it the Dad / Mum profile: adult details (age, occupation), 📊 Monitor in the menu, and it no longer counts as one of the 5 children.')}</p><div class="actions-row">${[['ayah', '👨', L('Ini profil Ayah', 'This is Dad')], ['ibu', '👩', L('Ini profil Ibu', 'This is Mum')]].map(([k, i, l]) => `<button class="btn sm" data-act="mkparent" data-w="${k}">${i} ${l}</button>`).join('')}</div></div>` : ''}${adult ? '' : framesCard()}<div class="grid2">
       ${adult ? `<form class="card" id="profileForm"><h3>${ROLE() === 'teacher' ? L('Maklumat guru', 'Teacher details') : `${L('Maklumat', 'Details:')} ${whoName(p.who) || L('ibu bapa', 'parent')}`}</h3>
         <label>${L('Nama', 'Name')}<input name="name" value="${esc(p.name)}" required maxlength="40"></label>
         ${ROLE() !== 'teacher' ? `<div class="whopick left"><span>${L('Saya:', 'I am:')}</span>${[['ayah', '👨', L('Ayah', 'Dad')], ['ibu', '👩', L('Ibu', 'Mum')]].map(([k, ic, l]) => `<label><input type="radio" name="who" value="${k}" ${p.who === k ? 'checked' : ''}><span>${ic} ${l}</span></label>`).join('')}</div>` : ''}
@@ -878,7 +884,7 @@
     if (!HAS_SYNC() || !S.p.owner || !Sync.user) return '';
     const pl = Sync.plan || {};
     return `<div class="plancard ${pl.premium ? 'on' : ''}"><div><small>${L('Pelan', 'Plan')} · ${roleName(ROLE())}</small><b>${pl.premium ? '⭐ ' : ''}${planLabel()}</b>${pl.until ? `<small>${L('hingga', 'until')} ${fmtDate(pl.until)}</small>` : ''}</div><a class="btn sm ${pl.premium ? '' : 'primary'}" href="#/premium">${pl.premium ? L('Lihat', 'View') : L('Naik taraf', 'Upgrade')}</a></div>
-      ${Sync.isAdmin() ? `<div class="actions-row"><a class="btn primary" href="${esc((CFG.primaryUrl || '../rendah/') + '#/admin?t=pilot')}">🛠️ Admin · ${L('Pengguna & Perintis', 'Users & Pilot')}</a></div>` : ''}
+      ${Sync.isAdmin() ? `<div class="actions-row"><a class="btn primary" href="${'../#/admin?t=pilot'}">🛠️ Admin · ${L('Pengguna & Perintis', 'Users & Pilot')}</a></div>` : ''}
       ${ROLE() === 'teacher' ? `<div class="actions-row"><a class="btn live-btn" href="#/live">⚡ ${L('Kuiz Langsung Kelas', 'Live Class Quiz')}</a><a class="btn" href="${esc((CFG.primaryUrl || '../') + 'index.html#/kelas')}">🏫 ${L('Kelas Saya', 'My Class')}</a></div>` : ''}`;
   }
   // ---------- Live class quiz: questions from Form 1–5 chapters; the shared host screen (Tahun 1–6 app) runs the game ----------
@@ -934,6 +940,7 @@
     if (location.hash === '#/' || location.hash === '#') history.replaceState(null, '', location.pathname + location.search); // home / log-in page: clean address, no "#/"
     window.GAMES && window.GAMES.stop(); window.SFX && SFX.stopMusic();
     const app = $('#app'); const [path, qs] = location.hash.slice(1).split('?'); const parts = (path || '/').split('/').filter(Boolean); const params = new URLSearchParams(qs || '');
+    if (HAS_SYNC() && Sync.user && Sync.acct && Sync.registered && !Sync.registered()) { app.innerHTML = viewJoinApp(); return; } // signed up in Tahun 1–6 only: sign up here first
     if (!S.p) { // log-in / sign-up / child list: a late re-draw (pilot info, cloud list…) must not wipe what was typed
       const keep = [], act = document.activeElement, key = (S.authTab || '') + '|' + (S.signRole || '') + '|' + !!(window.Sync && Sync.user);
       if (S._loginKey === key) app.querySelectorAll('form[id] [name], form[id] [data-dob], form[id] [data-adob]').forEach((el) => {
@@ -1052,6 +1059,7 @@
     if (a === 'auth-tab') { S.authTab = b.dataset.t; render(); return; }
     if (a === 'eye') { const i = b.parentNode.querySelector('input'); i.type = i.type === 'password' ? 'text' : 'password'; return; }
     if (a === 'forgot') { const em = ($('#authForm [name=email]') || {}).value || ''; if (!em.trim()) { toast(L('Taip e-mel anda dahulu.', 'Type your email first.')); return; } try { const r = await Sync.resetPassword(em.trim()); toast(r === 'id' ? '🔑 ' + L('Permintaan dihantar! Ibu bapa / guru anda akan nampak amaran dan boleh beri kata laluan baharu.', 'Request sent! Your parent / teacher will see an alert and can give you a new password.') : '📧 ' + L('Pautan set semula dihantar ke e-mel.', 'Reset link sent to your email.')); } catch (err) { toast('⚠️ ' + esc(err.message)); } return; }
+    if (a === 'joinapp') { try { await Sync.registerApp(); toast('✅ ' + L('Didaftarkan untuk MateMagik Tingkatan 1–5', 'Signed up for MateMagik Form 1–5')); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
     if (a === 'signout') { if (S.p && S.p.owner) { Store.clearCurrent(); S.p = null; } await Sync.signOut(); S.cloud = null; S.linking = null; S.authTab = 'in'; go('#/'); render(); return; }
     if (a === 'mkparent') { S.p.kind = 'parent'; S.p.who = b.dataset.w; setWho(b.dataset.w); Store.put(S.p); if (window.Sync && Sync.push) Sync.push(S.p); toast((b.dataset.w === 'ayah' ? '👨 ' : '👩 ') + L('Kini profil ' + whoName(b.dataset.w), 'Now the ' + whoName(b.dataset.w) + ' profile')); render(); return; }
     if (a === 'who') { setWho(b.dataset.w); render(); toast((b.dataset.w === 'ayah' ? '👨 ' : '👩 ') + whoName(b.dataset.w)); return; }

@@ -28,6 +28,9 @@ window.MM_CONFIG = {
   free: { practicePerDay: 10, games: ['belon', 'kad', 'bs'] },
   // Harga sebulan (RM). Pelan tahunan = bayar 11 bulan, dapat 12 bulan (1 bulan percuma).
   plans: { parent: 12.90, student: 7.90, teacher: 24.90 },
+  // Pakej berasingan: Tahun 1–6 (plans di atas), Tingkatan 1–5, dan pakej kedua-dua (jimat). Harga sebulan (RM).
+  plansMenengah: { parent: 12.90, student: 7.90, teacher: 24.90 },
+  plansBoth: { parent: 19.90, student: 11.90, teacher: 39.90 },
   yearPayMonths: 11,
   // Hubungi kami (laman rasmi /laman/). WhatsApp: nombor penuh tanpa + (cth. '60123456789'), kosongkan jika tiada.
   contactEmail: 'amirul12mukminin@gmail.com',

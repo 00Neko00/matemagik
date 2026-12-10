@@ -21,7 +21,7 @@
     key: (id) => 'mm_p_' + String(id).toLowerCase(),
     list() { try { return JSON.parse(localStorage.getItem('mm_list') || '[]'); } catch { return []; } },
     get(e) { try { return JSON.parse(localStorage.getItem(this.key(e))); } catch { return null; } },
-    put(p) {
+    put(p, local) {
       p.updatedAt = Date.now();
       try {
         localStorage.setItem(this.key(p.id), JSON.stringify(p));
@@ -29,7 +29,7 @@
         localStorage.setItem('mm_list', JSON.stringify(l.slice(0, 12)));
         localStorage.setItem('mm_current', p.id);
       } catch (e) { toast(L('⚠️ Storan penuh atau disekat — muat turun sandaran di Profil.', '⚠️ Storage is full or blocked — download a backup from Profile.')); }
-      Sync && Sync.push(p);
+      if (!local) Sync && Sync.push(p); // local = save on this device only (time ticks); the cloud gets it with the next real save
     },
     current() { try { return localStorage.getItem('mm_current'); } catch { return null; } },
     clearCurrent() { try { localStorage.removeItem('mm_current'); } catch { /* */ } },
@@ -198,7 +198,7 @@
   setInterval(() => {
     if (!S.p || document.visibilityState !== 'visible' || Date.now() - lastAct > 120000) return;
     const k = today(); S.p.time = S.p.time || {}; S.p.time[k] = (S.p.time[k] || 0) + 20;
-    if (++tickN % 3 === 0) { const keys = Object.keys(S.p.time).sort(); keys.slice(0, Math.max(0, keys.length - 60)).forEach((x) => delete S.p.time[x]); Store.put(S.p); }
+    if (++tickN % 3 === 0) { const keys = Object.keys(S.p.time).sort(); keys.slice(0, Math.max(0, keys.length - 60)).forEach((x) => delete S.p.time[x]); Store.put(S.p, tickN % 15 !== 0); } // cloud: every 5 minutes (or with any real progress)
   }, 20000);
   // pupil ID: tell at once whether it is free
   let idChkT = 0;
@@ -220,18 +220,6 @@
     if (e.target.matches && e.target.matches('#famTaskForm [name=kid]')) { S.hwKid = e.target.value; rerenderKeepScroll(); }
   });
   document.addEventListener('change', async (e) => {
-    if (e.target.matches('.admsel') && e.target.value === 'del') {
-      const uid = e.target.dataset.uid, u = (S.adm.users || []).find((x) => x.id === uid) || {}; e.target.value = '';
-      if (!(await ask(L(`Padam data pengguna <b>${esc(u.email || uid)}</b> (profil, kelas, permohonan)? Tidak boleh dibatalkan.`, `Delete the data of <b>${esc(u.email || uid)}</b> (profiles, class, requests)? This cannot be undone.`), L('Padam', 'Delete')))) return;
-      try { await Sync.adminDeleteUser(uid); toast(L('🗑️ Dipadam', '🗑️ Deleted')); loadAdmin(); } catch (err) { toast('⚠️ ' + esc(err.message)); }
-      return;
-    }
-    if (e.target.matches('.admsel') && e.target.value) {
-      const v = e.target.value, uid = e.target.dataset.uid, D = 864e5, now = Date.now();
-      const [plan, until, pilot] = { free: ['free', null, false], m1: ['premium', now + 31 * D, false], y1: ['premium', now + 366 * D, false], inf: ['premium', null, false], pilot: ['free', null, true] }[v];
-      try { await Sync.adminSetPlan(uid, plan, until, pilot); toast('✅ ' + L('Pelan dikemas kini', 'Plan updated')); loadAdmin(); } catch (err) { toast('⚠️ ' + esc(err.message)); }
-      return;
-    }
     if (e.target.matches('#rcptForm input[type=file]') && e.target.files[0]) { const u = URL.createObjectURL(e.target.files[0]); const pv = $('#rcptPrev'); if (pv) pv.innerHTML = `<img src="${u}" alt="">`; return; }
     if (e.target.matches('[data-retopic]')) { go(`#/ujian?t=${e.target.value}`); return; }
     const sel = e.target.closest('[data-dob]'); if (!sel) return;
@@ -478,8 +466,8 @@
   function shell(inner, active = '') {
     const p = S.p;
     const teacher = ROLE() === 'teacher';
-    const nav = [['#/', '🏠', L('Utama', 'Home')], ...(teacher ? [['#/kelas', '🏫', L('Kelas', 'Class')]] : []), ['#/main', '🎮', L('Main', 'Games')], ['#/album', '🐾', L('Album', 'Album')], ['#/ujian', '📝', L('Ujian', 'Tests')], ['#/cetak', '🖨️', L('Cetak', 'Print')], ['#/laporan', '📈', L('Laporan', 'Report')], ...(teacher || (p && p.kind === 'parent') ? [['#/pantau', '📊', L('Pantau', 'Monitor')]] : []), ['#/profil', '👤', L('Profil', 'Profile')], ...(Sync.isAdmin() ? [['#/admin', '🛠️', 'Admin']] : [])];
-    const navB = nav.filter((n) => n[0] !== '#/cetak' && n[0] !== '#/admin' && !(teacher && n[0] === '#/album'));
+    const nav = [['#/', '🏠', L('Utama', 'Home')], ...(teacher ? [['#/kelas', '🏫', L('Kelas', 'Class')]] : []), ['#/main', '🎮', L('Main', 'Games')], ['#/album', '🐾', L('Album', 'Album')], ['#/ujian', '📝', L('Ujian', 'Tests')], ['#/cetak', '🖨️', L('Cetak', 'Print')], ['#/laporan', '📈', L('Laporan', 'Report')], ...(teacher || (p && p.kind === 'parent') ? [['#/pantau', '📊', L('Pantau', 'Monitor')]] : []), ['#/profil', '👤', L('Profil', 'Profile')], ...(Sync.isAdmin() ? [['../#/admin', '🛠️', 'Admin']] : [])];
+    const navB = nav.filter((n) => n[0] !== '#/cetak' && n[0] !== '../#/admin' && !(teacher && n[0] === '#/album'));
     const en = window.LANG() === 'en';
     return `
     <header class="top">
@@ -977,6 +965,12 @@
     const d = today(); S.p.daily = S.p.daily && S.p.daily.d === d ? S.p.daily : { d, n: 0 };
     return S.p.daily.n < FREE().practicePerDay;
   }
+  function viewJoinApp() {
+    return `<main class="wrap"><div class="card joinapp"><h2>🧒 ${L('Daftar untuk MateMagik Tahun 1–6', 'Sign up for MateMagik Year 1–6')}</h2>
+      <p>${L(`Akaun <b>${esc(Sync.shownLogin())}</b> didaftarkan untuk <b>MateMagik Tingkatan 1–5</b>. Untuk guna Tahun 1–6 dengan akaun yang sama, daftar dahulu — percuma.`, `The account <b>${esc(Sync.shownLogin())}</b> is signed up for <b>MateMagik Form 1–5</b>. To use Year 1–6 with the same account, sign up first — it is free.`)}</p>
+      <p class="fine">⭐ ${L('Premium dibeli berasingan: pakej <b>Tahun 1–6</b>, atau pakej <b>Tahun 1–6 + Tingkatan 1–5</b> (jimat).', 'Premium is bought separately: the <b>Year 1–6</b> package, or the <b>Year 1–6 + Form 1–5</b> package (saves money).')}</p>
+      <div class="actions-row"><button class="btn primary big" data-act="joinapp">✅ ${L('Daftar Tahun 1–6 (percuma)', 'Sign up for Year 1–6 (free)')}</button><a class="btn" href="../menengah/">🎓 ${L('Kembali ke Tingkatan 1–5', 'Back to Form 1–5')}</a><button class="btn" data-act="logout">🚪 ${L('Log keluar', 'Log out')}</button></div></div></main>`;
+  }
   function viewPremium(why) {
     const pl = Sync.plan || {}, acct = !!(S.p && S.p.owner), r = ROLE();
     const msg = { test: L('Ujian Rawak & Ujian Bab', 'Random & Chapter Tests'), kbat: L('Latihan KBAT', 'HOTS practice'), cert: L('Sijil Tamat Tahun', 'Year certificates'), game: L('Semua 20 permainan', 'All 20 games'), print: L('Cetak nota, lembaran kerja & kertas ujian', 'Printing notes, worksheets & test papers'), class: L('Kelas guru', 'Teacher class'), live: L('Permainan Kelas Langsung (Kuiz & Serigala Nombor)', 'Live Class Games (Quiz & Number Wolf)'), liveteacher: L('Menganjurkan Permainan Kelas Langsung (akaun Guru Premium)', 'Hosting Live Class Games (Premium Teacher account)'), practice: L(`Latihan tanpa had (Percuma: ${FREE().practicePerDay} set sehari)`, `Unlimited practice (Free: ${FREE().practicePerDay} sets a day)`) }[why];
@@ -995,17 +989,19 @@
     return shell(`
       <section class="prem-hero"><div class="prem-star">⭐</div><h2>${L('MateMagik Premium', 'MateMagik Premium')}</h2>
         ${why ? `<p class="prem-why">🔒 <b>${msg}</b> ${L('ialah ciri Premium.', 'is a Premium feature.')}</p>` : ''}
-        <p>${L('Pelan anda sekarang', 'Your plan now')}: <b class="planchip ${pl.premium ? 'on' : ''}">${planLabel()}</b>${acct ? ` · ${roleName(r)}` : ''}</p></section>
+        <p>${L('Pelan anda sekarang', 'Your plan now')}: <b class="planchip ${pl.premium ? 'on' : ''}">${planLabel()}</b>${pl.premium && pl.apps ? ` · ${APPNAME(pl.apps)}` : ''}${acct ? ` · ${roleName(r)}` : ''}</p>${!pl.premium && pl.own === 'menengah' ? `<p class="prem-why">ℹ️ ${L('Premium anda untuk <b>Tingkatan 1–5</b> sahaja. Untuk Tahun 1–6, pilih pakej <b>Tahun 1–6</b> atau <b>Tahun 1–6 + Tingkatan 1–5</b> di bawah.', 'Your Premium is for <b>Form 1–5</b> only. For Year 1–6, choose the <b>Year 1–6</b> or <b>Year 1–6 + Form 1–5</b> package below.')}</p>` : ''}</section>
       <div class="card"><div class="scroll"><table class="ntable prem-t"><tr><th></th><th>${L('Percuma', 'Free')}</th><th>⭐ Premium</th></tr>${rows.map(([n, f, p]) => `<tr><td>${n}</td><td>${cell(f)}</td><td>${cell(p)}</td></tr>`).join('')}</table></div></div>
       ${viewSubscribe(acct, r)}
       <div class="actions-row center"><button class="btn ghost" onclick="history.back()">← ${L('Kembali', 'Back')}</button></div>`, '#/');
   }
   // ---------- subscribe: plan + payment receipt ----------
-  function pkgName(id) { id = id || ''; return (id.endsWith('-y') ? L('Tahunan', 'Yearly') : L('Bulanan', 'Monthly')) + ' · ' + roleName(id.split('-')[0]); }
+  const APPNAME = (a) => ({ rendah: L('Tahun 1–6', 'Year 1–6'), menengah: L('Tingkatan 1–5', 'Form 1–5'), both: L('Tahun 1–6 + Tingkatan 1–5', 'Year 1–6 + Form 1–5') }[a || 'both']);
+  function pkgName(id, apps) { id = id || ''; return (id.endsWith('-y') ? L('Tahunan', 'Yearly') : L('Bulanan', 'Monthly')) + ' · ' + roleName(id.split('-')[0]) + (apps ? ' · ' + APPNAME(apps) : ''); }
+  function monthPrice(role, apps) { const k = role === 'guest' ? 'parent' : role, base = (CFG.plans || {})[k] || 12.9; return apps === 'menengah' ? ((CFG.plansMenengah || {})[k] || base) : apps === 'both' ? ((CFG.plansBoth || {})[k] || Math.round(base * 1.6) - 0.1) : base; }
   function money(n) { return 'RM' + Number(n).toFixed(2); }
-  function planOptions(role) {
-    const m = (CFG.plans || {})[role === 'guest' ? 'parent' : role] || 12.9, pay = CFG.yearPayMonths || 11;
-    return [{ id: role + '-m', months: 1, amount: m, label: L('Bulanan', 'Monthly'), sub: L('1 bulan', '1 month') }, { id: role + '-y', months: 12, amount: Math.round(m * pay * 100) / 100, label: L('Tahunan', 'Yearly'), sub: L(`12 bulan · bayar ${pay} sahaja`, `12 months · pay for ${pay}`), best: true }];
+  function planOptions(role, apps) {
+    apps = apps || S.pkgApps || 'rendah'; const m = monthPrice(role, apps), pay = CFG.yearPayMonths || 11;
+    return [{ id: role + '-m', apps, months: 1, amount: m, label: L('Bulanan', 'Monthly'), sub: L('1 bulan', '1 month') }, { id: role + '-y', apps, months: 12, amount: Math.round(m * pay * 100) / 100, label: L('Tahunan', 'Yearly'), sub: L(`12 bulan · bayar ${pay} sahaja`, `12 months · pay for ${pay}`), best: true }];
   }
   function viewSubscribe(acct, role) {
     if (!acct) return `<div class="card"><h3>📩 ${L('Langgan Premium', 'Subscribe to Premium')}</h3><p>${Sync.enabled ? L('Daftar akaun dahulu (percuma), kemudian langgan Premium.', 'Create a free account first, then subscribe.') : ''}</p>${Sync.enabled && S.p ? `<button class="btn primary" data-act="upgrade">☁️ ${L('Daftar akaun', 'Create account')}</button>` : ''}</div>`;
@@ -1013,11 +1009,13 @@
     if (S.upgFor !== Sync.user.uid) { S.upgFor = Sync.user.uid; S.myUpg = undefined; Sync.myUpgrade().then((x) => { S.myUpg = x; if (location.hash.startsWith('#/premium')) rerenderKeepScroll(); }); }
     const U = S.myUpg, opts = planOptions(role), sel = opts.find((o) => o.id === S.pkg) || opts[1];
     const who = { parent: L('Ibu bapa · hingga 5 anak', 'Parent · up to 5 children'), student: L('Murid · 1 akaun', 'Student · 1 account'), teacher: L('Guru · kelas 30 murid (murid turut Premium)', 'Teacher · class of 30 (students get Premium too)') }[role] || '';
-    const status = U ? `<div class="upgstat ${U.status}"><b>${{ menunggu: '⏳ ' + L('Menunggu pengesahan admin', 'Waiting for admin approval'), lulus: '✅ ' + L('Diluluskan', 'Approved'), ditolak: '❌ ' + L('Ditolak', 'Rejected') }[U.status] || U.status}</b> · ${esc(pkgName(U.pkg))} · ${money(U.amount || 0)} · ${fmtDate(U.at)}
+    const status = U ? `<div class="upgstat ${U.status}"><b>${{ menunggu: '⏳ ' + L('Menunggu pengesahan admin', 'Waiting for admin approval'), lulus: '✅ ' + L('Diluluskan', 'Approved'), ditolak: '❌ ' + L('Ditolak', 'Rejected') }[U.status] || U.status}</b> · ${esc(pkgName(U.pkg, U.apps))} · ${money(U.amount || 0)} · ${fmtDate(U.at)}
         ${U.status === 'menunggu' && Sync.plan.source === 'temp' ? `<br><small>⭐ ${L('Premium sementara aktif hingga', 'Temporary Premium active until')} ${fmtDate(Sync.plan.until)}</small>` : ''}
         ${U.status === 'lulus' && Sync.plan.until ? `<br><small>⭐ Premium ${L('hingga', 'until')} ${fmtDate(Sync.plan.until)}</small>` : ''}
         ${U.status === 'ditolak' ? `<br><small>${L('Sila hubungi admin atau hantar resit yang betul.', 'Please contact the admin or send the correct receipt.')}</small>` : ''}</div>` : '';
     return `<div class="card sub-card"><h3>💳 ${L('Langgan Premium', 'Subscribe to Premium')}</h3><p class="fine">${who}</p>${status}
+      <div class="nbox-t" style="font-weight:800;margin:8px 0 6px">📚 ${L('Pilih pakej', 'Choose the package')}</div>
+      <div class="plan-pick app-pick">${['rendah', 'menengah', 'both'].map((a) => `<label class="${(S.pkgApps || 'rendah') === a ? 'on' : ''}"><input type="radio" name="pkgapp" value="${a}" data-act="pickapp" ${(S.pkgApps || 'rendah') === a ? 'checked' : ''}>${a === 'both' ? `<span class="pp-badge">💰 ${L('Jimat', 'Save')}</span>` : ''}<b>${a === 'rendah' ? '🧒' : a === 'menengah' ? '🎓' : '🧒🎓'} ${APPNAME(a)}</b><span class="pp-price">${money(monthPrice(role, a))}<small>/${L('bln', 'mo')}</small></span></label>`).join('')}</div>
       <div class="plan-pick">${opts.map((o) => `<label class="${o.id === sel.id ? 'on' : ''}"><input type="radio" name="pkg" value="${o.id}" data-act="pickpkg" ${o.id === sel.id ? 'checked' : ''}>${o.best ? `<span class="pp-badge">🎁 ${L('1 bulan PERCUMA', '1 month FREE')}</span>` : ''}<b>${o.label}</b><span class="pp-price">${money(o.amount)}</span><small>${o.sub}${o.best ? ` · ${money(o.amount / 12)}/${L('bln', 'mo')}` : ''}</small></label>`).join('')}</div>
       <div class="nbox tip pay-how"><div class="nbox-t">🏦 ${L('Langkah 1: Bayar', 'Step 1: Pay')} ${money(sel.amount)}</div>${CFG.payInfo || L('Maklumat pembayaran akan dikongsi oleh admin.', 'Payment details will be shared by the admin.')}${CFG.payee ? `<br><small>${L('Penerima', 'Payee')}: <b>${esc(CFG.payee)}</b></small>` : ''}</div>
       <form id="rcptForm"><div class="nbox-t" style="font-weight:800;margin:10px 0 6px">🧾 ${L('Langkah 2: Muat naik resit (bukti bayaran)', 'Step 2: Upload the receipt (proof of payment)')}</div>
@@ -1157,69 +1155,7 @@
           <p class="fine">${L('Data dikemas kini apabila murid menggunakan app.', 'Data updates when students use the app.')} <a href="#" data-act="clsreload">🔄 ${L('Muat semula', 'Refresh')}</a></p>`
           : `<p class="fine">${L('Belum ada murid. Tambah melalui e-mel atau kongsi kod kelas.', 'No students yet. Add by email or share the class code.')}</p>`}</div>`, '#/kelas');
   }
-  // ================= admin =================
-  async function loadAdmin() {
-    S.adm = { loading: true }; render();
-    try {
-      const [users, reqs, fb, pilot, cls] = await Promise.all([Sync.adminUsers(), Sync.adminList('upgrades').catch(() => []), Sync.adminList('feedback').catch(() => []), Sync.pilotInfo(), Sync.adminClasses()]);
-      const inCls = {}; cls.forEach((c) => (c.students || []).forEach((id) => { inCls[id] = { premium: c.premium !== false, name: c.name, teacher: c.teacherName }; }));
-      S.adm = { users, reqs, fb, pilot, inCls };
-    } catch (e) { S.adm = { err: e.message }; }
-    if (location.hash.startsWith('#/admin')) render();
-  }
-  function viewAdmin(params) {
-    if (!Sync.isAdmin()) return viewHome();
-    if (!S.adm) { setTimeout(loadAdmin, 0); return shell(`<h2 class="page-t">🛠️ Admin</h2><p class="fine">${L('Memuatkan…', 'Loading…')}</p>`, '#/admin'); }
-    const A = S.adm; if (A.loading) return shell(`<h2 class="page-t">🛠️ Admin</h2><p class="fine">${L('Memuatkan…', 'Loading…')}</p>`, '#/admin');
-    if (A.err) return shell(`<h2 class="page-t">🛠️ Admin</h2><div class="notice">⚠️ ${esc(A.err)}</div><button class="btn" data-act="admreload">🔄</button>`, '#/admin');
-    const tab = params.get('t') || 'users', d = (t) => (t ? fmtDate(t) : '–');
-    const pend = A.reqs.filter((r) => r.status === 'menunggu' || !r.status).length;
-    const tabs = [['users', '👥', L('Pengguna', 'Users'), A.users.length], ['reqs', '🧾', L('Langganan', 'Subscriptions'), pend ? `${pend} ⏳` : A.reqs.length], ['fb', '💬', L('Maklum balas', 'Feedback'), A.fb.length], ['pilot', '🎉', L('Perintis', 'Pilot'), `${A.pilot ? A.pilot.count : 0}/${A.pilot ? A.pilot.max : 10}`]];
-    const planOf = (u) => (A.inCls && A.inCls[u.id] && A.inCls[u.id].premium && !(u.plan === 'premium' || u.pilot) ? `⭐ ${L('Premium (kelas', 'Premium (class')} ${esc(A.inCls[u.id].teacher || '')})` : u.pilot ? '🎉 ' + L('Perintis', 'Pilot') : u.plan === 'premium' && (!u.planUntil || u.planUntil > Date.now()) ? `⭐ Premium${u.planUntil ? ' → ' + d(u.planUntil) : ' ∞'}` : u.tempUntil && u.tempUntil > Date.now() ? `⏳ ${L('Sementara', 'Temporary')} → ${d(u.tempUntil)}` : L('Percuma', 'Free'));
-    const actions = (uid) => `<select class="admsel" data-uid="${esc(uid)}"><option value="">${L('Tukar pelan…', 'Change plan…')}</option><option value="free">${L('Percuma', 'Free')}</option><option value="m1">Premium 1 ${L('bulan', 'month')}</option><option value="y1">Premium 1 ${L('tahun', 'year')}</option><option value="inf">Premium ${L('tanpa had', 'no end')}</option><option value="pilot">🎉 ${L('Perintis', 'Pilot')}</option><option value="del">🗑️ ${L('Padam pengguna', 'Delete user')}</option></select>`;
-    let body = '';
-    if (tab === 'users') {
-      const q = (S.admQ || '').toLowerCase(), rf = S.admRole || '';
-      const list = A.users.filter((u) => (!rf || u.role === rf) && (!q || `${u.email} ${u.name}`.toLowerCase().includes(q)));
-      const cnt = (r) => A.users.filter((u) => u.role === r).length;
-      body = `<div class="adm-tools"><input type="search" id="admQ" placeholder="🔎 ${L('Cari e-mel atau nama', 'Search email or name')}" value="${esc(S.admQ || '')}">
-        <div class="adm-roles">${[['', L('Semua', 'All'), A.users.length], ['teacher', '👩‍🏫 ' + L('Guru', 'Teachers'), cnt('teacher')], ['parent', '👪 ' + L('Ibu bapa', 'Parents'), cnt('parent')], ['student', '🎒 ' + L('Murid', 'Students'), cnt('student')]].map(([k, l, n]) => `<button data-act="admrole" data-r="${k}" class="${rf === k ? 'on' : ''}">${l} <small>${n}</small></button>`).join('')}</div></div>
-        <div class="adm-users">${list.map((u) => `<div class="adm-u"><div class="adm-u1"><b>${esc(u.name || '—')}</b><span class="adm-badge r-${esc(u.role)}">${u.role === 'parent' ? (whoName(u.ptype) || L('Ibu bapa', 'Parent')) : roleName(u.role)}</span></div>
-          <div class="adm-u2">${esc(u.email || '')}</div>
-          <div class="adm-u3"><span class="adm-plan">${planOf(u)}</span><small>${(u.profiles || []).length} ${L('profil', 'profiles')} · ${L('daftar', 'joined')} ${d(u.createdAt)}</small></div>
-          ${actions(u.id)}</div>`).join('') || `<p class="fine">${L('Tiada padanan.', 'No matches.')}</p>`}</div>`;
-    }
-    if (tab === 'reqs') body = A.reqs.length ? A.reqs.map((r) => { const ai = r.ai; return `<div class="rcptrow ${r.status || ''}">
-        ${r.receipt ? `<button class="rcpt-thumb" data-act="admimg" data-id="${esc(r.id)}"><img src="${r.receipt}" alt="resit"></button>` : '<div class="rcpt-thumb none">🧾</div>'}
-        <div class="rcpt-info"><b>${esc(r.email || '')}</b> · ${roleName(r.role)}<br>${esc(pkgName(r.pkg))} · <b>${money(r.amount || 0)}</b> · ${d(r.at)}${r.ref ? ` · ${L('Ruj', 'Ref')}: <code>${esc(r.ref)}</code>` : ''}${r.note ? `<br><small>${esc(r.note)}</small>` : ''}
-          <div class="aibox">${ai ? `🤖 ${ai.isReceipt === false ? '⚠️ ' + L('Mungkin bukan resit', 'May not be a receipt') : ''} ${ai.amount != null ? 'RM' + ai.amount : ''} ${ai.amountMatches ? '✅' : '⚠️ ' + L('jumlah berbeza', 'amount differs')}${ai.payee ? ' · ' + esc(ai.payee) : ''}${ai.date ? ' · ' + esc(ai.date) : ''}${ai.summary_ms ? `<br><small>${esc(ai.summary_ms)}</small>` : ''}` : `🤖 ${L('Semakan AI belum tersedia — semak resit sendiri.', 'AI check not available — check the receipt yourself.')}`}</div>
-          <small>${{ menunggu: '⏳ ' + L('Menunggu', 'Pending'), lulus: '✅ ' + L('Diluluskan', 'Approved'), ditolak: '❌ ' + L('Ditolak', 'Rejected') }[r.status] || ''}</small></div>
-        <div class="rcpt-act">${r.status === 'menunggu' || !r.status ? `<button class="btn sm primary" data-act="admok" data-id="${esc(r.id)}">✅ ${L('Luluskan', 'Approve')}</button><button class="btn sm danger" data-act="admno" data-id="${esc(r.id)}">❌ ${L('Tolak', 'Reject')}</button>` : ''}<button class="btn sm" data-act="admdel" data-col="upgrades" data-id="${esc(r.id)}">🗑️</button></div></div>`; }).join('') : `<p class="fine">${L('Tiada permohonan.', 'No requests.')}</p>`;
-    if (tab === 'fb') body = A.fb.length ? A.fb.map((f) => `<div class="fbrow ${f.status === 'selesai' ? 'done' : ''}"><div><b>${{ pepijat: '🐞', cadangan: '💡', soalan: '❓' }[f.type] || '💬'} ${esc(f.email || L('tetamu', 'guest'))}</b> · ${roleName(f.role)} · ${d(f.at)} · <code>${esc(f.page || '')}</code> · ${esc(f.ver || '')}<p>${esc(f.msg || '')}</p><small>${esc(f.profile || '')} · ${esc((f.ua || '').slice(0, 80))}</small></div><div>${f.status !== 'selesai' ? `<button class="btn sm" data-act="admfbdone" data-id="${esc(f.id)}">✅ ${L('Selesai', 'Done')}</button>` : ''} <button class="btn sm" data-act="admdel" data-col="feedback" data-id="${esc(f.id)}">🗑️</button></div></div>`).join('') : `<p class="fine">${L('Belum ada maklum balas.', 'No feedback yet.')}</p>`;
-    if (tab === 'pilot') {
-      const P = A.pilot || { count: 0, max: 10, open: true, roles: {} }, R = P.roles || {}, users = A.users || [], fresh = !Object.keys(R).length; // not set yet: suggest 30 per role, 90 in all
-      const real = (r) => users.filter((u) => u.pilot && u.role === r).length, realAll = users.filter((u) => u.pilot).length;
-      const ended = P.until && P.until < Date.now(), dIso = P.until ? new Date(P.until).toISOString().slice(0, 10) : '';
-      const roles = [['teacher', '👩‍🏫', L('Guru', 'Teachers')], ['parent', '👨‍👩‍👧', L('Ibu bapa', 'Parents')], ['student', '🎒', L('Murid', 'Students')]];
-      const mismatch = realAll !== P.count || roles.some(([k]) => (R[k] ? R[k].n || 0 : 0) !== real(k));
-      body = `<p>${L('Tempat perintis digunakan', 'Pilot places used')}: <b>${P.count}/${P.max}</b> · ${!P.open ? L('🔴 Ditutup', '🔴 Closed') : ended ? L('⏰ Tamat', '⏰ Ended') : L('🟢 Dibuka', '🟢 Open')}${P.until ? ` · ${L('hingga', 'until')} <b>${new Date(P.until).toLocaleDateString(window.LANG() === 'en' ? 'en-GB' : 'ms-MY')}</b>` : ''}</p>
-        <form id="admPilot" class="admpilot">
-          <div class="subj-row"><label>${L('Jumlah maksimum', 'Overall maximum')}<input type="number" name="max" min="0" max="1000" value="${fresh ? Math.max(P.max, 90) : P.max}"></label>
-          <label>${L('Digunakan', 'Used')}<input type="number" name="count" min="0" max="1000" value="${P.count}"></label>
-          <label>📅 ${L('Tarikh tamat Perintis (pilihan)', 'Pilot end date (optional)')}<input type="date" name="until" value="${dIso}"></label>
-          <label class="check"><input type="checkbox" name="open" ${P.open ? 'checked' : ''}> ${L('Dibuka', 'Open')}</label></div>
-          ${fresh ? `<div class="notice">💡 ${L('Had setiap peranan belum disimpan. Dicadangkan: <b>30 guru, 30 ibu bapa, 30 murid</b> (jumlah 90). Tekan <b>Simpan</b> untuk guna. Tekan juga “Selaraskan kiraan” supaya perintis sedia ada dikira mengikut peranan.', 'Per-role limits are not saved yet. Suggested: <b>30 teachers, 30 parents, 30 students</b> (90 in all). Press <b>Save</b> to use them. Also press “Match the counters” so existing pilots are counted by role.')}</div>` : ''}
-          <table class="ptab"><thead><tr><th>${L('Peranan', 'Role')}</th><th>${L('Had', 'Limit')}</th><th>${L('Digunakan (kiraan)', 'Used (counter)')}</th><th>${L('Sebenar', 'Actual')}</th></tr></thead><tbody>
-          ${roles.map(([k, i, l]) => `<tr><td>${i} ${l}</td><td><input type="number" name="max_${k}" min="0" max="1000" value="${R[k] && R[k].max != null ? R[k].max : 30}"></td><td><input type="number" name="n_${k}" min="0" max="1000" value="${R[k] ? R[k].n || 0 : 0}"></td><td><b>${real(k)}</b></td></tr>`).join('')}
-          </tbody></table>
-          <div class="actions-row"><button class="btn primary" type="submit">💾 ${L('Simpan', 'Save')}</button>${mismatch ? `<button class="btn" type="button" data-act="admpilotsync">🔄 ${L('Selaraskan kiraan dengan senarai pengguna', 'Match the counters to the user list')}</button>` : ''}</div>
-        </form>
-        <p class="fine">${L('Pengguna baharu mendapat Premium Perintis secara automatik selagi ada tempat <b>dan</b> peranannya belum penuh. Selepas tarikh tamat, Premium Perintis berhenti untuk semua perintis (mereka boleh melanggan) — tukar tarikh untuk melanjutkan. Untuk beri Premium kepada seseorang secara khas, guna “Tukar pelan…” dalam tab Pengguna.', 'New users get Pilot Premium automatically while places are free <b>and</b> their role is not full. After the end date, Pilot Premium stops for every pilot user (they can subscribe) — change the date to extend it. To give someone Premium specially, use “Change plan…” in the Users tab.')}</p>`;
-    }
-    return shell(`<h2 class="page-t">🛠️ Admin</h2>
-      <div class="modesw admtabs">${tabs.map(([k, i, l, c]) => `<a href="#/admin?t=${k}" class="${k === tab ? 'on' : ''}">${i} ${l} <small>${c}</small></a>`).join('')}</div>
-      <div class="card">${body}</div><div class="actions-row center"><button class="btn" data-act="admreload">🔄 ${L('Muat semula', 'Refresh')}</button></div>`, '#/admin');
-  }
+
   // ----- Belajar dengan Momo (child-friendly slides) -----
   function viewKids(t, id) {
     if (!window.KIDS) return '';
@@ -1807,7 +1743,7 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
           <label class="check litesw"><input type="checkbox" data-act="lite" ${document.documentElement.classList.contains('lite') ? 'checked' : ''}> ⚡ <b>${L('Mod Lancar', 'Smooth mode')}</b> <small>${L('— kurang animasi & bayang, untuk telefon/komputer perlahan', '— fewer animations & shadows, for slower phones/computers')}</small></label>
           ${p.owner && Sync.enabled ? `<div class="plancard ${PREM() ? 'on' : ''}"><div><small>${L('Pelan', 'Plan')} · ${roleName(ROLE())}</small><b>${PREM() ? '⭐ ' : ''}${planLabel()}</b>${Sync.plan && Sync.plan.until ? `<small>${L('hingga', 'until')} ${fmtDate(Sync.plan.until)}</small>` : ''}</div><a class="btn sm ${PREM() ? '' : 'primary'}" href="#/premium">${PREM() ? L('Lihat', 'View') : L('Naik taraf', 'Upgrade')}</a></div>` : ''}
           ${ROLE() === 'teacher' ? `<a class="btn primary" href="#/kelas">🏫 ${L('Urus Kelas Saya', 'Manage My Class')}</a>` : ''}
-          ${Sync.isAdmin() ? `<a class="btn dark" href="#/admin" style="margin-left:6px">🛠️ Admin</a>` : ''}
+          ${Sync.isAdmin() ? `<a class="btn dark" href="../#/admin" style="margin-left:6px">🛠️ Admin</a>` : ''}
           ${ROLE() === 'student' ? `<div class="stucls"><h3 style="margin-top:16px">🏫 ${L('Kelas saya', 'My class')}</h3>${(Sync.classes || []).length ? Sync.classes.map((c) => `<div class="reqrow"><span><b>${esc(c.name)}</b><br><small>${esc(c.teacherName || '')}</small></span><span>${c.premium ? '⭐ Premium' : ''}</span></div>`).join('') : `<p class="fine">${L('Belum menyertai kelas.', 'Not in a class yet.')}</p>`}
             <form id="joinForm" class="subj-row"><input name="code" required maxlength="8" placeholder="${L('Kod kelas', 'Class code')}" style="text-transform:uppercase"><button class="btn" type="submit">${L('Sertai', 'Join')}</button></form></div>` : ''}
           <h3 style="margin-top:20px">${L('Akaun', 'Account')}</h3>
@@ -1892,10 +1828,15 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
     window.GAMES && window.GAMES.stop();
     const pageKey = (S.p ? 'p:' : 'l:') + path + '|' + (S.p ? '' : (S.loginTab || '') + (S.forgotSent ? '+' : ''));
     const enter = () => { if (S.lastPage !== pageKey) { S.lastPage = pageKey; app.classList.remove('pg-enter'); void app.offsetWidth; app.classList.add('pg-enter'); clearTimeout(S.enterT); S.enterT = setTimeout(() => app.classList.remove('pg-enter'), 900); } };
+    if (parts[0] === 'admin') { location.replace('../#/admin' + (params.get('t') ? '?t=' + params.get('t') : '')); return; } // one Admin page for both apps, on the main site
+    if (parts[0] === 'premium' && /^(rendah|menengah|both)$/.test(params.get('app') || '') && S.pkgAppsFrom !== location.hash) { S.pkgApps = params.get('app'); S.pkgAppsFrom = location.hash; } // once per link, so the user can still change it
+    if (Sync.user && Sync.acct && !Sync.registered()) { app.innerHTML = viewJoinApp(); enter(); return; } // signed up in Tingkatan 1–5 only: sign up here first
     if (parts[0] === 'langgan') { // from the official website: #/langgan?pkg=parent-y
       const pkg = /^(parent|student|teacher)-(m|y)$/.test(params.get('pkg') || '') ? params.get('pkg') : '';
-      if (pkg) { S.pkg = pkg; try { localStorage.setItem('mm_after', '#/premium?pkg=' + pkg); } catch (e) { /* */ } }
-      if (S.p) { history.replaceState(null, '', '#/premium' + (pkg ? '?pkg=' + pkg : '')); return render(); }
+      const pa = /^(rendah|menengah|both)$/.test(params.get('app') || '') ? params.get('app') : ''; if (pa) S.pkgApps = pa;
+      const q = (pkg ? '?pkg=' + pkg : '') + (pa ? (pkg ? '&' : '?') + 'app=' + pa : '');
+      if (pkg) { S.pkg = pkg; try { localStorage.setItem('mm_after', '#/premium' + q); } catch (e) { /* */ } }
+      if (S.p) { history.replaceState(null, '', '#/premium' + q); return render(); }
       S.signRole = pkg ? pkg.split('-')[0] : S.signRole; S.loginTab = Sync.user ? S.loginTab : (params.get('baru') === '0' ? 'masuk' : 'daftar');
       history.replaceState(null, '', Sync.user ? '#/anak' : '#/'); return render();
     }
@@ -1935,7 +1876,6 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
       case 'avatar': html = window.AVATAR ? viewAvatarMaker(params) : viewProfile(); break;
       case 'sijil': html = locked ? viewPremium(locked) : viewCerts(); break;
       case 'kelas': html = locked ? viewPremium(locked) : viewClass(); break;
-      case 'admin': html = viewAdmin(params); break;
       case 'live': html = !window.LIVE ? viewHome() : window.LIVE.canHost() ? window.LIVE.hostView(params) : viewPremium(ROLE() === 'teacher' ? 'live' : 'liveteacher'); break;
       case 'premium': html = viewPremium(params.get('f') || ''); break;
       case 'main': html = locked ? viewPremium(locked) : parts[1] ? viewGame(parts[1], params) : viewGames(params); break;
@@ -2130,14 +2070,14 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
       if (!(await needPin())) return;
       const er = $('#rcptErr'), btn = f.querySelector('button[type=submit]'), file = f.file.files[0]; er.textContent = '';
       if (!file) { er.textContent = L('Pilih gambar resit dahulu.', 'Choose the receipt picture first.'); return; }
-      const role = ROLE(), opt = planOptions(role).find((o) => o.id === S.pkg) || planOptions(role)[1];
+      const role = ROLE(), opt = planOptions(role).find((o) => o.id === S.pkg) || planOptions(role)[1]; // apps = the chosen package
       btn.disabled = true; btn.textContent = L('Memproses…', 'Processing…');
       try {
         const img = await compressImage(file);
         btn.textContent = L('🤖 AI menyemak resit…', '🤖 AI is checking the receipt…');
         const ai = await Sync.aiReadReceipt(img, { amount: opt.amount.toFixed(2), payee: CFG.payee || '' });
         btn.textContent = L('Menghantar…', 'Sending…');
-        await Sync.submitReceipt({ pkg: opt.id, months: opt.months, amount: opt.amount, ref: (d.ref || '').trim(), receipt: img, ai });
+        await Sync.submitReceipt({ pkg: opt.id, apps: opt.apps, months: opt.months, amount: opt.amount, ref: (d.ref || '').trim(), receipt: img, ai });
         cachePlan(); S.myUpg = await Sync.myUpgrade(); confetti();
         toast(L('✅ Resit dihantar! Premium sementara diaktifkan.', '✅ Receipt sent! Temporary Premium is on.')); render();
       } catch (e2) { er.textContent = e2.message; btn.disabled = false; btn.textContent = '📨 ' + L('Hantar resit', 'Send receipt'); }
@@ -2173,8 +2113,6 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
       } catch (e2) { er.textContent = e2.message; S.cls.students = S.cls.students.filter((x) => x !== undefined); }
       return;
     }
-    if (f.id === 'admPilot') { const roles = {}; ['teacher', 'parent', 'student'].forEach((k) => { roles[k] = { n: Math.max(0, +d['n_' + k] || 0), max: d['max_' + k] === '' ? 30 : Math.max(0, +d['max_' + k]) }; });
-      try { await Sync.adminSetPilot({ max: +d.max || 0, open: !!d.open, count: Math.max(0, +d.count || 0), until: d.until ? new Date(d.until + 'T23:59:59').getTime() : null, roles }); toast('✅'); loadAdmin(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
     if (f.id === 'sfForm') { const Q = S.sfQuiz; if (!Q) return; const k = Q.qs[Q.i], ok = +String(d.ans).trim() === Q.n * k; if (ok) Q.ok++; Q.last = { ok, a: Q.n, b: k }; Q.i++; beep(ok); if (Q.i >= Q.qs.length) { S.p.xp += Q.ok * 3; Store.put(S.p); if (Q.ok === 10) { confetti(); award(0, L(`Hafal Sifir ${Q.n}`, `Knows the ${Q.n} times table`)); } } rerenderKeepScroll(); const i = $('#sfForm input'); if (i) i.focus(); return; }
     if (f.id === 'forgotForm') { const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = L('Menghantar…', 'Sending…'); await sendForgot(d.email.trim()); if (btn.isConnected) { btn.disabled = false; btn.textContent = '📧 ' + L('Hantar pautan set semula', 'Send reset link'); } return; }
     if (f.id === 'testForm') { const u = d.u && unitOf(+d.t, d.u) ? d.u : ''; const code = makeCode(+d.t, +d.n, !!d.kbat, d.kind, u); if (startTest(code, !!d.timer)) go('#/ujian/jalan'); }
@@ -2199,7 +2137,6 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
   });
 
   document.addEventListener('input', (e) => {
-    if (e.target.id === 'admQ') { S.admQ = e.target.value; clearTimeout(S.admQt); S.admQt = setTimeout(() => { rerenderKeepScroll(); const i = $('#admQ'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }, 250); return; }
     if (e.target.id === 'dobIn') {
       const v = e.target.value, box = $('#tahunDetect'); if (!box) return;
       if (!/^\d{4}/.test(v)) { box.textContent = ''; return; }
@@ -2289,7 +2226,6 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
     if (a === 'install') { openInstall(); return; }
     if (a === 'feedback') { openFeedback(); return; }
     if (a === 'lite') { const on = b.checked; document.documentElement.classList.toggle('lite', on); try { localStorage.setItem('mm_lite', on ? '1' : '0'); } catch (e) { /* */ } toast(on ? L('⚡ Mod Lancar dihidupkan', '⚡ Smooth mode on') : L('✨ Mod penuh', '✨ Full effects')); return; }
-    if (a === 'admrole') { S.admRole = b.dataset.r; rerenderKeepScroll(); return; }
     if (a === 'avatar') { openAvatar(); return; }
     if (a === 'avmode') { S.avD.mode = b.dataset.m; rerenderKeepScroll(); return; }
     if (a === 'avpart') { S.avD.c[b.dataset.k] = +b.dataset.v; window.SFX && SFX.pop && SFX.pop(); rerenderKeepScroll(); return; }
@@ -2337,12 +2273,6 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
     if (a === 'pcsv') { pantauCsv(); return; }
     if (a === 'preload') { S.pantauAt = 0; render(); return; }
     if (a === 'famtaskdel') { if (!(await needPin())) return; if (!(await ask(L('Padam kerja rumah ini?', 'Delete this homework?'), L('Padam', 'Delete')))) return; try { await Sync.familySaveTasks(pantauTasks().filter((k) => k.id !== b.dataset.id)); await loadFamily(); rerenderKeepScroll(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
-    if (a === 'admpilotsync') {
-      const A = S.adm || {}, users = A.users || [], P = A.pilot || {}, roles = {};
-      ['teacher', 'parent', 'student'].forEach((k) => { const r = (P.roles || {})[k] || {}; roles[k] = { n: users.filter((u) => u.pilot && u.role === k).length, max: r.max == null ? 30 : r.max }; });
-      try { await Sync.adminSetPilot({ count: users.filter((u) => u.pilot).length, roles }); toast('✅ ' + L('Kiraan diselaraskan', 'Counters matched')); loadAdmin(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); }
-      return;
-    }
     if (a === 'credclose') { S.cred = null; rerenderKeepScroll(); return; }
     if (a === 'credcopy') { try { await navigator.clipboard.writeText(b.dataset.t); toast('📋 ' + L('Disalin', 'Copied')); } catch (e2) { toast(L('Tidak dapat salin — sila tulis.', 'Could not copy — please write it down.')); } return; }
     if (a === 'famcred') { if (!(await needPin())) return; const id = b.dataset.id, cf = (S.coFams || []).find((f) => (f.students || []).includes(id)), mine = !cf; const c = await Sync.familyCreds(id, cf && cf.id), m = (cf ? cf.mem : S.famMem || {})[id] || {}; S.cred = c ? { ...c, uid: id, mine, name: c.name || m.name } : { id: m.lid, pw: '', name: m.name }; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
@@ -2372,9 +2302,8 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
     if (a === 'taskdel') { if (!(await ask(L('Padam tugasan ini?', 'Delete this homework?'), L('Padam', 'Delete')))) return; S.cls.tasks = (S.cls.tasks || []).filter((k) => k.id !== b.dataset.id); try { await Sync.saveClass(S.cls); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
     if (a === 'taskprint') { if (!PREM()) { go('#/premium?f=print'); return; } const g = genTest(b.dataset.code); if (g) printQuestions(L('Tugasan', 'Homework'), g.t, g.qs, { key: true, code: b.dataset.code, fmt: 'test' }); return; }
     if (a === 'pickpkg') { S.pkg = b.value; rerenderKeepScroll(); return; }
-    if (a === 'admok') { const r = (S.adm.reqs || []).find((x) => x.id === b.dataset.id); if (!r) return; if (!(await ask(L(`Luluskan <b>${esc(pkgName(r.pkg))}</b> (${money(r.amount || 0)}) untuk ${esc(r.email || '')}?`, `Approve <b>${esc(pkgName(r.pkg))}</b> (${money(r.amount || 0)}) for ${esc(r.email || '')}?`), L('Luluskan', 'Approve')))) return; try { const u = await Sync.adminApprove(r.id, r); toast('✅ Premium ' + L('hingga', 'until') + ' ' + fmtDate(u)); loadAdmin(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
-    if (a === 'admno') { if (!(await ask(L('Tolak resit ini? Premium sementara pengguna akan tamat.', 'Reject this receipt? The user\'s temporary Premium ends.'), L('Tolak', 'Reject')))) return; try { await Sync.adminReject(b.dataset.id); toast(L('Resit ditolak.', 'Receipt rejected.')); loadAdmin(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
-    if (a === 'admimg') { const r = (S.adm.reqs || []).find((x) => x.id === b.dataset.id); if (!r || !r.receipt) return; const d = document.createElement('div'); d.className = 'gover modal'; d.innerHTML = `<div class="gover-c rcpt-big"><img src="${r.receipt}" alt="resit"><div class="actions-row center"><button class="btn" data-n>${L('Tutup', 'Close')}</button></div></div>`; document.body.appendChild(d); d.querySelector('[data-n]').onclick = () => d.remove(); d.onclick = (ev) => { if (ev.target === d) d.remove(); }; return; }
+    if (a === 'pickapp') { S.pkgApps = b.value; rerenderKeepScroll(); return; }
+    if (a === 'joinapp') { try { await Sync.registerApp(); cachePlan(); toast('✅ ' + L('Didaftarkan untuk MateMagik Tahun 1–6', 'Signed up for MateMagik Year 1–6')); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
     if (a === 'signrole') { const f = $('#signupForm'), keep = f ? { email: f.email.value, pw: f.pw.value, pw2: f.pw2.value } : null; S.signRole = b.value; render(); const g = $('#signupForm'); if (g && keep) { g.email.value = keep.email; g.pw.value = keep.pw; g.pw2.value = keep.pw2; } return; }
     if (a === 'clscopy') { try { await navigator.clipboard.writeText(S.cls.code); toast(L('📋 Kod disalin', '📋 Code copied')); } catch { toast(S.cls.code); } return; }
     if (a === 'clsnewcode') { if (!(await ask(L('Buat kod kelas baharu? Kod lama tidak boleh digunakan lagi.', 'Make a new class code? The old code will stop working.')))) return; const old = S.cls.code; S.cls.code = newCode(); try { await Sync.saveClass(S.cls); await Sync.db.collection('classCodes').doc(old).delete().catch(() => {}); render(); } catch (e2) { S.cls.code = old; toast('⚠️ ' + esc(e2.message)); } return; }
@@ -2382,9 +2311,6 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
     if (a === 'clsno') { await Sync.dropRequest(b.dataset.id); S.clsReq = (S.clsReq || []).filter((x) => x.id !== b.dataset.id); render(); return; }
     if (a === 'clsrm') { const sid = b.dataset.id, nm = (((S.clsMembers || {})[sid] || {}).name) || ((S.cls.info || {})[sid] || {}).name || ''; if (!(await ask(L(`Keluarkan <b>${esc(nm)}</b> daripada kelas? Murid akan kehilangan Premium daripada kelas ini (kemajuannya tidak dipadam).`, `Remove <b>${esc(nm)}</b> from the class? The student loses Premium from this class (their progress is not deleted).`), L('Keluarkan', 'Remove')))) return; S.cls.students = S.cls.students.filter((x) => x !== sid); const inf = { ...(S.cls.info || {}) }; delete inf[sid]; S.cls.info = inf; try { await Sync.saveClass(S.cls); await Sync.dropMember(sid); toast(L('Murid dikeluarkan.', 'Student removed.')); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
     if (a === 'clsreload') { e.preventDefault(); S.cls = null; S.clsErr = null; render(); return; }
-    if (a === 'admreload') { loadAdmin(); return; }
-    if (a === 'admdel') { if (!(await ask(L('Padam item ini?', 'Delete this item?')))) return; try { await Sync.adminDel(b.dataset.col, b.dataset.id); loadAdmin(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
-    if (a === 'admfbdone') { try { await Sync.adminUpdate('feedback', b.dataset.id, { status: 'selesai' }); loadAdmin(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
     if (a === 'kidnext' || a === 'kidprev' || a === 'kidgo') { if (!S.kid) return; S.kid.i = a === 'kidgo' ? +b.dataset.i : S.kid.i + (a === 'kidnext' ? 1 : -1); S.kid.pick = null; if (speechOK()) speechSynthesis.cancel(); if (window.SFX) SFX.flip(); rerenderKeepScroll(); const el = $('#kidTop'); if (el && el.getBoundingClientRect().top < 60) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (a === 'kidsay') { const x = KIDS(+S.kid.key.split('-')[0], S.kid.key.split('-').slice(1).join('-'))[S.kid.i]; if (!x) return; speak(x.say + (x.try ? ' ' + x.try.q : '')); return; }
     if (a === 'kidpick') { const [tt, uid] = [+S.kid.key.split('-')[0], S.kid.key.split('-').slice(1).join('-')]; const x = KIDS(tt, uid)[S.kid.i]; if (!x || !x.try) return; S.kid.pick = +b.dataset.i; const ok = S.kid.pick === x.try.a; beep(ok); if (ok) { S.p.lessons = S.p.lessons || {}; if (!S.p.lessons[S.kid.key]) { S.p.lessons[S.kid.key] = Date.now(); S.p.xp += 15; Store.put(S.p); confetti(); } } rerenderKeepScroll(); return; }

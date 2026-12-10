@@ -21,7 +21,7 @@
     'auth/wrong-password': ['Kata laluan salah.', 'Wrong password.'],
     'auth/invalid-credential': ['E-mel / ID atau kata laluan salah.', 'Wrong email / ID or password.'],
     'auth/invalid-login-credentials': ['E-mel / ID atau kata laluan salah.', 'Wrong email / ID or password.'],
-    'auth/email-already-in-use': ['E-mel ini sudah didaftarkan. Sila log masuk.', 'This email is already registered. Please log in.'],
+    'auth/email-already-in-use': ['E-mel ini sudah didaftarkan (mungkin dalam app MateMagik yang lain). Sila log masuk dengan kata laluan yang sama.', 'This email is already registered (maybe in the other MateMagik app). Please log in with the same password.'],
     'auth/weak-password': ['Kata laluan mesti sekurang-kurangnya 6 aksara.', 'Password must be at least 6 characters.'],
     'auth/too-many-requests': ['Terlalu banyak cubaan. Cuba lagi sebentar.', 'Too many attempts. Try again shortly.'],
     'auth/network-request-failed': ['Tiada sambungan internet.', 'No internet connection.'],
@@ -136,6 +136,22 @@
     classes: [],         // classes the signed-in student belongs to
     plan: { premium: false, source: null },
     adminEmails() { return ((window.MM_CONFIG && window.MM_CONFIG.adminEmails) || []).map((x) => x.toLowerCase()); },
+    APP: 'rendah',
+    /** which app(s) a package covers: 'rendah' | 'menengah' | 'both' (missing = both, for older plans) */
+    covers(x) { return !x || x === 'both' || x === this.APP; },
+    /** has this account signed up for this app? (accounts made before per-app sign-up count for both) */
+    registered(a) { a = a || this.acct; return !a || a.offline || !Array.isArray(a.apps) || a.apps.includes(this.APP) || this.isAdmin(); },
+    async registerApp() { await this.init(); try { await this.udoc().update({ apps: firebase.firestore.FieldValue.arrayUnion(this.APP) }); } catch (e) { throw nice(e); } if (this.acct) this.acct.apps = [...new Set([...(this.acct.apps || []), this.APP])]; this.computePlan(); },
+    /** the apps this account's OWN plan (admin / pilot / paid / temporary) covers — for its class or family: 'both' | 'rendah' | 'menengah' | null */
+    ownApps(a) {
+      a = a || this.acct || {}; const now = Date.now(), s = new Set();
+      if (this.isAdmin() || (a.pilot && !(this.pilotMeta && this.pilotMeta.until && this.pilotMeta.until < now))) return 'both';
+      if (a.plan === 'premium' && (!a.planUntil || a.planUntil > now)) s.add(a.planApps || 'both');
+      if (a.tempUntil && a.tempUntil > now) s.add(a.tempApps || 'both');
+      if (s.has('both') || (s.has('rendah') && s.has('menengah'))) return 'both';
+      return s.size ? [...s][0] : null;
+    },
+    famPrem() { const x = this.ownApps(); return { premium: !!x, papps: x || 'both' }; },
     isAdmin() { return !!(this.user && this.adminEmails().includes((this.user.email || '').toLowerCase())); },
     udoc(uid) { return this.db.collection('users').doc(uid || this.user.uid); },
     pilotRef() { return this.db.collection('meta').doc('pilot'); },
@@ -175,12 +191,13 @@
           // try with a free pilot seat first; if the server refuses it (e.g. the seat limit in the rules differs),
           // save the account WITHOUT the pilot instead of silently losing the sign-up
           let noPilot = false;
+          if (!info.role && !(info.profiles || []).length) { try { const ps = await this.col().get(); info = { ...info, profiles: ps.docs.map((d) => d.id).slice(0, 5) }; } catch (e) { /* */ } }
           const mk = async () => this.db.runTransaction(async (tx) => {
             const pr = await tx.get(this.pilotRef());
             const pd = pr.exists ? pr.data() : { count: 0, max: 10, open: true };
             const role = info.role || 'parent', rr = (pd.roles || {})[role] || { n: 0, max: 30 }; // default: 30 pilot places per role
             const pilot = !noPilot && this.pilotLeft(pd, role) > 0;
-            const doc = { email, role: info.role || 'parent', name: info.name || '', school: info.school || '', ...(info.ptype ? { ptype: info.ptype } : {}), profiles: info.profiles || [], plan: 'free', planUntil: null, pilot, createdAt: Date.now(), consentAt: info.consent ? Date.now() : null };
+            const doc = { email, role: info.role || 'parent', name: info.name || '', school: info.school || '', ...(info.ptype ? { ptype: info.ptype } : {}), profiles: info.profiles || [], apps: [this.APP], plan: 'free', planUntil: null, pilot, createdAt: Date.now(), consentAt: info.consent ? Date.now() : null };
             tx.set(ref, doc);
             if (pilot) tx.set(this.pilotRef(), { ...pd, count: (pd.count || 0) + 1, max: pd.max || 10, open: pd.open !== false, roles: { ...(pd.roles || {}), [role]: { n: (rr.n || 0) + 1, max: rr.max == null ? 30 : rr.max } } });
             this._new = doc;
@@ -206,12 +223,13 @@
       const a = this.acct || {}, now = Date.now();
       let premium = false, source = null;
       if (this.isAdmin()) { premium = true; source = 'admin'; }
+      else if (!this.registered(a)) { /* not signed up for this app yet: Free until they sign up here */ }
       else if (a.pilot && !(this.pilotMeta && this.pilotMeta.until && this.pilotMeta.until < now)) { premium = true; source = 'pilot'; }
-      else if (a.plan === 'premium' && (!a.planUntil || a.planUntil > now)) { premium = true; source = 'premium'; }
-      else if (a.tempUntil && a.tempUntil > now) { premium = true; source = 'temp'; }
-      else if (this.classes.some((c) => c.premium)) { premium = true; source = 'class'; }
-      else if ((this.families || []).some((f) => f.premium)) { premium = true; source = 'family'; }
-      this.plan = { premium, source, role: a.role || 'parent', until: source === 'temp' ? a.tempUntil : source === 'pilot' ? ((this.pilotMeta && this.pilotMeta.until) || null) : (a.planUntil || null), pilotEnded: !!(a.pilot && this.pilotMeta && this.pilotMeta.until && this.pilotMeta.until < now) };
+      else if (a.plan === 'premium' && this.covers(a.planApps) && (!a.planUntil || a.planUntil > now)) { premium = true; source = 'premium'; }
+      else if (a.tempUntil && a.tempUntil > now && this.covers(a.tempApps)) { premium = true; source = 'temp'; }
+      else if (this.classes.some((c) => c.premium && this.covers(c.papps))) { premium = true; source = 'class'; }
+      else if ((this.families || []).some((f) => f.premium && this.covers(f.papps))) { premium = true; source = 'family'; }
+      this.plan = { premium, source, role: a.role || 'parent', until: source === 'temp' ? a.tempUntil : source === 'pilot' ? ((this.pilotMeta && this.pilotMeta.until) || null) : (a.planUntil || null), pilotEnded: !!(a.pilot && this.pilotMeta && this.pilotMeta.until && this.pilotMeta.until < now), apps: source === 'premium' ? (a.planApps || 'both') : source === 'temp' ? (a.tempApps || 'both') : premium ? 'both' : null, own: this.ownApps(a), registered: this.registered(a) };
       return this.plan;
     },
     profileLimit() { const r = (this.acct && this.acct.role) || 'parent'; return r === 'parent' ? 5 : 1; },
@@ -233,12 +251,12 @@
     async submitReceipt(x) {
       await this.init(); if (!this.user) throw new Error(L('Sila log masuk dahulu.', 'Please log in first.'));
       const now = Date.now(), giveTemp = !(this.acct && this.acct.tempUntil);
-      const req = { uid: this.user.uid, email: this.user.email, role: (this.acct && this.acct.role) || '', name: (this.acct && this.acct.name) || '', pkg: x.pkg, months: x.months, amount: x.amount, ref: x.ref || '', note: x.note || '', receipt: x.receipt, ai: x.ai || null, status: 'menunggu', at: now };
+      const req = { uid: this.user.uid, email: this.user.email, role: (this.acct && this.acct.role) || '', name: (this.acct && this.acct.name) || '', pkg: x.pkg, apps: x.apps || 'both', months: x.months, amount: x.amount, ref: x.ref || '', note: x.note || '', receipt: x.receipt, ai: x.ai || null, status: 'menunggu', at: now };
       const b = this.db.batch();
       b.set(this.db.collection('upgrades').doc(this.user.uid), req);
-      if (giveTemp) b.update(this.udoc(), { tempUntil: now + 7 * 864e5 });
+      if (giveTemp) b.update(this.udoc(), { tempUntil: now + 7 * 864e5, tempApps: req.apps });
       try { await b.commit(); } catch (e) { throw nice(e); }
-      if (giveTemp && this.acct) this.acct.tempUntil = now + 7 * 864e5;
+      if (giveTemp && this.acct) { this.acct.tempUntil = now + 7 * 864e5; this.acct.tempApps = req.apps; }
       this.computePlan();
       return req;
     },
@@ -297,9 +315,11 @@
         const start = Math.max(Date.now(), cur.plan === 'premium' && cur.planUntil ? cur.planUntil : 0);
         const days = (req.months || 1) >= 12 ? 365 : 31 * (req.months || 1);
         const until = start + days * 864e5;
-        await this.udoc(uid).update({ plan: 'premium', planUntil: until });
+        const apps = req.apps || 'both';
+        await this.udoc(uid).update({ plan: 'premium', planUntil: until, planApps: apps });
         await this.db.collection('upgrades').doc(uid).update({ status: 'lulus', decidedAt: Date.now(), until });
-        const c = await this.clsRef(uid).get(); if (c.exists) await this.clsRef(uid).update({ premium: true });
+        const c = await this.clsRef(uid).get(); if (c.exists) await this.clsRef(uid).update({ premium: true, papps: apps });
+        const fm = await this.famRef(uid).get().catch(() => null); if (fm && fm.exists) await this.famRef(uid).update({ premium: true, papps: apps }).catch(() => {});
         return until;
       } catch (e) { throw nice(e); }
     },
@@ -339,7 +359,7 @@
       if ((f.students || []).includes(who.uid)) throw new Error(L('Anak ini sudah disambung.', 'This child is already linked.'));
       if ((f.invites || []).includes(email)) throw new Error(L('Jemputan sudah dihantar — minta anak terima di app.', 'Invite already sent — ask your child to accept it in the app.'));
       if (kidsCount + (f.students || []).length + (f.invites || []).length >= 5) throw new Error(L('Had 5 anak telah dicapai.', 'The 5-child limit is reached.'));
-      const data = { parent: this.user.uid, parentEmail: this.user.email, parentName: (this.acct && this.acct.name) || '', premium: !!(this.plan && this.plan.premium && ['admin', 'pilot', 'premium', 'temp'].includes(this.plan.source)), students: f.students || [], invites: [...(f.invites || []), email], at: Date.now() };
+      const data = { parent: this.user.uid, parentEmail: this.user.email, parentName: (this.acct && this.acct.name) || '', ...this.famPrem(), students: f.students || [], invites: [...(f.invites || []), email], at: Date.now() };
       try { await this.famRef().set(data, { merge: true }); } catch (e) { throw nice(e); }
       return who;
     },
@@ -380,8 +400,8 @@
       if (!ID_RE.test(id)) return this.createIdAccount(id, pw, prof); // shows the ID message
       const f = (await this.myFamily()) || { students: [], invites: [] };
       if (kidsCount + (f.students || []).length + (f.invites || []).filter((x) => x !== email).length >= 5) throw new Error(L('Had 5 anak telah dicapai.', 'The 5-child limit is reached.'));
-      const prem = !!(this.plan && this.plan.premium && ['admin', 'pilot', 'premium', 'temp'].includes(this.plan.source));
-      try { await this.famRef().set({ parent: pUid, parentEmail: this.user.email, parentName: (this.acct && this.acct.name) || '', premium: prem, students: f.students || [], invites: [...new Set([...(f.invites || []), email])], at: Date.now() }, { merge: true }); } catch (e) { throw nice(e); }
+      const prem = this.famPrem();
+      try { await this.famRef().set({ parent: pUid, parentEmail: this.user.email, parentName: (this.acct && this.acct.name) || '', ...prem, students: f.students || [], invites: [...new Set([...(f.invites || []), email])], at: Date.now() }, { merge: true }); } catch (e) { throw nice(e); }
       let r;
       try {
         r = await this.createIdAccount(id, pw, prof, { parent: pUid }, async (uid, kDb) => {
@@ -451,8 +471,8 @@
       const f = (await this.myFamily()) || { students: [], invites: [] };
       if ((f.coparents || []).includes(who.uid)) throw new Error(L('Sudah disambung.', 'Already linked.'));
       if ((f.coparents || []).length + (f.coInvites || []).length >= 3) throw new Error(L('Had 3 penjaga tambahan.', 'Limit of 3 extra guardians.'));
-      const prem = !!(this.plan && this.plan.premium && ['admin', 'pilot', 'premium', 'temp'].includes(this.plan.source));
-      try { await this.famRef().set({ parent: this.user.uid, parentEmail: this.user.email, parentName: (this.acct && this.acct.name) || '', premium: f.premium ?? prem, students: f.students || [], invites: f.invites || [], coparents: f.coparents || [], coInvites: [...new Set([...(f.coInvites || []), email])], at: Date.now() }, { merge: true }); } catch (e) { throw nice(e); }
+      const prem = this.famPrem();
+      try { await this.famRef().set({ parent: this.user.uid, parentEmail: this.user.email, parentName: (this.acct && this.acct.name) || '', ...prem, students: f.students || [], invites: f.invites || [], coparents: f.coparents || [], coInvites: [...new Set([...(f.coInvites || []), email])], at: Date.now() }, { merge: true }); } catch (e) { throw nice(e); }
       return who;
     },
     async coCancel(email) { try { await this.famRef().update({ coInvites: firebase.firestore.FieldValue.arrayRemove(email) }); } catch (e) { throw nice(e); } },
@@ -481,13 +501,13 @@
       const f = await this.myFamily();
       try {
         if (f) await this.famRef().update({ tasks: tasks.slice(-20) });
-        else await this.famRef().set({ parent: this.user.uid, parentEmail: this.user.email, parentName: (this.acct && this.acct.name) || '', premium: false, students: [], invites: [], tasks: tasks.slice(-20), at: Date.now() });
+        else await this.famRef().set({ parent: this.user.uid, parentEmail: this.user.email, parentName: (this.acct && this.acct.name) || '', premium: false, papps: 'both', students: [], invites: [], tasks: tasks.slice(-20), at: Date.now() });
       } catch (e) { throw nice(e); }
     },
     async familyCreds(uid, pid) { await this.init(); try { const d = await this.famRef(pid).collection('creds').doc(uid).get(); return d.exists ? d.data() : null; } catch (e) { return null; } },
     async familyCancel(email) { try { await this.famRef().update({ invites: firebase.firestore.FieldValue.arrayRemove(email) }); } catch (e) { throw nice(e); } },
     async familyRemove(uid) { try { await this.famRef().update({ students: firebase.firestore.FieldValue.arrayRemove(uid) }); await this.famRef().collection('members').doc(uid).delete().catch(() => {}); await this.famRef().collection('creds').doc(uid).delete().catch(() => {}); } catch (e) { throw nice(e); } },
-    async familySyncPremium() { try { const f = await this.famRef().get(); if (f.exists) { const prem = !!(this.plan && this.plan.premium && ['admin', 'pilot', 'premium', 'temp'].includes(this.plan.source)); if (f.data().premium !== prem) await this.famRef().update({ premium: prem }); } } catch (e) { /* */ } },
+    async familySyncPremium() { try { const f = await this.famRef().get(); if (f.exists) { const x = this.famPrem(); if (f.data().premium !== x.premium || (f.data().papps || 'both') !== x.papps) await this.famRef().update(x); } } catch (e) { /* */ } },
     async setPin(hash) { await this.init(); try { await this.udoc(this.user.uid).update({ pinHash: hash || null }); if (this.acct) this.acct.pinHash = hash || null; } catch (e) { throw nice(e); } },
     async myInvites() { await this.init(); const em = (this.user && this.user.email || '').toLowerCase(); if (!em) return []; try { const q = await this.db.collection('families').where('invites', 'array-contains', em).get(); return q.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { return []; } },
     async acceptInvite(pid) { const em = this.user.email.toLowerCase(); try { await this.famRef(pid).update({ students: firebase.firestore.FieldValue.arrayUnion(this.user.uid), invites: firebase.firestore.FieldValue.arrayRemove(em) }); await this.loadClasses(); this.computePlan(); } catch (e) { throw nice(e); } },
@@ -497,7 +517,7 @@
     async myClass() { await this.init(); try { const d = await this.clsRef().get(); return d.exists ? { id: d.id, ...d.data() } : null; } catch (e) { throw nice(e); } },
     async saveClass(c) {
       await this.init();
-      const data = { teacher: this.user.uid, teacherName: c.teacherName || '', name: c.name || 'Kelas', tahun: c.tahun || 4, code: c.code, students: c.students || [], info: c.info || {}, premium: !!this.plan.premium, tasks: (c.tasks || []).slice(-12), updatedAt: Date.now() };
+      const data = { teacher: this.user.uid, teacherName: c.teacherName || '', name: c.name || 'Kelas', tahun: c.tahun || 4, code: c.code, students: c.students || [], info: c.info || {}, ...this.famPrem(), tasks: (c.tasks || []).slice(-12), updatedAt: Date.now() };
       try {
         await this.clsRef().set(data);
         await this.db.collection('classCodes').doc(c.code).set({ cls: this.user.uid, name: data.name, teacherName: data.teacherName });
@@ -534,20 +554,36 @@
       const tm = this.timeOf(p);
       return { lid: lid || null, tw: tm.w, tt: tm.all, qn: Object.values(p.units || {}).reduce((a, u) => a + (u.n || 0), 0), name: p.name, streak: (p.streak && p.streak.count) || 0, av: p.avatar || null, fr: (this.plan && this.plan.premium && p.frame) || '', tahun: p.tahun, xp: p.xp || 0, units, tests: (p.tests || []).slice(0, 8).map((t) => ({ d: t.date, c: t.code, s: Math.round(((t.marks ?? t.score) / (t.maxMarks || t.n)) * 100) })), stickers: Object.keys(p.stickers || {}).length, updatedAt: Date.now() };
     },
-    pushSummary(p) {
+    pushSummary(p, now) {
       if (!this.user || (!this.classes.length && !(this.families || []).length) || !p) return;
+      if (!now) { const t = Date.now(), last = (this._sumAt = this._sumAt || {})[p.id] || 0; this._sumT = this._sumT || {}; clearTimeout(this._sumT[p.id]);
+        if (t - last < 180000) { this._sumT[p.id] = setTimeout(() => this.pushSummary(p, true), 180000 - (t - last)); return; } } // dashboard summary: at most every 3 minutes
+      (this._sumAt = this._sumAt || {})[p.id] = Date.now();
       const sum = this.summaryOf(p, isIdEmail(this.user.email) ? this.user.email.split('@')[0] : null);
       this.classes.forEach((c) => this.clsRef(c.id).collection('members').doc(this.user.uid).set(sum).catch(() => {}));
       (this.families || []).forEach((f) => this.famRef(f.id).collection('members').doc(this.user.uid).set(sum).catch(() => {}));
     },
     // ---- admin ----
     async adminUsers() { await this.init(); try { const q = await this.db.collection('users').orderBy('createdAt', 'desc').limit(300).get(); return q.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { throw nice(e); } },
-    async adminSetPlan(uid, plan, until, pilot) {
+    async adminSetPlan(uid, plan, until, pilot, apps) {
       await this.init();
       try {
-        await this.udoc(uid).update({ plan, planUntil: until || null, pilot: !!pilot });
-        const c = await this.clsRef(uid).get(); if (c.exists) await this.clsRef(uid).update({ premium: plan === 'premium' || !!pilot });
+        const papps = pilot ? 'both' : apps || 'both', prem = plan === 'premium' || !!pilot;
+        await this.udoc(uid).update({ plan, planUntil: until || null, pilot: !!pilot, planApps: plan === 'premium' ? papps : null, ...(prem ? {} : { tempUntil: null }) });
+        const c = await this.clsRef(uid).get(); if (c.exists) await this.clsRef(uid).update({ premium: prem, papps });
+        const fm = await this.famRef(uid).get().catch(() => null); if (fm && fm.exists) await this.famRef(uid).update({ premium: prem, papps }).catch(() => {});
       } catch (e) { throw nice(e); }
+    },
+    /** sign-ins whose account record was never saved (e.g. the sign-up was refused by older rules): progress exists, the account does not */
+    async adminOrphans(knownIds) {
+      await this.init(); const known = new Set(knownIds || []), out = {};
+      for (const g of ['profiles', 'menengah']) {
+        try {
+          const q = await this.db.collectionGroup(g).limit(800).get();
+          q.docs.forEach((d) => { const u = d.ref.parent.parent; if (!u || u.parent.id !== 'users' || known.has(u.id)) return; const x = out[u.id] = out[u.id] || { id: u.id, names: [], apps: new Set(), at: 0 }; const p = (d.data() || {}).profile || {}; if (p.name) x.names.push(p.name); x.apps.add(g === 'profiles' ? 'rendah' : 'menengah'); x.at = Math.max(x.at, (d.data() || {}).updatedAt || 0); });
+        } catch (e) { console.warn('orphans', g, e); }
+      }
+      return Object.values(out).map((x) => ({ ...x, apps: [...x.apps] })).sort((a, b) => b.at - a.at);
     },
     async adminSetPilot(x) { await this.init(); try { await this.pilotRef().set(x, { merge: true }); } catch (e) { throw nice(e); } },
     async adminClasses() { await this.init(); try { const q = await this.db.collection('classes').get(); return q.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { return []; } },

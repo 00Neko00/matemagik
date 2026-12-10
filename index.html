@@ -14,6 +14,8 @@
     // Old links & installed web app → the app now lives in /rendah/
     (function () {
       var h = location.hash, standalone = window.matchMedia && matchMedia('(display-mode: standalone)').matches;
+      addEventListener('hashchange', function () { if (/^#\/admin/.test(location.hash) && !window.MM_ADMIN) location.reload(); });
+      if (/^#\/admin/.test(h)) { window.MM_ADMIN = true; return; } // the admin page for both apps lives here
       if (/^#\/[a-z]/i.test(h) || standalone) location.replace('rendah/' + (h || ''));
     })();
   </script>
@@ -123,6 +125,7 @@
     <section id="harga" class="sec">
       <h2 data-en="Simple, affordable pricing">Harga mudah & mampu milik</h2>
       <p class="sub" data-en="Start free. Upgrade when you're ready. Pay yearly and get <b>1 month free</b>.">Mula percuma. Naik taraf bila bersedia. Bayar tahunan, dapat <b>1 bulan percuma</b>.</p>
+      <div class="period pkgsw" role="group"><button data-a="rendah" class="on" data-en="🧒 Year 1–6">🧒 Tahun 1–6</button><button data-a="menengah" data-en="🎓 Form 1–5">🎓 Tingkatan 1–5</button><button data-a="both" data-en="🧒🎓 Both 💰">🧒🎓 Kedua-dua 💰</button></div>
       <div class="period" role="group"><button data-p="m" data-en="Monthly">Bulanan</button><button data-p="y" class="on" data-en="Yearly 🎁">Tahunan 🎁</button></div>
       <div class="plans" id="plans"></div>
       <p class="paynote" data-en="💳 Pay by online transfer / DuitNow, then upload the receipt in the app — <b>Premium starts at once for 7 days</b> while we confirm. FPX & e-wallet payment is coming soon.">💳 Bayar melalui pindahan dalam talian / DuitNow, kemudian muat naik resit dalam app — <b>Premium bermula serta-merta selama 7 hari</b> sementara kami sahkan. Bayaran FPX & e-dompet akan datang.</p>
@@ -180,6 +183,7 @@
         <details><summary data-en="Can Dad and Mum both use it?">Bolehkah Ayah dan Ibu sama-sama guna?</summary><p data-en="Yes — with one family account. Log in with the same e-mail on both phones and choose “Dad” or “Mum” on each phone. Each of you can also play as yourselves.">Boleh — dengan satu akaun keluarga. Log masuk dengan e-mel yang sama di kedua-dua telefon dan pilih “Ayah” atau “Ibu” di setiap telefon. Anda berdua juga boleh bermain sebagai diri sendiri.</p></details>
         <details><summary data-en="How do I see how long my child studies?">Bagaimana saya tahu berapa lama anak belajar?</summary><p data-en="Open 📊 Monitor on the parent page: minutes today and this week (a bar per day), stars, average score, weak topics, tests and homework. Time only counts while the app is open and being used.">Buka 📊 Pantau di halaman ibu bapa: minit hari ini & minggu ini (satu bar setiap hari), bintang, purata markah, topik lemah, ujian dan kerja rumah. Masa dikira hanya semasa app dibuka dan digunakan.</p></details>
         <details><summary data-en="My child forgot the password?">Anak lupa kata laluan?</summary><p data-en="Your child taps “Forgot password” and types their ID. You see an alert on the parent page and can set a new password in one tap (teachers can do the same for their class).">Anak tekan “Lupa kata laluan” dan taip ID mereka. Anda nampak amaran di halaman ibu bapa dan boleh tetapkan kata laluan baharu sekali tekan (guru juga boleh untuk kelas mereka).</p></details>
+        <details><summary data-en="Does one plan cover Year 1–6 and Form 1–5?">Adakah satu pelan meliputi Tahun 1–6 dan Tingkatan 1–5?</summary><p data-en="Choose the package you need: <b>Year 1–6</b>, <b>Form 1–5</b>, or <b>Year 1–6 + Form 1–5</b> (cheaper than buying both). One login works in both apps — sign up once in each app (free), then Premium follows your package.">Pilih pakej yang anda perlukan: <b>Tahun 1–6</b>, <b>Tingkatan 1–5</b>, atau <b>Tahun 1–6 + Tingkatan 1–5</b> (lebih jimat daripada beli kedua-duanya). Satu log masuk untuk kedua-dua app — daftar sekali dalam setiap app (percuma), kemudian Premium mengikut pakej anda.</p></details>
         <details><summary data-en="Does the teacher plan cover my students?">Adakah pelan guru meliputi murid saya?</summary><p data-en="Yes. Up to 30 students in your class get Premium while your plan is active. You can make login IDs for students without e-mail, monitor each student and print or download a class report.">Ya. Hingga 30 murid dalam kelas anda mendapat Premium selagi pelan anda aktif. Anda boleh buat ID log masuk untuk murid tanpa e-mel, memantau setiap murid dan mencetak atau memuat turun laporan kelas.</p></details>
         <details><summary data-en="Is it on iPhone?">Adakah ada untuk iPhone?</summary><p data-en="Open MateMagik in Safari and tap Share → “Add to Home Screen”. It works like an app. Android users can install the APK.">Buka MateMagik dalam Safari dan tekan Kongsi → “Add to Home Screen”. Ia berfungsi seperti app. Pengguna Android boleh pasang APK.</p></details>
         <details><summary data-en="Can I cancel?">Bolehkah saya berhenti langgan?</summary><p data-en="There is no automatic renewal — your plan simply ends on its date unless you renew. Your progress stays on the free plan.">Tiada pembaharuan automatik — pelan anda tamat pada tarikhnya kecuali anda memperbaharui. Kemajuan anda kekal dalam pelan percuma.</p></details>
@@ -215,6 +219,6 @@
   </footer>
 
   <script src="rendah/config.js"></script>
-  <script src="site.js"></script>
+  <script>document.write(window.MM_ADMIN ? '<script src="admin.js"><\/script>' : '<script src="site.js"><\/script>');</script>
 </body>
 </html>

@@ -12,6 +12,14 @@ service cloud.firestore {
         || u.get('tempUntil', 0) > request.time.toMillis()
         || (u.get('plan', 'free') == 'premium' && (u.get('planUntil', null) == null || u.get('planUntil', 0) > request.time.toMillis()));
     }
+    // which app(s) a class / family Premium covers must match the owner's own plan ('rendah' | 'menengah' | 'both')
+    function appsOk(u, a) {
+      return a in ['rendah', 'menengah', 'both'] && (u.get('pilot', false) == true
+        || (u.get('plan', 'free') == 'premium' && (a == u.get('planApps', 'both') || u.get('planApps', 'both') == 'both'))
+        || (u.get('tempUntil', 0) > request.time.toMillis() && (a == u.get('tempApps', 'both') || u.get('tempApps', 'both') == 'both'))
+        || (a == 'both' && u.get('plan', 'free') == 'premium' && u.get('tempUntil', 0) > request.time.toMillis()
+            && [u.get('planApps', 'both'), u.get('tempApps', 'both')].toSet() == ['rendah', 'menengah'].toSet()));
+    }
     function isCoParent(pid) {
       return signedIn() && exists(/databases/$(db)/documents/families/$(pid))
         && me() in get(/databases/$(db)/documents/families/$(pid)).data.get('coparents', []);
@@ -118,6 +126,9 @@ service cloud.firestore {
         && request.resource.data.role in ['parent', 'student', 'teacher']
         && request.resource.data.get('plan', 'free') == 'free'
         && request.resource.data.get('planUntil', null) == null
+        && request.resource.data.get('tempUntil', null) == null
+        && request.resource.data.get('planApps', null) == null && request.resource.data.get('tempApps', null) == null
+        && request.resource.data.get('apps', []) is list
         && request.resource.data.profiles.size() <= limitFor(request.resource.data.role)
         && (request.resource.data.get('pilot', false) == false || pilotClaimOk(request.resource.data.role));
       allow update: if isAdmin() || (signedIn() && me() == uid
@@ -126,14 +137,17 @@ service cloud.firestore {
         && request.resource.data.get('plan', 'free') == resource.data.get('plan', 'free')
         && request.resource.data.get('planUntil', null) == resource.data.get('planUntil', null)
         && request.resource.data.get('pilot', false) == resource.data.get('pilot', false)
-        && (request.resource.data.get('tempUntil', null) == resource.data.get('tempUntil', null)
+        && request.resource.data.get('planApps', null) == resource.data.get('planApps', null)
+        && ((request.resource.data.get('tempUntil', null) == resource.data.get('tempUntil', null)
+             && request.resource.data.get('tempApps', null) == resource.data.get('tempApps', null))
             // 7-day temporary Premium, once, only together with a new payment receipt
             || (resource.data.get('tempUntil', null) == null
                 && request.resource.data.tempUntil is int
                 && request.resource.data.tempUntil <= request.time.toMillis() + 8 * 86400000
                 && getAfter(/databases/$(db)/documents/upgrades/$(uid)).data.get('status', '') == 'menunggu'
                 && getAfter(/databases/$(db)/documents/upgrades/$(uid)).data.get('receipt', '') is string
-                && getAfter(/databases/$(db)/documents/upgrades/$(uid)).data.get('receipt', '').size() > 2000)));
+                && getAfter(/databases/$(db)/documents/upgrades/$(uid)).data.get('receipt', '').size() > 2000
+                && request.resource.data.get('tempApps', 'both') == getAfter(/databases/$(db)/documents/upgrades/$(uid)).data.get('apps', 'both'))));
       allow delete: if signedIn() && (me() == uid || isAdmin());
 
       // MateMagik Menengah (Form 1–5) saves its own student profiles here
@@ -164,11 +178,13 @@ service cloud.firestore {
       allow create: if signedIn() && me() == tid && userOf(tid).role == 'teacher' && premiumOf(userOf(tid))
         && request.resource.data.teacher == tid
         && request.resource.data.students.size() <= 30
-        && request.resource.data.premium == true;
+        && request.resource.data.premium == true
+        && appsOk(userOf(tid), request.resource.data.get('papps', 'both'));
       allow update: if isAdmin() || (signedIn() && me() == tid
         && request.resource.data.teacher == tid
         && request.resource.data.students.size() <= 30
         && request.resource.data.premium == premiumOf(userOf(tid))
+        && (request.resource.data.premium == false || appsOk(userOf(tid), request.resource.data.get('papps', 'both')))
         && (premiumOf(userOf(tid)) || request.resource.data.students.size() <= resource.data.students.size()));
       allow delete: if signedIn() && (me() == tid || isAdmin());
 
@@ -195,7 +211,7 @@ service cloud.firestore {
       function famOk(d) {
         return d.parent == pid && d.students is list && d.invites is list
           && d.students.size() + d.invites.size() + userOf(pid).get('profiles', []).size() <= 7
-          && (d.premium == false || premiumOf(userOf(pid)) || isAdmin());
+          && (d.premium == false || isAdmin() || (premiumOf(userOf(pid)) && appsOk(userOf(pid), d.get('papps', 'both'))));
       }
       allow read: if signedIn() && (me() == pid || me() in resource.data.students || myEmail() in resource.data.invites
                                    || me() in resource.data.get('coparents', []) || myEmail() in resource.data.get('coInvites', []) || isAdmin());
@@ -252,6 +268,9 @@ service cloud.firestore {
       allow get, delete: if signedIn();
       allow list: if false;
     }
+
+    match /{path=**}/profiles/{pid} { allow read: if isAdmin(); }
+    match /{path=**}/menengah/{pid} { allow read: if isAdmin(); }
 
     match /classCodes/{code} {
       allow get: if signedIn();

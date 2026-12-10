@@ -2,7 +2,7 @@
 (function () {
   const CFG = window.MM_CONFIG || {}, $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
   let lang = 'ms'; try { lang = localStorage.getItem('mm_lang') === 'en' ? 'en' : 'ms'; } catch (e) { /* */ }
-  let period = 'y';
+  let period = 'y', pkgApps = 'rendah';
   const L = (ms, en) => (lang === 'en' ? en : ms);
   const money = (n) => 'RM' + Number(n).toFixed(2);
 
@@ -13,15 +13,17 @@
     renderPlans(); renderContact();
   }
   function renderPlans() {
-    const P = CFG.plans || { parent: 12.9, student: 7.9, teacher: 24.9 }, pay = CFG.yearPayMonths || 11, y = period === 'y';
+    const P0 = CFG.plans || { parent: 12.9, student: 7.9, teacher: 24.9 }, pay = CFG.yearPayMonths || 11, y = period === 'y';
+    const P = pkgApps === 'menengah' ? { ...P0, ...(CFG.plansMenengah || {}) } : pkgApps === 'both' ? { ...P0, ...(CFG.plansBoth || {}) } : P0;
+    const pkgN = { rendah: L('Tahun 1–6', 'Year 1–6'), menengah: L('Tingkatan 1–5', 'Form 1–5'), both: L('Tahun 1–6 + Tingkatan 1–5', 'Year 1–6 + Form 1–5') }[pkgApps];
     const plan = (id, icon, name, who, perks, pop) => {
       const m = P[id], yr = Math.round(m * pay * 100) / 100;
       return `<div class="plan ${pop ? 'pop' : ''}">${pop ? `<span class="badge">${L('Paling popular', 'Most popular')}</span>` : ''}
         <div class="pi">${icon}</div><h3>${name}</h3><p class="pwho">${who}</p>
         <div class="price">${y ? money(yr) : money(m)}<small>/${y ? L('tahun', 'year') : L('bulan', 'month')}</small></div>
         <p class="per">${y ? `${L('Bersamaan', 'Just')} ${money(yr / 12)}/${L('bulan', 'month')} · 🎁 ${L('jimat', 'save')} ${money(m * 12 - yr)}` : `${L('atau', 'or')} ${money(yr)}/${L('tahun', 'year')} ${L('(1 bulan percuma)', '(1 month free)')}`}</p>
-        <ul>${perks.map((x) => `<li>${x}</li>`).join('')}</ul>
-        <a class="btn ${pop ? 'primary' : ''}" href="rendah/#/langgan?pkg=${id}-${y ? 'y' : 'm'}">${L('Langgan', 'Subscribe')} ${name}</a></div>`;
+        <ul><li>📚 <b>${pkgN}</b></li>${perks.map((x) => `<li>${x}</li>`).join('')}</ul>
+        <a class="btn ${pop ? 'primary' : ''}" href="rendah/#/langgan?pkg=${id}-${y ? 'y' : 'm'}&app=${pkgApps}">${L('Langgan', 'Subscribe')} ${name}</a></div>`;
     };
     $('#plans').innerHTML = `
       <div class="plan free"><div class="pi">🆓</div><h3>${L('Percuma', 'Free')}</h3><p class="pwho">${L('Untuk semua', 'For everyone')}</p>
@@ -31,7 +33,8 @@
       ${plan('student', '🎒', L('Murid', 'Student'), L('1 akaun murid', '1 student account'), [L('Semua ciri Premium', 'All Premium features'), L('Latihan tanpa had', 'Unlimited practice'), L('Ujian, KBAT & 20 permainan', 'Tests, HOTS & 20 games'), L('Bingkai & sijil', 'Frames & certificates')])}
       ${plan('parent', '👨‍👩‍👧', L('Ibu bapa', 'Parent'), L('Hingga 5 anak', 'Up to 5 children'), [L('Premium untuk 5 anak + Ayah & Ibu', 'Premium for 5 children + Dad & Mum'), L('📊 Pantau masa & kemajuan', '📊 Monitor time & progress'), L('ID anak tanpa e-mel & kunci PIN', 'Child IDs without e-mail & PIN lock'), L('Kerja rumah & lembaran kerja', 'Homework & worksheets')], true)}
       ${plan('teacher', '👩‍🏫', L('Guru', 'Teacher'), L('Kelas 30 murid', 'Class of 30'), [L('30 murid dapat Premium', '30 students get Premium'), L('ID murid tanpa e-mel', 'Student IDs without e-mail'), L('📊 Pantau & laporan kelas (PDF/Excel)', '📊 Monitor & class report (PDF/Excel)'), L('Kerja rumah, Kuiz Langsung & sijil AI', 'Homework, Live Quiz & AI certificates')])}`;
-    $$('.period button').forEach((b) => b.classList.toggle('on', b.dataset.p === period));
+    $$('.period button[data-p]').forEach((b) => b.classList.toggle('on', b.dataset.p === period));
+    $$('.period button[data-a]').forEach((b) => b.classList.toggle('on', b.dataset.a === pkgApps));
   }
   function renderContact() {
     const em = CFG.contactEmail || '', wa = String(CFG.whatsapp || '').replace(/\D/g, '');
@@ -45,7 +48,7 @@
   $('#lang').onclick = () => { lang = lang === 'en' ? 'ms' : 'en'; try { localStorage.setItem('mm_lang', lang); } catch (e) { /* */ } applyLang(); };
   $('#burger').onclick = () => document.body.classList.toggle('menu');
   $$('#links a').forEach((a) => (a.onclick = () => document.body.classList.remove('menu')));
-  document.addEventListener('click', (e) => { const b = e.target.closest('.period button'); if (b) { period = b.dataset.p; renderPlans(); } });
+  document.addEventListener('click', (e) => { const b = e.target.closest('.period button'); if (b) { if (b.dataset.a) pkgApps = b.dataset.a; else period = b.dataset.p; renderPlans(); } });
   $('#cform').onsubmit = (e) => {
     e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
     const body = `${d.m}\n\n— ${d.n} (${d.r})`;

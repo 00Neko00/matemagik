@@ -21,7 +21,7 @@
     'auth/wrong-password': ['Kata laluan salah.', 'Wrong password.'],
     'auth/invalid-credential': ['E-mel / ID atau kata laluan salah.', 'Wrong email / ID or password.'],
     'auth/invalid-login-credentials': ['E-mel atau kata laluan salah.', 'Wrong email or password.'],
-    'auth/email-already-in-use': ['E-mel ini sudah didaftarkan. Sila log masuk.', 'This email is already registered. Please log in.'],
+    'auth/email-already-in-use': ['E-mel ini sudah didaftarkan (mungkin dalam app MateMagik yang lain). Sila log masuk dengan kata laluan yang sama.', 'This email is already registered (maybe in the other MateMagik app). Please log in with the same password.'],
     'auth/weak-password': ['Kata laluan mesti sekurang-kurangnya 6 aksara.', 'Password must be at least 6 characters.'],
     'auth/too-many-requests': ['Terlalu banyak cubaan. Cuba lagi sebentar.', 'Too many attempts. Try again shortly.'],
     'auth/network-request-failed': ['Tiada sambungan internet.', 'No internet connection.'],
@@ -113,8 +113,11 @@
       const best = ch.map(([, u]) => u.best || 0), avg = best.length ? Math.round(best.reduce((a, b) => a + b, 0) / best.length) : null;
       return { name: p.name, form: p.form, xp: p.xp || 0, tw: tm.w, tt: tm.all, qn: p.qTotal || 0, ch: ch.length, avg, tests: (p.tests || []).slice(0, 6).map((t) => ({ d: t.date, s: t.n ? Math.round(((t.marks ?? t.score) / (t.maxMarks || t.n)) * 100) : 0 })), at: Date.now() };
     },
-    pushSummary(p) {
+    pushSummary(p, now) {
       if (!this.user || !p || p.kind === 'parent' || (!this.classes.length && !(this.families || []).length)) return;
+      if (!now) { const t = Date.now(), last = (this._sumAt = this._sumAt || {})[p.id] || 0; this._sumT = this._sumT || {}; clearTimeout(this._sumT[p.id]);
+        if (t - last < 180000) { this._sumT[p.id] = setTimeout(() => this.pushSummary(p, true), 180000 - (t - last)); return; } } // dashboard summary: at most every 3 minutes
+      (this._sumAt = this._sumAt || {})[p.id] = Date.now();
       const mm = this.summaryOf(p), uid = this.user.uid;
       (this.families || []).forEach((f) => this.db.collection('families').doc(f.id).collection('members').doc(uid).set({ mm }, { merge: true }).catch(() => {}));
       this.classes.forEach((c) => this.db.collection('classes').doc(c.id).collection('members').doc(uid).set({ mm }, { merge: true }).catch(() => {}));
@@ -145,6 +148,22 @@
     // ---------- shared account (same users/{uid} document as MateMagik Tahun 1–6) ----------
     acct: null, classes: [], plan: { premium: false, source: null },
     adminEmails() { return ((window.MM_CONFIG && window.MM_CONFIG.adminEmails) || []).map((x) => x.toLowerCase()); },
+    APP: 'menengah',
+    /** which app(s) a package covers: 'rendah' | 'menengah' | 'both' (missing = both, for older plans) */
+    covers(x) { return !x || x === 'both' || x === this.APP; },
+    /** has this account signed up for this app? (accounts made before per-app sign-up count for both) */
+    registered(a) { a = a || this.acct; return !a || a.offline || !Array.isArray(a.apps) || a.apps.includes(this.APP) || this.isAdmin(); },
+    async registerApp() { await this.init(); try { await this.udoc().update({ apps: firebase.firestore.FieldValue.arrayUnion(this.APP) }); } catch (e) { throw nice(e); } if (this.acct) this.acct.apps = [...new Set([...(this.acct.apps || []), this.APP])]; this.computePlan(); },
+    /** the apps this account's OWN plan (admin / pilot / paid / temporary) covers — for its class or family: 'both' | 'rendah' | 'menengah' | null */
+    ownApps(a) {
+      a = a || this.acct || {}; const now = Date.now(), s = new Set();
+      if (this.isAdmin() || (a.pilot && !(this.pilotMeta && this.pilotMeta.until && this.pilotMeta.until < now))) return 'both';
+      if (a.plan === 'premium' && (!a.planUntil || a.planUntil > now)) s.add(a.planApps || 'both');
+      if (a.tempUntil && a.tempUntil > now) s.add(a.tempApps || 'both');
+      if (s.has('both') || (s.has('rendah') && s.has('menengah'))) return 'both';
+      return s.size ? [...s][0] : null;
+    },
+    famPrem() { const x = this.ownApps(); return { premium: !!x, papps: x || 'both' }; },
     isAdmin() { return !!(this.user && this.adminEmails().includes((this.user.email || '').toLowerCase())); },
     udoc(uid) { return this.db.collection('users').doc(uid || this.user.uid); },
     pilotRef() { return this.db.collection('meta').doc('pilot'); },
@@ -185,7 +204,7 @@
             const pd = pr.exists ? pr.data() : { count: 0, max: 10, open: true };
             const role = info.role || 'student', rr = (pd.roles || {})[role] || { n: 0, max: 30 }; // default: 30 pilot places per role
             const pilot = !noPilot && this.pilotLeft(pd, role) > 0;
-            const doc = { email, role: info.role || 'student', name: info.name || '', school: info.school || '', ...(info.ptype ? { ptype: info.ptype } : {}), profiles: [], plan: 'free', planUntil: null, pilot, createdAt: Date.now(), consentAt: info.consent ? Date.now() : null };
+            const doc = { email, role: info.role || 'student', name: info.name || '', school: info.school || '', ...(info.ptype ? { ptype: info.ptype } : {}), profiles: [], apps: [this.APP], plan: 'free', planUntil: null, pilot, createdAt: Date.now(), consentAt: info.consent ? Date.now() : null };
             tx.set(ref, doc);
             if (pilot) tx.set(this.pilotRef(), { ...pd, count: (pd.count || 0) + 1, max: pd.max || 10, open: pd.open !== false, roles: { ...(pd.roles || {}), [role]: { n: (rr.n || 0) + 1, max: rr.max == null ? 30 : rr.max } } });
             this._new = doc;
@@ -210,11 +229,13 @@
       const a = this.acct || {}, now = Date.now();
       let premium = false, source = null;
       if (this.isAdmin()) { premium = true; source = 'admin'; }
+      else if (!this.registered(a)) { /* not signed up for this app yet: Free until they sign up here */ }
       else if (a.pilot && !(this.pilotMeta && this.pilotMeta.until && this.pilotMeta.until < now)) { premium = true; source = 'pilot'; }
-      else if (a.plan === 'premium' && (!a.planUntil || a.planUntil > now)) { premium = true; source = 'premium'; }
-      else if (a.tempUntil && a.tempUntil > now) { premium = true; source = 'temp'; }
-      else if (this.classes.some((c) => c.premium)) { premium = true; source = 'class'; }
-      this.plan = { premium, source, role: a.role || 'student', until: source === 'temp' ? a.tempUntil : source === 'pilot' ? ((this.pilotMeta && this.pilotMeta.until) || null) : (a.planUntil || null), pilotEnded: !!(a.pilot && this.pilotMeta && this.pilotMeta.until && this.pilotMeta.until < now) };
+      else if (a.plan === 'premium' && this.covers(a.planApps) && (!a.planUntil || a.planUntil > now)) { premium = true; source = 'premium'; }
+      else if (a.tempUntil && a.tempUntil > now && this.covers(a.tempApps)) { premium = true; source = 'temp'; }
+      else if (this.classes.some((c) => c.premium && this.covers(c.papps))) { premium = true; source = 'class'; }
+      else if ((this.families || []).some((f) => f.premium && this.covers(f.papps))) { premium = true; source = 'family'; }
+      this.plan = { premium, source, role: a.role || 'student', until: source === 'temp' ? a.tempUntil : source === 'pilot' ? ((this.pilotMeta && this.pilotMeta.until) || null) : (a.planUntil || null), pilotEnded: !!(a.pilot && this.pilotMeta && this.pilotMeta.until && this.pilotMeta.until < now), apps: source === 'premium' ? (a.planApps || 'both') : source === 'temp' ? (a.tempApps || 'both') : premium ? 'both' : null, own: this.ownApps(a), registered: this.registered(a) };
       return this.plan;
     },
     profileLimit() { const r = (this.acct && this.acct.role) || 'student'; return r === 'parent' ? 5 : 1; },

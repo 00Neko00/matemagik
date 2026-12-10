@@ -9,6 +9,8 @@ Satu akaun e-mel boleh dipakai dalam kedua-dua app. Data disimpan berasingan:
 | Tingkatan 1–5 | `users/{uid}/menengah/{pid}` |
 
 ## Satu langkah sahaja: kemas kini Rules Firestore
+> **Kemas kini:** MateMagik (Tahun 1–6) kini menggunakan fail `firestore.rules` di akar repo, yang sudah termasuk peraturan untuk Menengah. Gunakan fail itu, bukan peraturan di bawah.
+
 Firebase Console → **Firestore Database → Rules** → gantikan dengan peraturan ini → **Publish**:
 
 ```

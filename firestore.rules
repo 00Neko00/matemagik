@@ -50,6 +50,11 @@ service cloud.firestore {
         && request.resource.data.get('pilot', false) == resource.data.get('pilot', false));
       allow delete: if signedIn() && (me() == uid || isAdmin());
 
+      // MateMagik Menengah (Form 1–5) saves its own student profiles here
+      match /menengah/{pid} {
+        allow read, write: if signedIn() && me() == uid;
+      }
+
       match /profiles/{pid} {
         allow read: if signedIn() && (me() == uid || isAdmin());
         allow create, update: if signedIn() && me() == uid

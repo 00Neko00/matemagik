@@ -395,7 +395,7 @@
     };
     return shell(`<h2 class="page-t">🎨 ${L('Gambar Profil Saya', 'My Profile Picture')}</h2>
       <div class="avmaker"><div class="card avstage"><div class="avbig">${avatarHtml(draft, 200)}</div>
-        <div class="modesw center"><button data-act="avmode" data-m="chibi" class="${D.mode === 'chibi' ? 'on' : ''}">🧑 Chibi</button><button data-act="avmode" data-m="emoji" class="${D.mode === 'emoji' ? 'on' : ''}">🦊 ${L('Watak', 'Character')}</button><button data-act="avmode" data-m="none" class="${D.mode === 'none' ? 'on' : ''}">🔤 ${L('Huruf', 'Letter')}</button></div>
+        <div class="modesw center"><button data-act="avmode" data-m="chibi" class="${D.mode === 'chibi' ? 'on' : ''}">🧑 Avatar</button><button data-act="avmode" data-m="emoji" class="${D.mode === 'emoji' ? 'on' : ''}">🦊 ${L('Watak', 'Character')}</button><button data-act="avmode" data-m="none" class="${D.mode === 'none' ? 'on' : ''}">🔤 ${L('Huruf', 'Letter')}</button></div>
         <div class="actions-row center"><button class="btn primary big" data-act="avsave">💾 ${L('Simpan', 'Save')}</button>${D.mode === 'chibi' ? `<button class="btn" data-act="avrand">🎲 ${L('Rawak', 'Random')}</button>` : ''}<a class="btn ghost" href="#/profil">${L('Batal', 'Cancel')}</a></div>
         <p class="fine">🔒 ${L('Tiada gambar sebenar dimuat naik — selamat untuk pelajar.', 'No real photos are uploaded — safe for students.')}</p></div>
       <div class="card avtools">${D.mode === 'chibi' ? `<div class="modesw avtabs">${Object.entries(tabs).map(([k, l]) => `<a href="#/avatar?tab=${k}" class="${tab === k ? 'on' : ''}">${l}</a>`).join('')}</div><div class="avpanel">${panel[tab] || panel.wajah}</div>`

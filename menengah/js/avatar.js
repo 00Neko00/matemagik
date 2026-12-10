@@ -1,81 +1,98 @@
-/* MateMagik — Chibi maker (SVG, no photos), activity frames (Biasa → Legenda) and the collection.
-   The AI only reads a short text description and picks parts; no picture of the child is ever used. */
+/* MateMagik Menengah — teen avatar maker (SVG portrait, no photos). A more grown-up look than the
+   Tahun 1–6 chibi: real proportions, eyebrows, nose, school uniform / baju Melayu / baju kurung / blazer.
+   Same saved fields (skin, hair, hairC, eyes, mouth, outfit, outC, acc, bg, blush) as Tahun 1–6. */
 (function () {
   const L = (a, b) => window.L(a, b);
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 
-  const SKIN = ['#ffe0c7', '#f9cfa8', '#eab98c', '#d19a6a', '#a8734a', '#7a5134'];
-  const HAIRC = ['#2b2118', '#5a3a22', '#a8642c', '#e8b64c', '#8a8f98', '#e35d9b', '#4f7cff', '#ffffff', '#1f9d74', '#7c5cff'];
-  const OUTC = ['#ff6b6b', '#ffb84d', '#ffd93d', '#3cc27a', '#2ec5ff', '#4f7cff', '#7c5cff', '#ff5d8f', '#ffffff', '#24304f'];
-  const BG = ['#ffd6e0', '#ffe8c2', '#fff3b0', '#d6f5d6', '#cdeffd', '#dcd6ff', '#f3d6ff', '#e8e8ef', '#2b2d5c'];
+  const SKIN = ['#f6dcc6', '#eccaa8', '#ddb08a', '#c69069', '#9c6b47', '#6e4a31'];
+  const HAIRC = ['#1f1a17', '#3b2a20', '#6b4529', '#a8743e', '#c9a35a', '#7d8088', '#5a2f4f', '#22324f', '#1d4a3c', '#e8e2d6'];
+  const OUTC = ['#2f4f8f', '#1f6f5c', '#7a2e3a', '#c0882b', '#4a4f5c', '#6b4fa3', '#2c7fb8', '#b5523b', '#e9e4da', '#1d2433'];
+  const BG = ['#e8edf6', '#f3e9de', '#e4efe6', '#ece6f3', '#f4e4e4', '#dfe9ee', '#f1efe4', '#2a3245', '#3b2f45'];
   const PARTS = {
-    hair: [['pendek', 'Short'], ['pacak', 'Spiky'], ['panjang', 'Long'], ['bob', 'Bob'], ['ekor kuda', 'Ponytail'], ['tudung', 'Hijab'], ['topi', 'Cap'], ['songkok', 'Songkok'], ['sanggul', 'Buns'], ['botak', 'Bald']],
-    eyes: [['bulat', 'Round'], ['bersinar', 'Sparkly'], ['gembira', 'Happy'], ['kenyit', 'Wink'], ['cermin mata', 'Glasses'], ['bintang', 'Stars']],
-    mouth: [['senyum', 'Smile'], ['ketawa', 'Laugh'], ['kucing', 'Cat'], ['O', 'O'], ['lidah', 'Tongue']],
-    outfit: [['baju-T', 'T-shirt'], ['baju Melayu', 'Baju Melayu'], ['baju kurung', 'Baju kurung'], ['jersi', 'Jersey'], ['hud', 'Hoodie'], ['sut angkasa', 'Space suit']],
-    acc: [['tiada', 'None'], ['klip bintang', 'Star clip'], ['bunga', 'Flower'], ['fon kepala', 'Headphones'], ['mahkota', 'Crown'], ['pensel', 'Pencil'], ['tanduk unikorn', 'Unicorn horn']],
+    hair: [['pendek kemas', 'Short neat'], ['belah tepi', 'Side part'], ['panjang', 'Long'], ['bob', 'Bob'], ['ekor kuda', 'Ponytail'], ['tudung', 'Hijab'], ['topi', 'Cap'], ['songkok', 'Songkok'], ['sanggul', 'Bun'], ['potong pendek', 'Buzz cut']],
+    eyes: [['tenang', 'Calm'], ['cerah', 'Bright'], ['senyum', 'Smiling'], ['kenyit', 'Wink'], ['cermin mata', 'Glasses'], ['cermin mata hitam', 'Sunglasses']],
+    mouth: [['senyum', 'Smile'], ['sengih', 'Grin'], ['senyum sinis', 'Smirk'], ['tenang', 'Calm'], ['ketawa', 'Laugh']],
+    outfit: [['uniform sekolah', 'School uniform'], ['baju Melayu', 'Baju Melayu'], ['baju kurung', 'Baju kurung'], ['jersi', 'Jersey'], ['hud', 'Hoodie'], ['blazer', 'Blazer']],
+    acc: [['tiada', 'None'], ['klip rambut', 'Hair clip'], ['fon telinga', 'Earphones'], ['fon kepala', 'Headphones'], ['pingat', 'Medal'], ['tali nama', 'Lanyard'], ['pen di telinga', 'Pen behind ear']],
   };
   // a few parts are earned by levelling up (adds to the collection)
   const PART_LOCK = { 'acc:4': 8, 'acc:6': 6, 'outfit:5': 5, 'eyes:5': 4, 'hair:8': 3 };
-  const DEF = { skin: 1, hair: 0, hairC: 0, eyes: 0, mouth: 0, outfit: 0, outC: 4, acc: 0, bg: 4, blush: 1 };
+  const DEF = { skin: 1, hair: 0, hairC: 0, eyes: 0, mouth: 0, outfit: 0, outC: 0, acc: 0, bg: 0, blush: 0 };
 
   function chibiSVG(c, size) {
     c = { ...DEF, ...(c || {}) };
-    const sk = SKIN[c.skin % SKIN.length], hc = HAIRC[c.hairC % HAIRC.length], oc = OUTC[c.outC % OUTC.length], bg = BG[c.bg % BG.length];
-    const dark = '#2b2118';
+    const sk = SKIN[c.skin % SKIN.length], hc = HAIRC[c.hairC % HAIRC.length], oc = OUTC[c.outC % OUTC.length], bgc = BG[c.bg % BG.length];
+    const ink = '#2a211c', lip = '#a5524f', brow = c.hairC === 9 ? '#8a7a6a' : hc, gid = 'mmbg' + (c.bg % BG.length);
+    const hijab = c.hair === 5;
+    const bg = `<defs><radialGradient id="${gid}" cx="50%" cy="35%" r="75%"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient></defs><circle cx="60" cy="60" r="60" fill="${bgc}"/><circle cx="60" cy="60" r="60" fill="url(#${gid})"/>`;
     const hairBack = {
-      2: `<path d="M30 52 Q28 98 40 104 L80 104 Q92 98 90 52 Z" fill="${hc}"/>`,
-      4: `<path d="M86 40 Q106 52 98 84 Q94 70 86 62 Z" fill="${hc}"/>`,
-      5: `<path d="M24 56 Q24 20 60 18 Q96 20 96 56 L98 98 Q60 112 22 98 Z" fill="${hc}"/>`,
-      8: `<circle cx="34" cy="26" r="11" fill="${hc}"/><circle cx="86" cy="26" r="11" fill="${hc}"/>`,
+      2: `<path d="M36 46 Q33 98 46 104 L74 104 Q87 98 84 46 Z" fill="${hc}"/>`,
+      3: `<path d="M35 48 Q33 78 42 80 L78 80 Q87 78 85 48 Z" fill="${hc}"/>`,
+      4: `<path d="M79 38 Q101 46 95 84 Q91 66 82 58 Z" fill="${hc}"/>`,
+      5: `<path d="M33 54 Q31 21 60 19 Q89 21 87 54 L91 96 Q60 106 29 96 Z" fill="${hc}"/>`,
+      8: `<circle cx="60" cy="17" r="9.5" fill="${hc}"/>`,
     }[c.hair] || '';
+    const body = `M12 120 Q14 95 38 88.5 Q49 85.5 60 89 Q71 85.5 82 88.5 Q106 95 108 120 Z`;
     const outfit = [
-      `<path d="M30 120 Q32 92 60 90 Q88 92 90 120 Z" fill="${oc}"/>`,
-      `<path d="M30 120 Q32 92 60 90 Q88 92 90 120 Z" fill="${oc}"/><path d="M54 90 L60 104 L66 90" fill="none" stroke="#fff" stroke-width="2.5"/><circle cx="60" cy="108" r="1.8" fill="#fff"/><circle cx="60" cy="114" r="1.8" fill="#fff"/>`,
-      `<path d="M28 120 Q30 90 60 90 Q90 90 92 120 Z" fill="${oc}"/><path d="M50 91 Q60 100 70 91" fill="none" stroke="rgba(255,255,255,.8)" stroke-width="2.5"/><path d="M36 106 Q40 102 44 106 M76 106 Q80 102 84 106" stroke="rgba(255,255,255,.6)" stroke-width="2" fill="none"/>`,
-      `<path d="M30 120 Q32 92 60 90 Q88 92 90 120 Z" fill="${oc}"/><text x="60" y="114" text-anchor="middle" font-size="15" font-weight="900" fill="#fff" font-family="Arial">10</text><path d="M32 100 L44 96 M88 100 L76 96" stroke="#fff" stroke-width="3"/>`,
-      `<path d="M30 120 Q32 92 60 90 Q88 92 90 120 Z" fill="${oc}"/><path d="M42 92 Q60 108 78 92" fill="none" stroke="rgba(0,0,0,.18)" stroke-width="5"/><line x1="54" y1="100" x2="53" y2="112" stroke="#fff" stroke-width="2"/><line x1="66" y1="100" x2="67" y2="112" stroke="#fff" stroke-width="2"/>`,
-      `<path d="M28 120 Q30 90 60 90 Q90 90 92 120 Z" fill="#eef2ff" stroke="#9aa3c7" stroke-width="2"/><rect x="50" y="100" width="20" height="12" rx="3" fill="${oc}"/><circle cx="55" cy="106" r="2" fill="#fff"/><circle cx="65" cy="106" r="2" fill="#ffd93d"/>`,
+      // school uniform: white shirt, collar, tie
+      `<path d="${body}" fill="#f6f7fa"/><path d="M48 86 L58 96 L54 100 L44 90 Z M72 86 L62 96 L66 100 L76 90 Z" fill="#fff" stroke="#d5d9e3"/><path d="M57.5 90 L62.5 90 L61.5 95 L65 113 L60 119 L55 113 L58.5 95 Z" fill="${oc}"/><path d="M38 110 L40 120 M82 110 L80 120" stroke="#e1e4ec" stroke-width="1.5"/>`,
+      // baju Melayu: cekak musang collar + buttons
+      `<path d="${body}" fill="${oc}"/><path d="M50 86.5 Q60 91 70 86.5 L70 91 Q60 95.5 50 91 Z" fill="rgba(0,0,0,.18)"/><path d="M60 92 L60 120" stroke="rgba(0,0,0,.15)" stroke-width="1.2"/><circle cx="60" cy="99" r="1.6" fill="#e8c66a"/><circle cx="60" cy="106" r="1.6" fill="#e8c66a"/><circle cx="60" cy="113" r="1.6" fill="#e8c66a"/>`,
+      // baju kurung: round neck, soft pattern
+      `<path d="${body}" fill="${oc}"/><path d="M49 88 Q60 99 71 88" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2"/>${[[34, 104], [46, 112], [76, 106], [88, 112], [60, 110]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="rgba(255,255,255,.28)"/>`).join('')}`,
+      // jersey: V neck + stripe + number
+      `<path d="${body}" fill="${oc}"/><path d="M50 87 L60 99 L70 87" fill="none" stroke="#fff" stroke-width="3"/><path d="M22 104 L32 96 M98 104 L88 96" stroke="rgba(255,255,255,.7)" stroke-width="3"/><text x="60" y="116" text-anchor="middle" font-size="13" font-weight="800" fill="rgba(255,255,255,.9)" font-family="Arial">17</text>`,
+      // hoodie: hood behind the neck + strings
+      `<path d="M40 88 Q60 78 80 88 Q74 96 60 96 Q46 96 40 88 Z" fill="rgba(0,0,0,.22)"/><path d="${body}" fill="${oc}"/><path d="M44 89 Q60 101 76 89" fill="none" stroke="rgba(0,0,0,.2)" stroke-width="4"/><path d="M54 96 L53 110 M66 96 L67 110" stroke="#f2f2f2" stroke-width="1.8" stroke-linecap="round"/>`,
+      // blazer: dark jacket, lapels, white shirt, tie
+      `<path d="${body}" fill="#232a3b"/><path d="M50 87 L60 104 L70 87 Z" fill="#f6f7fa"/><path d="M58 90 L62 90 L61.3 94 L64 110 L60 115 L56 110 L58.7 94 Z" fill="${oc}"/><path d="M44 89 L56 104 L50 120 M76 89 L64 104 L70 120" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="2"/><rect x="74" y="104" width="10" height="2.5" rx="1" fill="rgba(255,255,255,.35)"/>`,
     ][c.outfit % 6];
-    const neck = `<rect x="53" y="80" width="14" height="12" rx="5" fill="${sk}"/>`;
-    const head = `<ellipse cx="60" cy="56" rx="31" ry="29" fill="${sk}"/><ellipse cx="29.5" cy="60" rx="5" ry="6.5" fill="${sk}"/><ellipse cx="90.5" cy="60" rx="5" ry="6.5" fill="${sk}"/>`;
+    const neck = hijab ? '' : `<path d="M52 66 L52 86 Q60 91 68 86 L68 66 Z" fill="${sk}"/><path d="M52 72 Q60 80 68 72 L68 76 Q60 83 52 76 Z" fill="rgba(0,0,0,.08)"/>`;
+    const ears = hijab ? '' : `<ellipse cx="39" cy="53" rx="3.6" ry="5.8" fill="${sk}"/><ellipse cx="81" cy="53" rx="3.6" ry="5.8" fill="${sk}"/>`;
+    const face = `<path d="M39 47 Q39 25 60 25 Q81 25 81 47 Q81 65 71 73.5 Q60 81 49 73.5 Q39 65 39 47 Z" fill="${sk}"/><path d="M73 33 Q81 40 80.5 52 Q78 66 70 73 Q78 60 77 48 Q76.5 39 73 33 Z" fill="rgba(0,0,0,.05)"/>`;
+    const hijabFront = hijab ? `<path d="M37 44 Q38 25 60 24 Q82 25 83 44 Q77 31 60 30.5 Q43 31 37 44 Z" fill="${hc}"/><path d="M38 60 Q42 78 60 81 Q78 78 82 60 L88 94 Q60 106 32 94 Z" fill="${hc}"/><path d="M42 74 Q60 88 78 74" fill="none" stroke="rgba(0,0,0,.12)" stroke-width="2"/>` : '';
     const hairFront = {
-      0: `<path d="M29 54 Q28 24 60 24 Q92 24 91 54 Q84 38 72 40 Q62 32 50 40 Q36 38 29 54 Z" fill="${hc}"/>`,
-      1: `<path d="M28 54 L30 30 L40 38 L44 20 L54 34 L60 16 L66 34 L76 20 L80 38 L90 30 L92 54 Q80 40 60 40 Q40 40 28 54 Z" fill="${hc}"/>`,
-      2: `<path d="M28 60 Q26 22 60 22 Q94 22 92 60 Q86 40 70 38 Q60 46 46 38 Q32 42 28 60 Z" fill="${hc}"/>`,
-      3: `<path d="M27 66 Q24 22 60 22 Q96 22 93 66 L86 66 Q86 42 60 40 Q34 42 34 66 Z" fill="${hc}"/>`,
-      4: `<path d="M29 54 Q28 22 60 22 Q92 22 91 54 Q80 36 60 36 Q40 36 29 54 Z" fill="${hc}"/><circle cx="88" cy="38" r="4" fill="#ff5d8f"/>`,
-      5: `<path d="M26 60 Q26 20 60 20 Q94 20 94 60 Q94 46 86 38 Q60 30 34 38 Q26 46 26 60 Z" fill="${hc}"/><path d="M30 66 Q30 32 60 30 Q90 32 90 66" fill="none" stroke="rgba(0,0,0,.12)" stroke-width="3"/>`,
-      6: `<path d="M28 50 Q28 20 60 20 Q92 20 92 50 Z" fill="${oc}"/><path d="M60 46 Q96 44 104 52 Q92 56 60 52 Z" fill="${oc}" stroke="rgba(0,0,0,.15)"/><path d="M30 52 Q40 40 56 44" stroke="${hc}" stroke-width="6" fill="none"/>`,
-      7: `<path d="M32 44 L34 24 Q60 16 86 24 L88 44 Q60 38 32 44 Z" fill="#1d1d2b"/><path d="M34 30 Q60 24 86 30" stroke="#c79b2c" stroke-width="1.5" fill="none"/>`,
-      8: `<path d="M29 54 Q28 22 60 22 Q92 22 91 54 Q80 36 60 36 Q40 36 29 54 Z" fill="${hc}"/>`,
-      9: `<path d="M34 40 Q46 28 60 28" stroke="rgba(0,0,0,.08)" stroke-width="3" fill="none"/>`,
+      0: `<path d="M38.5 45 Q37 23 60 22.5 Q83 23 81.5 45 Q79 33 68 32 Q58 35.5 48 32 Q40.5 34 38.5 45 Z" fill="${hc}"/>`,
+      1: `<path d="M38 47 Q36 21 60 20.5 Q84 21 82 45 Q80 32 70 30 Q57 29 49 33 Q41 37 40 49 Z" fill="${hc}"/><path d="M49 24 Q47 28 48 33" stroke="rgba(255,255,255,.25)" stroke-width="1.3" fill="none"/>`,
+      2: `<path d="M37.5 56 Q35 21 60 21 Q85 21 82.5 56 Q80 35 66 31 Q55 37 44 33 Q38.5 40 37.5 56 Z" fill="${hc}"/>`,
+      3: `<path d="M36.5 52 Q35 21 60 21 Q85 21 83.5 52 Q75 36 60 35 Q45 36 36.5 52 Z" fill="${hc}"/>`,
+      4: `<path d="M38.5 46 Q37 21.5 60 21.5 Q83 21.5 81.5 46 Q74 32 60 31.5 Q46 32 38.5 46 Z" fill="${hc}"/><rect x="77" y="36" width="5" height="4" rx="1.5" fill="${oc}"/>`,
+      6: `<path d="M39 46 Q40 36 46 34 L74 34 Q80 36 81 46 Q76 38 60 38 Q44 38 39 46 Z" fill="${hc}"/><path d="M37.5 40 Q38 19 60 18.5 Q82 19 82.5 40 Q60 33.5 37.5 40 Z" fill="${oc}"/><path d="M60 36 Q91 33.5 99 40.5 Q87 44 60 40.5 Z" fill="${oc}" stroke="rgba(0,0,0,.18)"/><circle cx="60" cy="20" r="1.8" fill="rgba(0,0,0,.25)"/>`,
+      7: `<path d="M39 46 Q40 36 46 35 L74 35 Q80 36 81 46 Q76 39 60 39 Q44 39 39 46 Z" fill="${hc}"/><path d="M40 37 L41.5 17 Q60 12.5 78.5 17 L80 37 Q60 32.5 40 37 Z" fill="#1b1c28"/><path d="M41.5 23 Q60 18.5 78.5 23" stroke="#b8923a" stroke-width="1.2" fill="none"/>`,
+      8: `<path d="M38.5 46 Q37 21.5 60 21.5 Q83 21.5 81.5 46 Q74 31 60 30.5 Q46 31 38.5 46 Z" fill="${hc}"/>`,
+      9: `<path d="M39.5 44 Q39 24.5 60 24 Q81 24.5 80.5 44 Q72 33 60 33 Q48 33 39.5 44 Z" fill="${hc}" opacity=".7"/>`,
     }[c.hair] || '';
+    const brows = `<path d="M44 43.5 Q49 40.5 54.5 42.5" stroke="${brow}" stroke-width="2.1" fill="none" stroke-linecap="round"/><path d="M65.5 42.5 Q71 40.5 76 43.5" stroke="${brow}" stroke-width="2.1" fill="none" stroke-linecap="round"/>`;
+    const almond = (x) => `<path d="M${x - 4.5} 51.5 Q${x} 47.5 ${x + 4.5} 51.5 Q${x} 54.5 ${x - 4.5} 51.5 Z" fill="#fff"/><circle cx="${x}" cy="51.2" r="2.6" fill="${ink}"/><circle cx="${x + 0.9}" cy="50.3" r=".8" fill="#fff"/><path d="M${x - 4.8} 51.4 Q${x} 47 ${x + 4.8} 51.4" stroke="${ink}" stroke-width="1.3" fill="none"/>`;
+    const bright = (x) => `<ellipse cx="${x}" cy="51" rx="4.4" ry="3.6" fill="#fff"/><circle cx="${x}" cy="51" r="3" fill="#6b4529"/><circle cx="${x}" cy="51" r="1.6" fill="${ink}"/><circle cx="${x + 1}" cy="49.9" r="1" fill="#fff"/><path d="M${x - 4.8} 50.6 Q${x} 46 ${x + 4.8} 50.6" stroke="${ink}" stroke-width="1.4" fill="none"/>`;
+    const closed = (x) => `<path d="M${x - 4.2} 52 Q${x} 48.5 ${x + 4.2} 52" stroke="${ink}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`;
     const eyes = [
-      `<circle cx="48" cy="60" r="5" fill="${dark}"/><circle cx="72" cy="60" r="5" fill="${dark}"/><circle cx="49.6" cy="58.2" r="1.7" fill="#fff"/><circle cx="73.6" cy="58.2" r="1.7" fill="#fff"/>`,
-      `<ellipse cx="48" cy="60" rx="6" ry="7.5" fill="${dark}"/><ellipse cx="72" cy="60" rx="6" ry="7.5" fill="${dark}"/><circle cx="50" cy="57" r="2.6" fill="#fff"/><circle cx="74" cy="57" r="2.6" fill="#fff"/><circle cx="46.5" cy="63" r="1.2" fill="#fff"/><circle cx="70.5" cy="63" r="1.2" fill="#fff"/>`,
-      `<path d="M42 62 Q48 54 54 62" stroke="${dark}" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M66 62 Q72 54 78 62" stroke="${dark}" stroke-width="3" fill="none" stroke-linecap="round"/>`,
-      `<circle cx="48" cy="60" r="5" fill="${dark}"/><circle cx="49.6" cy="58.2" r="1.7" fill="#fff"/><path d="M66 61 Q72 56 78 61" stroke="${dark}" stroke-width="3" fill="none" stroke-linecap="round"/>`,
-      `<circle cx="48" cy="60" r="4" fill="${dark}"/><circle cx="72" cy="60" r="4" fill="${dark}"/><circle cx="48" cy="60" r="9" fill="rgba(255,255,255,.25)" stroke="${dark}" stroke-width="2.2"/><circle cx="72" cy="60" r="9" fill="rgba(255,255,255,.25)" stroke="${dark}" stroke-width="2.2"/><path d="M57 60 L63 60" stroke="${dark}" stroke-width="2.2"/>`,
-      `<path d="M48 53 L50 58 L55 58 L51 61 L53 66 L48 63 L43 66 L45 61 L41 58 L46 58 Z" fill="#ffb400"/><path d="M72 53 L74 58 L79 58 L75 61 L77 66 L72 63 L67 66 L69 61 L65 58 L70 58 Z" fill="#ffb400"/>`,
+      almond(49.5) + almond(70.5),
+      bright(49.5) + bright(70.5),
+      closed(49.5) + closed(70.5),
+      almond(49.5) + closed(70.5),
+      almond(49.5) + almond(70.5) + `<rect x="42" y="46" width="15" height="11" rx="3.5" fill="rgba(255,255,255,.15)" stroke="#2b2f3a" stroke-width="1.6"/><rect x="63" y="46" width="15" height="11" rx="3.5" fill="rgba(255,255,255,.15)" stroke="#2b2f3a" stroke-width="1.6"/><path d="M57 50 Q60 48.5 63 50" stroke="#2b2f3a" stroke-width="1.6" fill="none"/>`,
+      `<path d="M41.5 47 L57.5 47 L56 55 Q49.5 58.5 43 55 Z" fill="#20232d"/><path d="M62.5 47 L78.5 47 L77 55 Q70.5 58.5 64 55 Z" fill="#20232d"/><path d="M57.5 48 Q60 46.5 62.5 48" stroke="#20232d" stroke-width="1.6" fill="none"/><path d="M45 49 L50 49" stroke="rgba(255,255,255,.35)" stroke-width="1.2"/><path d="M66 49 L71 49" stroke="rgba(255,255,255,.35)" stroke-width="1.2"/>`,
     ][c.eyes % 6];
+    const nose = `<path d="M60.5 54 Q58.2 60.5 60.8 61.6" stroke="rgba(0,0,0,.22)" stroke-width="1.4" fill="none" stroke-linecap="round"/>`;
     const mouth = [
-      `<path d="M53 72 Q60 78 67 72" stroke="${dark}" stroke-width="2.6" fill="none" stroke-linecap="round"/>`,
-      `<path d="M52 70 Q60 82 68 70 Z" fill="#7a2a2a"/><path d="M55 75 Q60 79 65 75" fill="#ff8a8a"/>`,
-      `<path d="M52 71 Q56 76 60 71 Q64 76 68 71" stroke="${dark}" stroke-width="2.4" fill="none" stroke-linecap="round"/>`,
-      `<ellipse cx="60" cy="73" rx="3.5" ry="4" fill="#7a2a2a"/>`,
-      `<path d="M53 71 Q60 77 67 71" stroke="${dark}" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M57 74 Q60 81 63 74 Z" fill="#ff6b8a"/>`,
+      `<path d="M54.5 66 Q60 70.2 65.5 66" stroke="${lip}" stroke-width="1.9" fill="none" stroke-linecap="round"/>`,
+      `<path d="M54 65.2 Q60 71.8 66 65.2 Z" fill="#6e2a2a"/><path d="M55.3 65.6 L64.7 65.6 Q60 67.8 55.3 65.6 Z" fill="#fff"/>`,
+      `<path d="M55 67 Q61 69.2 66 64.8" stroke="${lip}" stroke-width="1.9" fill="none" stroke-linecap="round"/>`,
+      `<path d="M56 67 Q60 68 64 67" stroke="${lip}" stroke-width="1.8" fill="none" stroke-linecap="round"/>`,
+      `<path d="M54 64.8 Q60 74 66 64.8 Z" fill="#6e2a2a"/><path d="M56.5 69 Q60 72.6 63.5 69 Q60 68 56.5 69 Z" fill="#e8737d"/><path d="M55.2 65.2 L64.8 65.2 Q60 66.8 55.2 65.2 Z" fill="#fff"/>`,
     ][c.mouth % 5];
-    const blush = c.blush ? `<ellipse cx="40" cy="70" rx="5" ry="3" fill="#ff8fa3" opacity=".55"/><ellipse cx="80" cy="70" rx="5" ry="3" fill="#ff8fa3" opacity=".55"/>` : '';
+    const blush = c.blush ? `<ellipse cx="46" cy="60" rx="4.2" ry="2.2" fill="#e88a8a" opacity=".28"/><ellipse cx="74" cy="60" rx="4.2" ry="2.2" fill="#e88a8a" opacity=".28"/>` : '';
     const acc = ['',
-      `<path d="M80 34 L82.5 39 L88 39.5 L84 43 L85.5 48.5 L80 45.5 L74.5 48.5 L76 43 L72 39.5 L77.5 39 Z" fill="#ffd93d" stroke="#e0a800"/>`,
-      `<circle cx="38" cy="36" r="4" fill="#ffd93d"/>${[0, 72, 144, 216, 288].map((a) => `<circle cx="${38 + 6 * Math.cos(a * Math.PI / 180)}" cy="${36 + 6 * Math.sin(a * Math.PI / 180)}" r="4" fill="#ff5d8f"/>`).join('')}`,
-      `<path d="M28 58 Q28 20 60 20 Q92 20 92 58" stroke="#24304f" stroke-width="5" fill="none"/><rect x="21" y="52" width="10" height="16" rx="4" fill="#ff6b6b"/><rect x="89" y="52" width="10" height="16" rx="4" fill="#ff6b6b"/>`,
-      `<path d="M42 26 L46 12 L53 22 L60 8 L67 22 L74 12 L78 26 Z" fill="#ffd93d" stroke="#e0a800" stroke-width="1.5"/><circle cx="60" cy="18" r="2.5" fill="#ff5d8f"/>`,
-      `<g transform="rotate(-30 86 36)"><rect x="80" y="20" width="8" height="28" rx="1" fill="#ffd93d"/><path d="M80 48 L84 56 L88 48 Z" fill="#f2c6a0"/><rect x="80" y="18" width="8" height="5" fill="#ff8fa3"/></g>`,
-      `<path d="M54 26 L60 2 L66 26 Z" fill="#fff3b0" stroke="#e8b64c" stroke-width="1.5"/><path d="M56 20 L64 16 M57 13 L63 10" stroke="#e8b64c" stroke-width="1.2"/>`,
+      `<rect x="70" y="31" width="10" height="3" rx="1.5" transform="rotate(-20 75 32.5)" fill="#e8c66a" stroke="#b8923a" stroke-width=".8"/>`,
+      `<circle cx="38.5" cy="57" r="2.4" fill="#f4f4f4" stroke="#c8c8c8"/><circle cx="81.5" cy="57" r="2.4" fill="#f4f4f4" stroke="#c8c8c8"/><path d="M38.5 59 Q40 76 52 88 M81.5 59 Q80 76 68 88" stroke="#f4f4f4" stroke-width="1.2" fill="none"/>`,
+      `<path d="M36.5 54 Q35 19 60 18.5 Q85 19 83.5 54" stroke="#2a2e38" stroke-width="4.5" fill="none"/><rect x="31" y="47" width="9" height="15" rx="4" fill="#2a2e38"/><rect x="80" y="47" width="9" height="15" rx="4" fill="#2a2e38"/><rect x="32.5" y="50" width="3" height="9" rx="1.5" fill="${oc}"/><rect x="84.5" y="50" width="3" height="9" rx="1.5" fill="${oc}"/>`,
+      `<path d="M52 87 L57 104 L60 104 L56 87 Z M68 87 L63 104 L60 104 L64 87 Z" fill="#c23b3b"/><circle cx="60" cy="108" r="6" fill="#e8c66a" stroke="#b8923a" stroke-width="1.2"/><path d="M60 104.5 L61.1 107 L63.7 107.2 L61.7 108.8 L62.4 111.3 L60 109.9 L57.6 111.3 L58.3 108.8 L56.3 107.2 L58.9 107 Z" fill="#fff6cf"/>`,
+      `<path d="M51 87 L57 106 M69 87 L63 106" stroke="${oc}" stroke-width="2.5"/><rect x="53" y="105" width="14" height="11" rx="2" fill="#fff" stroke="#c9ced8"/><rect x="55.5" y="108" width="9" height="1.6" rx=".8" fill="#9aa3b5"/><rect x="55.5" y="111" width="6" height="1.6" rx=".8" fill="#c9ced8"/>`,
+      `<g transform="rotate(62 84 44)"><rect x="77" y="42.5" width="16" height="3" rx="1.2" fill="#2f4f8f"/><path d="M93 42.5 L96 44 L93 45.5 Z" fill="#e6d3b3"/><rect x="77" y="42.5" width="2.5" height="3" fill="#c9ced8"/></g>`,
     ][c.acc % 7];
-    return `<svg viewBox="0 0 120 120" width="${size || 120}" height="${size || 120}" xmlns="http://www.w3.org/2000/svg" class="chibi"><circle cx="60" cy="60" r="60" fill="${bg}"/>${hairBack}${outfit}${neck}${head}${blush}${hairFront}${eyes}${mouth}${acc}</svg>`;
+    return `<svg viewBox="0 0 120 120" width="${size || 120}" height="${size || 120}" xmlns="http://www.w3.org/2000/svg" class="chibi">${bg}${hairBack}${outfit}${neck}${ears}${face}${hijabFront}${blush}${hairFront}${brows}${eyes}${nose}${mouth}${acc}</svg>`;
   }
 
   // ---- activity frames ----

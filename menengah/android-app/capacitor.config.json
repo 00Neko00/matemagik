@@ -1,0 +1,6 @@
+{
+  "appId": "com.matemagik.menengah",
+  "appName": "MateMagik Menengah",
+  "webDir": "www",
+  "android": { "backgroundColor": "#f5f7ff", "allowMixedContent": false }
+}

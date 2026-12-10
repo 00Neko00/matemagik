@@ -370,3 +370,18 @@ label.check input { accent-color: var(--pri); }
 .rcpt-big img{max-width:min(92vw,700px);max-height:75vh;border-radius:12px}
 .btn.danger{background:#ff6b6b;color:#fff}
 @media (max-width:560px){.plan-pick{grid-template-columns:1fr}.rcptrow{grid-template-columns:56px 1fr}.rcpt-act{grid-column:1/-1;flex-direction:row}}
+
+/* ===== Prestasi: kurangkan kerja GPU supaya tatal & animasi lancar =====
+   backdrop-filter pada puluhan kad + latar 'aurora' bergerak memaksa pelayar melukis semula
+   setiap bingkai. Kekalkan kaca hanya pada bar atas/bawah, tetingkap & toast. */
+body { background-attachment: scroll; }
+body::before { animation: none; will-change: auto; transform: translateZ(0); }
+.card, .login-card, .notes, .qcard, .result, .kpi, .test-bar, .unit-head, .unit, .rv, .albumbar, .certstrip, .certcard,
+.game, .gover-c, .linkbox, .modesw, .scheme, .stk, .kid, .chip, .tt, .dot, .pill, .langsw, .authtabs, .hbar .track,
+.btn, .choice, .nbox, .excard, .svbox, .sf-row, .sf-nums a, .notejump a, .plan-pick label, .rcptrow {
+  -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+}
+:root { --card: rgba(255, 255, 255, .86); }
+.btn { background: rgba(255, 255, 255, .94); }
+.choice { background: rgba(255, 255, 255, .95); }
+.gover { -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }

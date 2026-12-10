@@ -225,7 +225,7 @@
   const appVersion = () => { try { return (window.AndroidBridge && AndroidBridge.appVersion && AndroidBridge.appVersion()) || CFG.version || ''; } catch (e) { return CFG.version || ''; } };
   function modal(html) { const d = document.createElement('div'); d.className = 'gover modal'; d.innerHTML = `<div class="gover-c install-c">${html}</div>`; document.body.appendChild(d); d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-close]')) d.remove(); }); return d; }
   function installCard() {
-    const apk = !IS_NATIVE && !IS_IOS && CFG.apkUrl ? `<a class="btn primary" href="${esc(CFG.apkUrl)}" data-act="apk">🤖 ${L('Muat turun APK Android', 'Download Android APK')}</a>` : '';
+    const apk = !IS_NATIVE && !IS_IOS && CFG.apkUrl ? `<a class="btn primary" href="${esc(CFG.apkUrl)}" download data-act="apk">🤖 ${L('Muat turun APK Android', 'Download Android APK')}</a>` : '';
     const pwa = !IS_NATIVE && S.deferredInstall ? `<button class="btn" data-act="install">🌐 ${L('Pasang sebagai web app', 'Install as web app')}</button>` : '';
     const upd = IS_NATIVE ? `<button class="btn" data-act="check-update">🔄 ${L('Semak kemas kini', 'Check for updates')}</button>` : '';
     return `<div class="card"><h3>📱 ${L('Pasang aplikasi', 'Install the app')} <span class="pill">v${esc(appVersion())}${IS_NATIVE ? ' · Android' : ''}</span></h3>
@@ -430,9 +430,8 @@
       <p class="sub">${L('Nota · Latihan · Ujian Rawak · KBAT · Kertas Gaya SPM · Makmal · Permainan<br>Matematik KSSM Tingkatan 1 – 5', 'Notes · Practice · Random Tests · HOTS · SPM-style Papers · Labs · Games<br>KSSM Mathematics Form 1 – 5')}</p>
       ${body}
       ${(() => { const g = known.filter((k, i, a) => !k.owner && a.findIndex((x) => x.id === k.id) === i); return !user && !S.linking && g.length ? `<div class="known"><div class="fine">${L('Tetamu pada peranti ini:', 'Guests on this device:')}</div>${g.map((k) => `<button class="chip" data-act="switch" data-id="${esc(k.id)}">👤 ${esc(k.name)} · T${k.form}</button>`).join('')}</div>` : ''; })()}
-      ${!user && !S.linking ? `<details class="linkbox"><summary>📥 ${L('Pulihkan daripada fail sandaran', 'Restore from a backup file')}</summary><input type="file" accept=".json,application/json" data-act="import"></details>` : ''}
       ${CFG.primaryUrl && !IS_NATIVE && !user ? `<a class="btn sec-link" href="${esc(CFG.primaryUrl)}">🧒 ${L('Sekolah rendah? Buka <b>MateMagik</b> (Tahun 1–6) →', 'Primary school? Open <b>MateMagik</b> (Year 1–6) →')}</a>` : ''}
-      <div class="login-foot">${!IS_NATIVE && !IS_IOS && CFG.apkUrl ? `<a href="${esc(CFG.apkUrl)}" data-act="apk">🤖 ${L('App Android', 'Android app')}</a>` : ''}</div>
+      <div class="login-foot">${!IS_NATIVE && !IS_IOS && CFG.apkUrl ? `<a href="${esc(CFG.apkUrl)}" download data-act="apk">🤖 ${L('App Android', 'Android app')}</a>` : ''}</div>
     </div></div>`;
   }
 
@@ -983,7 +982,14 @@
     if (a === 'relogin') { Store.clearCurrent(); S.p = null; S.authTab = 'in'; go('#/'); render(); return; }
     if (a === 'sync-now') { Sync.flush(S.p.id, S.p); await pullLatest(); toast('☁️ ' + L('Disegerakkan', 'Synced')); return; }
     if (a === 'check-update') { checkUpdate(true); return; }
-    if (a === 'apk') { toast(L('⬇ Memuat turun APK…', '⬇ Downloading the APK…')); return; }
+    if (a === 'apk') { // download starts from the link itself; explain what happens next (desktop Chrome only shows a small icon)
+      const url = b.href;
+      setTimeout(() => modal(`<p class="mt">⬇ ${L('Muat turun app Android bermula', 'Android app download started')}</p>
+        <p>${L('Fail: <b>MateMagik-Menengah.apk</b> (4.4 MB)', 'File: <b>MateMagik-Menengah.apk</b> (4.4 MB)')}</p>
+        ${IS_ANDROID ? `<ol class="fine apk-steps"><li>${L('Buka notifikasi muat turun, atau app <b>Fail / Muat Turun</b>.', 'Open the download notification, or the <b>Files / Downloads</b> app.')}</li><li>${L('Tekan <b>MateMagik-Menengah.apk</b> → <b>Pasang</b>.', 'Tap <b>MateMagik-Menengah.apk</b> → <b>Install</b>.')}</li><li>${L('Jika diminta, benarkan <i>Pasang apl tidak diketahui</i>.', 'If asked, allow <i>Install unknown apps</i>.')}</li></ol>`
+          : `<p class="fine">${L('Di komputer, fail muncul pada ikon muat turun ⬇ di penjuru kanan atas pelayar. APK hanya boleh dipasang pada <b>telefon/tablet Android</b> — buka pautan ini di telefon:', 'On a computer the file appears under the ⬇ download icon at the top right of the browser. The APK installs only on an <b>Android phone/tablet</b> — open this link on the phone:')}</p><p class="apk-url"><code>${esc(url)}</code></p>`}
+        <div class="actions-row center"><a class="btn" href="${esc(url)}" download>🔁 ${L('Tidak bermula? Muat turun lagi', 'Didn\'t start? Download again')}</a><button class="btn primary" data-close>OK</button></div>`), 150);
+      return; }
     if (a === 'lang') { window.setLang(b.dataset.l); S.navFresh = true; render(); return; }
     if (a === 'install' && S.deferredInstall) { S.deferredInstall.prompt(); S.deferredInstall = null; return; }
     if (a === 'switch') { const p = Store.get(b.dataset.id); if (p && p.owner && HAS_SYNC() && (!Sync.user || Sync.user.uid !== p.owner)) { toast(L('Profil ini milik akaun awan — log masuk dahulu.', 'This profile belongs to a cloud account — log in first.')); S.authTab = 'in'; S.p = null; render(); return; } if (p) { S.p = p; Store.put(p); S.session = S.test = S.paper = null; go('#/'); render(); } return; }

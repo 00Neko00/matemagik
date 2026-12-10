@@ -352,30 +352,58 @@
         ${c.loading ? `<div class="spin-sm"></div>` : c.err ? `<p class="fine bad-note">${esc(c.err)}</p>` : c.list.length ? `<div class="known">${c.list.map((k) => `<button class="chip big" data-act="cloud-pick" data-id="${esc(k.id)}">👤 ${esc(k.name)} · T${k.form}</button>`).join('')}</div>` : `<p class="fine">${L('Belum ada pelajar dalam akaun ini.', 'No students in this account yet.')}</p>`}
         <form id="cloudNewForm" autocomplete="off" class="sub-form"><label>${L('Tambah pelajar', 'Add a student')}<input name="name" required maxlength="40" placeholder="${L('Nama', 'Name')}"></label>${formSel()}<button class="btn primary" type="submit">➕ ${L('Tambah & mula', 'Add & start')}</button></form>`}`;
     } else {
-      const tabs = sync ? `<div class="auth-tabs" role="tablist">${[['in', L('Log Masuk', 'Log In')], ['up', L('Daftar', 'Sign Up')], ['guest', L('Tetamu', 'Guest')]].map(([k, t]) => `<button role="tab" data-act="auth-tab" data-t="${k}" class="${tab === k ? 'on' : ''}" aria-selected="${tab === k}">${t}</button>`).join('')}</div>` : '';
+      const tabs = sync ? `<div class="auth-tabs" role="tablist">${[['in', '🔑 ' + L('Log Masuk', 'Log In')], ['up', '✨ ' + L('Daftar', 'Sign Up')], ['guest', '👤 ' + L('Tetamu', 'Guest')]].map(([k, t]) => `<button role="tab" data-act="auth-tab" data-t="${k}" class="${tab === k ? 'on' : ''}" aria-selected="${tab === k}">${t}</button>`).join('')}</div>` : '';
       const guest = `<form id="loginForm" autocomplete="off">
-          <label>${L('Nama pelajar', 'Student name')}<input name="name" required maxlength="40" placeholder="${L('cth: Aisyah', 'e.g. Aisyah')}"></label>${formSel()}
-          <button class="btn big primary" type="submit">${L('Mula Belajar 🚀', 'Start Learning 🚀')}</button>
-          <p class="fine">${L('Mod tetamu: kemajuan disimpan dalam peranti ini sahaja. Anda boleh daftar akaun kemudian di Profil.', 'Guest mode: progress stays on this device only. You can create an account later in Profile.')}</p></form>`;
-      const auth = `<form id="authForm" autocomplete="on" data-mode="${tab}">
-          <label>${L('E-mel', 'Email')}<input name="email" type="email" required autocomplete="email" inputmode="email" placeholder="nama@contoh.com"></label>
-          <label>${L('Kata laluan', 'Password')}<span class="pw"><input name="pw" type="password" required minlength="6" autocomplete="${tab === 'up' ? 'new-password' : 'current-password'}"><button type="button" class="eye" data-act="eye" aria-label="${L('Tunjuk kata laluan', 'Show password')}">👁</button></span></label>
-          ${tab === 'up' ? `<label>${L('Saya seorang', 'I am a')}<select name="role"><option value="student">🎒 ${L('Pelajar', 'Student')}</option><option value="parent">👪 ${L('Ibu bapa (hingga 5 anak)', 'Parent (up to 5 children)')}</option><option value="teacher">🧑‍🏫 ${L('Guru (hingga 30 pelajar dalam kelas)', 'Teacher (up to 30 students in a class)')}</option></select></label>
-          <label>${L('Nama paparan', 'Display name')}<input name="dname" required maxlength="40" placeholder="${L('cth: Cikgu Aina / Aisyah', 'e.g. Ms Aina / Aisyah')}"></label>
-          <label class="check"><input type="checkbox" name="consent" required> ${L('Saya bersetuju data kemajuan disimpan untuk pembelajaran. Pelajar bawah 18 tahun: ibu bapa/penjaga bersetuju.', 'I agree that progress data is stored for learning. Students under 18: a parent/guardian agrees.')}</label>` : ''}
-          <button class="btn big primary" type="submit">${tab === 'up' ? L('Daftar akaun ✨', 'Create account ✨') : L('Log masuk ☁️', 'Log in ☁️')}</button>
-          ${tab === 'in' ? `<button type="button" class="link" data-act="forgot">${L('Lupa kata laluan?', 'Forgot password?')}</button>` : ''}
-          <p class="fine">${L('Akaun menyimpan kemajuan di awan — buka di telefon, komputer atau app Android. Akaun yang sama dengan MateMagik Tahun 1–6.', 'An account saves progress in the cloud — open it on a phone, computer or the Android app. Same account as MateMagik Year 1–6.')}</p></form>`;
+          <label>${L('Nama pelajar', 'Student\'s name')}<input name="name" required maxlength="40" placeholder="${L('cth: Aisyah binti Amirul', 'e.g. Aisyah binti Amirul')}"></label>${formSel()}
+          <button class="btn big primary" type="submit">${L('Main sebagai Tetamu 🚀', 'Play as Guest 🚀')}</button>
+          <p class="fine">${L('Tetamu: kemajuan disimpan dalam peranti ini sahaja.', 'Guest: progress is saved on this device only.')}${sync ? ' ' + L('Daftar akaun untuk menyimpannya di awan.', 'Sign up to keep it in the cloud.') : ''}</p></form>`;
+      const pwBox = (name, ac, ph = '') => `<span class="pw"><input name="${name}" type="password" required minlength="6" autocomplete="${ac}" ${ph}><button type="button" class="eye" data-act="eye" aria-label="${L('Tunjuk kata laluan', 'Show password')}">👁</button></span>`;
+      let auth;
+      if (tab === 'up') {
+        const r = S.signRole || 'student';
+        if (S.pilot === undefined && sync) { S.pilot = null; Sync.pilotInfo().then((x) => { S.pilot = x; if (!Sync.user && (S.authTab === 'up')) render(); }); }
+        const P = S.pilot;
+        auth = `<form id="authForm" autocomplete="on" data-mode="up">
+          ${P && P.open && P.count < P.max ? `<div class="pilotbar">🎉 ${L(`<b>Program Perintis:</b> ${P.max - P.count} daripada ${P.max} tempat lagi — Premium percuma!`, `<b>Pilot programme:</b> ${P.max - P.count} of ${P.max} places left — free Premium!`)}</div>` : ''}
+          ${S.linking ? '' : `<div class="formsec">1 · ${L('Saya seorang…', 'I am a…')}</div>
+          <div class="rolepick">${[['parent', '👨‍👩‍👧', L('Ibu bapa', 'Parent'), L('hingga 5 anak', 'up to 5 children')], ['student', '🎒', L('Pelajar', 'Student'), L('akaun sendiri', 'own account')], ['teacher', '👩‍🏫', L('Guru', 'Teacher'), L('kelas 30 pelajar', 'class of 30')]].map(([k, i, l, d]) => `<label class="${r === k ? 'on' : ''}"><input type="radio" name="role" value="${k}" data-act="signrole" ${r === k ? 'checked' : ''}><span class="rp-i">${i}</span><b>${l}</b><small>${d}</small></label>`).join('')}</div>`}
+          <div class="formsec">${S.linking ? '1' : '2'} · ${L('Akaun', 'Account')}</div>
+          <label>${L('E-mel', 'Email')}<input name="email" type="email" required autocomplete="email" inputmode="email" placeholder="nama@gmail.com"></label>
+          <label>${L('Kata laluan (sekurang-kurangnya 6 aksara)', 'Password (at least 6 characters)')}${pwBox('pw', 'new-password')}</label>
+          <label>${L('Ulang kata laluan', 'Repeat password')}${pwBox('pw2', 'new-password')}</label>
+          ${S.linking ? '' : r === 'teacher' ? `<div class="formsec">3 · ${L('Maklumat guru', 'Teacher details')}</div>
+          <label>${L('Nama cikgu', 'Teacher\'s name')}<input name="dname" required maxlength="40" placeholder="${L('cth: Cikgu Amirul', 'e.g. Mr Amirul')}"></label>
+          <label>${L('Sekolah (pilihan)', 'School (optional)')}<input name="school" maxlength="60"></label>
+          <label>${L('Tingkatan yang diajar', 'Form you teach')}<select name="form">${FORMS.map((f) => `<option value="${f}" ${f === 4 ? 'selected' : ''}>${T(f)}</option>`).join('')}</select></label>
+          <label class="check consent"><input type="checkbox" name="consent" required> ${L('Saya akan memastikan ibu bapa/sekolah bersetuju sebelum menambah pelajar ke kelas saya.', 'I will make sure parents/the school agree before adding students to my class.')}</label>`
+          : `<div class="formsec">3 · ${r === 'student' ? L('Maklumat kamu', 'About you') : L('Maklumat anak pertama', 'First child\'s details')}</div>
+          <label>${r === 'student' ? L('Nama kamu', 'Your name') : L('Nama anak', 'Child\'s name')}<input name="dname" required maxlength="40" placeholder="${L('cth: Aisyah binti Amirul', 'e.g. Aisyah binti Amirul')}"></label>
+          ${formSel()}
+          <label class="check consent"><input type="checkbox" name="consent" required> ${r === 'student' ? L('Ibu bapa/penjaga saya tahu dan bersetuju saya menggunakan MateMagik.', 'My parent/guardian knows and agrees that I use MateMagik.') : L('Saya ibu bapa/penjaga dan bersetuju kemajuan pembelajaran anak disimpan untuk tujuan pembelajaran.', 'I am the parent/guardian and agree that my child\'s learning progress is stored for learning.')}</label>`}
+          <button class="btn big primary" type="submit">${L('Daftar & Mula', 'Sign Up & Start')} ✨</button>
+          <p class="fine">${L('Kemajuan diikuti di app Android, laman web dan peranti lain — boleh dibuka serentak. Akaun yang sama dengan MateMagik Tahun 1–6.', 'Progress follows you to the Android app, the website and other devices — they can be open at the same time. Same account as MateMagik Year 1–6.')}</p>
+          <div id="authErr" class="err"></div></form>`;
+      } else {
+        auth = `<form id="authForm" autocomplete="on" data-mode="in">
+          <label>${L('E-mel ibu bapa / pelajar / guru', 'Parent / student / teacher email')}<input name="email" type="email" required autocomplete="email" inputmode="email" placeholder="nama@gmail.com"></label>
+          <label>${L('Kata laluan', 'Password')}${pwBox('pw', 'current-password')}</label>
+          <button class="btn big primary" type="submit">${L('Log Masuk', 'Log In')} ☁️</button>
+          <p class="fine"><a href="#" data-act="forgot">${L('Lupa kata laluan?', 'Forgot password?')}</a> · ${L('Belum ada akaun?', 'No account yet?')} <a href="#" data-act="auth-tab" data-t="up">${L('Daftar', 'Sign up')}</a></p>
+          <p class="fine">☁️ ${L('Sudah ada akaun MateMagik Tahun 1–6? Guna e-mel & kata laluan yang sama.', 'Already have a MateMagik Year 1–6 account? Use the same email & password.')}</p>
+          <div id="authErr" class="err"></div></form>`;
+      }
       body = tabs + (S.linking ? `<p class="fine ok-note">${L(`Log masuk atau daftar untuk menyambung <b>${esc(S.linking.name)}</b> ke akaun.`, `Log in or sign up to link <b>${esc(S.linking.name)}</b> to an account.`)} <button class="link" data-act="link-cancel">${L('Batal', 'Cancel')}</button></p>` : '') + (tab === 'guest' ? guest : auth);
     }
     return `<div class="login"><div class="login-card">
+      <a class="lv-joinpill" href="${esc(CFG.joinUrl || '../index.html#/sertai')}">⚡ ${L('Ada PIN permainan kelas? Sertai di sini', 'Got a class game PIN? Join here')}</a>
       <div class="langsw center" role="group"><button data-act="lang" data-l="ms" class="${en ? '' : 'on'}">Bahasa Melayu</button><button data-act="lang" data-l="en" class="${en ? 'on' : ''}">English</button></div>
       <div class="hero-mark">∑</div><h1>${esc(APP)}</h1>
       <p class="sub">${L('Nota · Latihan · Ujian Rawak · KBAT · Kertas Gaya SPM · Makmal · Permainan<br>Matematik KSSM Tingkatan 1 – 5', 'Notes · Practice · Random Tests · HOTS · SPM-style Papers · Labs · Games<br>KSSM Mathematics Form 1 – 5')}</p>
       ${body}
       ${!user && !S.linking && known.length ? `<div class="known"><div class="fine">${L('Profil pada peranti ini:', 'Profiles on this device:')}</div>${known.map((k) => `<button class="chip" data-act="switch" data-id="${esc(k.id)}">${k.owner ? '☁️' : '👤'} ${esc(k.name)} · T${k.form}</button>`).join('')}</div>` : ''}
       ${!user && !S.linking ? `<details class="linkbox"><summary>📥 ${L('Pulihkan daripada fail sandaran', 'Restore from a backup file')}</summary><input type="file" accept=".json,application/json" data-act="import"></details>` : ''}
-      <div class="login-foot">${!IS_NATIVE && !IS_IOS && CFG.apkUrl ? `<a href="${esc(CFG.apkUrl)}" data-act="apk">🤖 ${L('App Android', 'Android app')}</a>` : ''}${CFG.primaryUrl && !IS_NATIVE ? `<a href="${esc(CFG.primaryUrl)}">🧒 MateMagik ${L('Tahun 1–6', 'Year 1–6')}</a>` : ''}</div>
+      ${CFG.primaryUrl && !IS_NATIVE && !user ? `<a class="btn sec-link" href="${esc(CFG.primaryUrl)}">🧒 ${L('Sekolah rendah? Buka <b>MateMagik</b> (Tahun 1–6) →', 'Primary school? Open <b>MateMagik</b> (Year 1–6) →')}</a>` : ''}
+      <div class="login-foot">${!IS_NATIVE && !IS_IOS && CFG.apkUrl ? `<a href="${esc(CFG.apkUrl)}" data-act="apk">🤖 ${L('App Android', 'Android app')}</a>` : ''}</div>
     </div></div>`;
   }
 
@@ -860,8 +888,15 @@
     if (f.id === 'trialSearch') { const p = new URLSearchParams(location.hash.split('?')[1] || ''); if (d.q.trim()) p.set('q', d.q.trim()); else p.delete('q'); go('#/kertas' + (p.toString() ? '?' + p : '')); return; }
     if (f.id === 'authForm') {
       const btn = f.querySelector('[type=submit]'); btn.disabled = true; const mode = f.dataset.mode;
-      try { if (mode === 'up') { await Sync.signUp(d.email.trim(), d.pw); await Sync.ensureAccount({ role: d.role || 'student', name: (d.dname || '').trim(), consent: !!d.consent }); if (Sync.plan.source === 'pilot') toast('🎉 ' + L('Anda peserta perintis — Premium percuma!', 'You are a pilot tester — free Premium!')); } else { await Sync.signIn(d.email.trim(), d.pw); await Sync.ensureAccount({}); } S.cloud = null; toast('✅ ' + (mode === 'up' ? L('Akaun dicipta!', 'Account created!') : L('Log masuk berjaya', 'Logged in'))); render(); }
-      catch (err) { btn.disabled = false; toast('⚠️ ' + esc(err.message)); }
+      const err = (m) => { btn.disabled = false; const e = $('#authErr'); if (e) e.textContent = m; else toast('⚠️ ' + m); };
+      if (mode === 'up' && d.pw !== d.pw2) { err(L('Kata laluan tidak sama.', 'Passwords do not match.')); return; }
+      try { if (mode === 'up') {
+          const role = S.linking ? 'student' : (d.role || S.signRole || 'student');
+          await Sync.signUp(d.email.trim(), d.pw); await Sync.ensureAccount({ role, name: (d.dname || '').trim(), school: (d.school || '').trim(), consent: !!d.consent || !!S.linking });
+          if (Sync.plan.source === 'pilot') toast('🎉 ' + L('Anda peserta perintis — Premium percuma!', 'You are a pilot tester — free Premium!'));
+          if (!S.linking && d.dname) { const p = newProfile(d.dname.trim(), d.form || 4); p.owner = Sync.user.uid; try { await Sync.saveNow(p); } catch (e2) { /* saved later */ } S.p = p; Store.put(p); S.cloud = null; S.signRole = null; toast(L(`Selamat datang, ${esc(p.name)}! 🎉`, `Welcome, ${esc(p.name)}! 🎉`)); go(role === 'teacher' ? '#/profil' : '#/'); render(); return; }
+        } else { await Sync.signIn(d.email.trim(), d.pw); await Sync.ensureAccount({}); } S.cloud = null; toast('✅ ' + (mode === 'up' ? L('Akaun dicipta!', 'Account created!') : L('Log masuk berjaya', 'Logged in'))); render(); }
+      catch (e2) { err(e2.message); }
       return;
     }
     if (f.id === 'cloudNewForm') { const lim = Sync.profileLimit(); if (((S.cloud && S.cloud.list) || []).length >= lim) { toast(L(`Had akaun ${roleName(ROLE())}: ${lim} profil pelajar. ` + (lim === 1 ? 'Akaun ibu bapa boleh ada hingga 5 anak.' : ''), `${roleName(ROLE())} account limit: ${lim} student profile(s). ` + (lim === 1 ? 'Parent accounts can have up to 5 children.' : ''))); return; } const p = newProfile(d.name.trim(), d.form); p.owner = Sync.user.uid; try { await Sync.saveNow(p); } catch (err) { toast('⚠️ ' + esc(err.message)); } S.p = p; Store.put(p); S.cloud = null; toast(L(`Selamat datang, ${esc(p.name)}! 🎉`, `Welcome, ${esc(p.name)}! 🎉`)); go('#/'); render(); return; }
@@ -880,6 +915,7 @@
     const b = e.target.closest('[data-act], [data-sym]'); if (!b) return;
     if (b.dataset.sym) { const inp = b.closest('form').querySelector('input[name=ans]'); if (inp && !inp.disabled) { inp.value += b.dataset.sym; inp.focus(); } return; }
     const a = b.dataset.act;
+    if (b.tagName === 'A' && b.getAttribute('href') === '#') e.preventDefault();
     if (a === 'stksnd') { STICKERS.sound(b.dataset.id); b.classList.remove('wiggle'); void b.offsetWidth; b.classList.add('wiggle'); return; }
     if (a === 'print-cert') { const h = certHTML(+b.dataset.f); if (h) doPrint(h, `${L('Sijil', 'Certificate')} ${S.p.name} ${T(+b.dataset.f)}`); return; }
     if (a === 'jump') { e.preventDefault(); const t = document.getElementById(b.dataset.to); if (t) window.scrollTo({ top: t.getBoundingClientRect().top + window.scrollY - 80, behavior: 'smooth' }); return; }
@@ -894,6 +930,7 @@
     if (a === 'trial-open') { const i = +b.dataset.i; S.p.trialsOpened = [i, ...(S.p.trialsOpened || []).filter((x) => x !== i)].slice(0, 8); Store.put(S.p); return; }
     if (a === 'frame') { S.p.frame = b.dataset.f; Store.put(S.p); rerender(); return; }
     if (a === 'live-create') { liveCreate(b); return; }
+    if (a === 'signrole') { S.signRole = b.value; setTimeout(render, 0); return; }
     if (a === 'auth-tab') { S.authTab = b.dataset.t; render(); return; }
     if (a === 'eye') { const i = b.parentNode.querySelector('input'); i.type = i.type === 'password' ? 'text' : 'password'; return; }
     if (a === 'forgot') { const em = ($('#authForm [name=email]') || {}).value || ''; if (!em.includes('@')) { toast(L('Taip e-mel anda dahulu.', 'Type your email first.')); return; } try { await Sync.resetPassword(em.trim()); toast('📧 ' + L('Pautan set semula dihantar ke e-mel.', 'Reset link sent to your email.')); } catch (err) { toast('⚠️ ' + esc(err.message)); } return; }

@@ -958,3 +958,17 @@ table{max-width:100%}
 .lv-topics{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:6px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin:0 0 12px}
 .lv-row{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:12px}.lv-row label{flex:1;min-width:160px}
 @media (max-width:600px){.planpill span{display:none}}
+
+/* login matches MateMagik Tahun 1–6 */
+.lv-joinpill{display:block;text-align:center;margin:-4px 0 14px;padding:10px 12px;border-radius:999px;background:linear-gradient(135deg,#ff6b6b,#ffb84d);color:#fff;font-weight:800;text-decoration:none;box-shadow:0 8px 20px -10px rgba(255,107,107,.7)}
+.auth-tabs button.on{background:linear-gradient(135deg,#5b4bff,#00bcd4)!important;color:#fff!important}
+.formsec{font-weight:800;color:#5b3fd1;margin:14px 0 8px;font-size:15px;border-bottom:2px solid rgba(124,92,255,.2);padding-bottom:4px;text-align:left}
+.rolepick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px}
+.rolepick label{margin:0;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;padding:12px 6px;border-radius:16px;border:1.5px solid var(--line);background:#fff;cursor:pointer;transition:border-color .2s,box-shadow .2s,transform .15s}
+.rolepick label.on{border-color:#7c5cff;box-shadow:0 0 0 4px rgba(124,92,255,.15);transform:translateY(-2px)}
+.rolepick input{position:absolute;opacity:0;pointer-events:none}
+.rp-i{font-size:30px;line-height:1.1}.rolepick b{font-size:15px}.rolepick small{font-size:11px;color:var(--ink2,#666);font-weight:600}
+.consent{font-size:13.5px;font-weight:600;align-items:flex-start!important;line-height:1.4;text-align:left}.consent input{margin-top:2px;flex:none}
+.pilotbar{margin:10px 0 4px;padding:10px 12px;border-radius:14px;background:linear-gradient(135deg,#fff3c4,#ffe1f0);border:1px solid #ffd377;font-size:14px;text-align:left}
+.sec-link{display:block;margin-top:14px;text-align:center;text-decoration:none;font-size:14px;line-height:1.4;white-space:normal}
+.err{color:#d6335f;font-weight:700;font-size:14px;margin-top:6px}

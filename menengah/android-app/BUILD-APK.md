@@ -16,7 +16,7 @@ Hasil: `android/app/build/outputs/apk/release/app-release.apk` → namakan semul
 ## Keluaran baharu
 1. Naikkan `versionCode` (+1) dan `versionName` dalam `android/app/build.gradle`.
 2. Samakan `version` dalam `../config.js` dan `../version.json`.
-3. Muat naik APK ke GitHub Release bertag `menengah-vX.Y.Z`, kemas kini pautan `apk` dalam `version.json`.
+3. Salin APK ke `menengah/download/MateMagik-Menengah.apk` (dihidangkan oleh GitHub Pages) dan commit.
 4. App yang sudah dipasang akan menunjukkan "Versi baharu tersedia" dan boleh kemas kini sendiri.
 
 > Guna kunci yang **sama** setiap kali. Jika kunci hilang, telefon tidak boleh mengemas kini app — pelajar terpaksa nyahpasang dan pasang semula.

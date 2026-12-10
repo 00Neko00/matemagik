@@ -17,3 +17,6 @@ android-app/android/app/src/main/assets/public/
 android-app/android/capacitor-cordova-android-plugins/
 *.apk
 *.aab
+
+# the published APK is served from GitHub Pages
+!download/MateMagik-Menengah.apk

@@ -686,3 +686,6 @@ label.check.litesw small{flex-basis:100%;padding-left:32px;font-weight:500;color
   .pgrid{grid-template-columns:1fr 1fr}.pcard{border:1px solid #bbb}.pantau-page{max-width:none;padding:0}
 }
 @media (max-width:480px){.famacts{grid-template-columns:repeat(2,1fr)}}
+.agebox{background:#f3f0ff;border-radius:12px;padding:10px 14px;margin:4px 0 10px}
+.whopick.left{justify-content:flex-start}
+.idcard .credrow b.noidb{font-family:inherit;font-size:14px;opacity:.75}

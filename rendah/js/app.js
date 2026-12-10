@@ -171,16 +171,26 @@
   }
     // friendly date-of-birth picker: Day / Month / Year dropdowns (year shows the school Year)
   const MONTHS = () => L(['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'], ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']);
-  function dobPicker(val, detect = true) {
+  function dobPicker(val, detect = true, adult = false) {
     const [y, m, d] = (val || '').split('-').map(Number), Y = new Date().getFullYear();
-    const years = []; for (let yy = Y - 4; yy >= Y - 15; yy--) years.push(yy);
-    const tLabel = (yy) => { const age = Y - yy; return age < 7 ? L('pra', 'pre') : age > 12 ? L('SM', 'Sec') : `${L('T', 'Y')}${age - 6}`; };
+    const years = []; for (let yy = adult ? Y - 16 : Y - 4; yy >= (adult ? Y - 90 : Y - 15); yy--) years.push(yy);
+    if (y && !years.includes(y)) years.push(y);
+    const tLabel = (yy) => { if (adult) return ''; const age = Y - yy; return age < 7 ? L('pra', 'pre') : age > 12 ? L('SM', 'Sec') : `${L('T', 'Y')}${age - 6}`; };
     return `<fieldset class="dob"><legend>🎂 ${L('Tarikh lahir', 'Date of birth')}</legend>
       <div class="dob-row">
         <label><span>${L('Hari', 'Day')}</span><select data-dob="d" required><option value="">--</option>${Array.from({ length: 31 }, (_, i) => `<option ${d === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>
         <label><span>${L('Bulan', 'Month')}</span><select data-dob="m" required><option value="">--</option>${MONTHS().map((mn, i) => `<option value="${i + 1}" ${m === i + 1 ? 'selected' : ''}>${mn}</option>`).join('')}</select></label>
-        <label><span>${L('Tahun lahir', 'Birth year')}</span><select data-dob="y" required><option value="">--</option>${years.map((yy) => `<option value="${yy}" ${y === yy ? 'selected' : ''}>${yy} (${tLabel(yy)})</option>`).join('')}</select></label>
+        <label><span>${L('Tahun lahir', 'Birth year')}</span><select data-dob="y" required><option value="">--</option>${years.map((yy) => `<option value="${yy}" ${y === yy ? 'selected' : ''}>${yy}${tLabel(yy) ? ` (${tLabel(yy)})` : ''}</option>`).join('')}</select></label>
       </div><input type="hidden" name="dob" value="${esc(val || '')}" ${detect ? 'id="dobIn"' : ''}></fieldset>`;
+  }
+  function ageText(dob) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dob || '')) return '—';
+    const [y, m, d] = dob.split('-').map(Number), now = new Date();
+    let Y = now.getFullYear() - y, M = now.getMonth() + 1 - m, D = now.getDate() - d;
+    if (D < 0) { M--; D += new Date(now.getFullYear(), now.getMonth(), 0).getDate(); }
+    if (M < 0) { Y--; M += 12; }
+    if (Y < 0) return '—';
+    return `${Y} ${L('tahun', 'years')} ${M} ${L('bulan', 'months')} ${D} ${L('hari', 'days')}`;
   }
   // ⏱ time in the app: counted only while the page is visible and someone touched it in the last 2 minutes
   let lastAct = Date.now(), tickN = 0;
@@ -231,6 +241,7 @@
       const maxD = new Date(y, m, 0).getDate();
       if (d > maxD) { d = maxD; fs.querySelector('[data-dob="d"]').value = String(d); }
       const hid = fs.querySelector('input[name=dob]'); hid.value = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const ao = $('#ageOut'); if (ao) ao.textContent = ageText(hid.value);
       hid.dispatchEvent(new Event('input', { bubbles: true }));
     }
   });
@@ -467,7 +478,7 @@
   function shell(inner, active = '') {
     const p = S.p;
     const teacher = ROLE() === 'teacher';
-    const nav = [['#/', '🏠', L('Utama', 'Home')], ...(teacher ? [['#/kelas', '🏫', L('Kelas', 'Class')]] : []), ['#/main', '🎮', L('Main', 'Games')], ['#/album', '🐾', L('Album', 'Album')], ['#/ujian', '📝', L('Ujian', 'Tests')], ['#/cetak', '🖨️', L('Cetak', 'Print')], ['#/laporan', '📈', L('Laporan', 'Report')], ['#/profil', '👤', L('Profil', 'Profile')], ...(Sync.isAdmin() ? [['#/admin', '🛠️', 'Admin']] : [])];
+    const nav = [['#/', '🏠', L('Utama', 'Home')], ...(teacher ? [['#/kelas', '🏫', L('Kelas', 'Class')]] : []), ['#/main', '🎮', L('Main', 'Games')], ['#/album', '🐾', L('Album', 'Album')], ['#/ujian', '📝', L('Ujian', 'Tests')], ['#/cetak', '🖨️', L('Cetak', 'Print')], ['#/laporan', '📈', L('Laporan', 'Report')], ...(teacher || (p && p.kind === 'parent') ? [['#/pantau', '📊', L('Pantau', 'Monitor')]] : []), ['#/profil', '👤', L('Profil', 'Profile')], ...(Sync.isAdmin() ? [['#/admin', '🛠️', 'Admin']] : [])];
     const navB = nav.filter((n) => n[0] !== '#/cetak' && n[0] !== '#/admin' && !(teacher && n[0] === '#/album'));
     const en = window.LANG() === 'en';
     return `
@@ -1542,6 +1553,7 @@
     const tp = (x) => pct(x.marks ?? x.score, x.maxMarks || x.n);
     return shell(`
       <h2 class="page-t">📈 ${L('Laporan Ibu Bapa', 'Parent Report')}</h2>
+      ${ROLE() === 'teacher' || p.kind === 'parent' ? `<a class="btn primary pantau-btn" href="#/pantau">📊 ${ROLE() === 'teacher' ? L('Papan pemantauan semua murid & laporan kelas', 'Dashboard of all students & class report') : L('Papan pemantauan semua anak', 'Dashboard of all children')}</a>` : ''}
       <div class="kpis">
         <div class="kpi"><b>${totQ}</b><span>${L('soalan dijawab', 'questions answered')}</span></div>
         <div class="kpi"><b>${pct(totC, totQ)}%</b><span>${L('ketepatan', 'accuracy')}</span></div>
@@ -1712,22 +1724,43 @@
   }
 
   // ----- profile -----
+  // 🆔 the child's login ID on their own profile page
+  function idBox(p) {
+    const lid = ROLE() === 'student' && Sync.user && Sync.isIdEmail(Sync.user.email) ? Sync.user.email.split('@')[0] : null;
+    if (lid) return `<div class="card idcard"><h3>🆔 ${L('ID log masuk', 'Login ID')}</h3><div class="credrow"><span>ID</span><b>${esc(lid)}</b></div><p class="fine">${L('Log masuk di mana-mana telefon atau komputer dengan ID ini. Lupa kata laluan? Tekan “Lupa kata laluan” di halaman log masuk — ibu bapa/cikgu akan dimaklumkan.', 'Log in on any phone or computer with this ID. Forgot the password? Tap “Forgot password” on the log-in page — your parent/teacher is told.')}</p></div>`;
+    if (ROLE() === 'student') return `<div class="card idcard"><h3>📧 ${L('Log masuk', 'Log in')}</h3><div class="credrow"><span>${L('E-mel', 'E-mail')}</span><b>${esc(Sync.user ? Sync.user.email : '')}</b></div></div>`;
+    if (ROLE() !== 'parent' || !p.owner) return '';
+    return `<form class="card idcard" id="convForm" autocomplete="off"><h3>🆔 ${L('ID log masuk', 'Login ID')}</h3>
+      <div class="credrow"><span>ID</span><b class="noidb">📱 ${L('Tiada — profil di peranti ini sahaja', 'None — this device only')}</b></div>
+      <p class="fine">${L(`Beri ${esc(p.name)} ID sendiri supaya boleh log masuk di telefon/tablet sendiri. Semua bintang, pelekat dan markah dipindahkan.`, `Give ${esc(p.name)} their own ID to log in on their own phone/tablet. All stars, stickers and scores move over.`)}</p>
+      <label>🆔 ${L('ID baharu', 'New ID')}<input name="lid" required minlength="4" maxlength="20" autocapitalize="none" spellcheck="false" placeholder="${esc(String(p.name || '').toLowerCase().split(/\s+/)[0].replace(/[^a-z0-9]/g, '').slice(0, 12) || 'anak')}.t${p.tahun || 1}" data-idcheck><small class="idhint"></small></label>
+      <label>🔑 ${L('Kata laluan (min 6)', 'Password (min 6)')}<input name="pw" type="text" required minlength="6" maxlength="40" autocomplete="off" value="${esc(S.kidPw || (S.kidPw = 'magik' + Math.floor(1000 + Math.random() * 9000)))}"></label>
+      <input type="hidden" name="kid" value="${esc(p.id)}" data-norestore>
+      <button class="btn primary" type="submit">🆔 ${L('Buat ID & pindah kemajuan', 'Make ID & move progress')}</button><div id="convErr" class="err"></div></form>`;
+  }
   function viewProfile() {
-    const p = S.p;
+    const p = S.p, adult = p.kind === 'parent' || ROLE() === 'teacher';
     return shell(`
       <h2 class="page-t">👤 ${L('Profil & Tetapan', 'Profile & Settings')}</h2>
       ${ROLE() === 'student' ? inviteCards() : ''}
       <div class="grid2">
         <form class="card" id="profForm">
-          <div class="profav"><button type="button" class="avbtn" data-act="avatar" title="${L('Tukar gambar profil', 'Change profile picture')}">${avHtml(p, 'xl')}<span>✏️</span></button><div><h3>${L('Maklumat murid', 'Pupil details')}</h3><button type="button" class="btn sm" data-act="avatar">🖼️ ${L('Tukar gambar profil', 'Change picture')}</button></div></div>
+          <div class="profav"><button type="button" class="avbtn" data-act="avatar" title="${L('Tukar gambar profil', 'Change profile picture')}">${avHtml(p, 'xl')}<span>✏️</span></button><div><h3>${adult ? (ROLE() === 'teacher' ? L('Maklumat guru', 'Teacher details') : `${L('Maklumat', 'Details:')} ${whoName(p.who) || L('ibu bapa', 'parent')}`) : L('Maklumat murid', 'Pupil details')}</h3><button type="button" class="btn sm" data-act="avatar">🖼️ ${L('Tukar gambar profil', 'Change picture')}</button></div></div>
           <label>${L('Nama', 'Name')}<input name="name" value="${esc(p.name)}" maxlength="40"></label>
-          ${dobPicker(p.dob || '', false)}
+${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left"><span>${L('Saya:', 'I am:')}</span>${[['ayah', '👨', L('Ayah', 'Dad')], ['ibu', '👩', L('Ibu', 'Mum')]].map(([k, i, l]) => `<label><input type="radio" name="who" value="${k}" ${p.who === k ? 'checked' : ''}><span>${i} ${l}</span></label>`).join('')}</div>` : ''}
+          ${dobPicker(p.dob || '', false, true)}
+          <div class="agebox">🎂 ${L('Umur', 'Age')}: <b id="ageOut">${ageText(p.dob)}</b></div>
+          <label>💼 ${L('Pekerjaan (pilihan)', 'Occupation (optional)')}<input name="job" value="${esc(p.job || '')}" maxlength="60" placeholder="${ROLE() === 'teacher' ? L('cth: Guru Matematik, SK Taman Melawati', 'e.g. Maths teacher, SK Taman Melawati') : L('cth: Jurutera', 'e.g. Engineer')}"></label>
+          <label>🎯 ${L('Tahap soalan untuk latihan anda', 'Question level for your practice')}<select name="tahun">${[1, 2, 3, 4, 5, 6].map((t) => `<option value="${t}" ${t === +p.tahun ? 'selected' : ''}>${T(t)}</option>`).join('')}</select></label>
+` : `          ${dobPicker(p.dob || '', false)}
           <label>${L('Tahun', 'Year')}<select name="tahun"><option value="auto" ${p.tahunAuto !== false ? 'selected' : ''}>${L('Automatik', 'Automatic')} (${p.dob ? T(tahunFromDob(p.dob)) : '—'})</option>${[1, 2, 3, 4, 5, 6].map((t) => `<option ${p.tahunAuto === false && t === p.tahun ? 'selected' : ''} value="${t}">${T(t)}</option>`).join('')}</select></label>
           <label>${L('Bahasa', 'Language')}<select name="lang"><option value="ms" ${window.LANG() === 'ms' ? 'selected' : ''}>Bahasa Melayu</option><option value="en" ${window.LANG() === 'en' ? 'selected' : ''}>English (DLP)</option></select></label>
+`}
           <label class="check"><input type="checkbox" name="sound" ${window.SFX && SFX.enabled ? 'checked' : ''}> 🔊 ${L('Bunyi kesan', 'Sound effects')}</label>
           <label class="check"><input type="checkbox" name="music" ${window.SFX && SFX.music ? 'checked' : ''}> 🎵 ${L('Muzik latar permainan', 'Game background music')}</label>
           <button class="btn primary" type="submit">${L('Simpan', 'Save')}</button>
         </form>
+        ${adult ? '' : idBox(p)}
         <div class="card">
           <h3>${L('Simpanan data', 'Data storage')}</h3>
           ${p.owner ? `<div class="synccode"><span>☁️ ${L('Akaun', 'Account')}</span><b>${esc(Sync.user ? Sync.shownLogin() : '')}</b></div><p>${L('Kemajuan disimpan di awan dan mengikut akaun ini di app Android, laman web dan peranti lain.', 'Progress is saved in the cloud and follows this account to the Android app, the website and other devices.')}</p>`
@@ -1986,7 +2019,7 @@
       catch (e2) { er.textContent = e2.message; btn.disabled = false; } return;
     }
     if (f.id === 'convForm') {
-      const er = $('#convErr'), btn = f.querySelector('button[type=submit]'), k = (S.kids || []).find((x) => x.id === d.kid); er.textContent = '';
+      const er = $('#convErr'), btn = f.querySelector('button[type=submit]'), k = (S.kids || []).find((x) => x.id === d.kid) || (S.p && S.p.id === d.kid ? S.p : null); er.textContent = '';
       if (!k) return;
       if (!(await needPin())) return;
       btn.disabled = true; btn.textContent = '…';
@@ -1996,7 +2029,9 @@
         const r = await Sync.familyCreateKid(d.lid, d.pw, copy, (S.kids || []).filter((x) => x.kind !== 'parent').length - 1);
         await Sync.removeProfile(k.id).catch((e3) => console.warn(e3)); Store.remove(k.id);
         S.kids = (S.kids || []).filter((x) => x.id !== k.id); S.conv = null; S.kidPw = null;
-        S.cred = { id: r.id, pw: d.pw, name: k.name, uid: r.uid, mine: true };
+        const cred = { id: r.id, pw: d.pw, name: k.name, uid: r.uid, mine: true };
+        if (S.p && S.p.id === k.id) { S.p = null; S.parentOk = true; await openChildren(); }
+        S.cred = cred;
         await loadFamily(); render(); window.scrollTo({ top: 0, behavior: 'smooth' });
         toast('🆔 ' + L(`${esc(k.name)} kini ada ID ${r.id}`, `${esc(k.name)} now has the ID ${r.id}`));
       } catch (e2) { er.textContent = e2.message; btn.disabled = false; btn.textContent = '🆔 ' + L('Buat ID & pindah kemajuan', 'Make ID & move progress'); }
@@ -2108,6 +2143,12 @@
     if (f.id === 'forgotForm') { const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = L('Menghantar…', 'Sending…'); await sendForgot(d.email.trim()); if (btn.isConnected) { btn.disabled = false; btn.textContent = '📧 ' + L('Hantar pautan set semula', 'Send reset link'); } return; }
     if (f.id === 'testForm') { const u = d.u && unitOf(+d.t, d.u) ? d.u : ''; const code = makeCode(+d.t, +d.n, !!d.kbat, d.kind, u); if (startTest(code, !!d.timer)) go('#/ujian/jalan'); }
     if (f.id === 'codeForm') { if (startTest(d.code, !!d.timer)) go('#/ujian/jalan'); }
+    if (f.id === 'profForm' && (S.p.kind === 'parent' || ROLE() === 'teacher')) {
+      S.p.name = d.name.trim() || S.p.name; if (d.dob) S.p.dob = d.dob; S.p.job = (d.job || '').trim(); S.p.tahunAuto = false; S.p.tahun = +d.tahun || S.p.tahun || 3;
+      if (d.who) { S.p.who = d.who; setWho(d.who); }
+      S.p.sound = !!d.sound; if (window.SFX) { SFX.enabled = !!d.sound; SFX.music = !!d.music; }
+      Store.put(S.p); toast(L('✅ Disimpan', '✅ Saved')); render(); return;
+    }
     if (f.id === 'profForm') { S.p.name = d.name.trim() || S.p.name; if (d.dob) S.p.dob = d.dob; if (d.tahun === 'auto') { S.p.tahunAuto = true; syncTahun(S.p); } else { S.p.tahunAuto = false; S.p.tahun = +d.tahun; } S.p.sound = !!d.sound; if (window.SFX) { SFX.enabled = !!d.sound; SFX.music = !!d.music; } Store.put(S.p); window.setLang(d.lang); toast(L('✅ Disimpan', '✅ Saved')); render(); }
     if (f.id === 'wsForm') {
       const t = +d.t, ids = new FormData(f).getAll('u');

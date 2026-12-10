@@ -689,3 +689,5 @@ label.check.litesw small{flex-basis:100%;padding-left:32px;font-weight:500;color
 .agebox{background:#f3f0ff;border-radius:12px;padding:10px 14px;margin:4px 0 10px}
 .whopick.left{justify-content:flex-start}
 .idcard .credrow b.noidb{font-family:inherit;font-size:14px;opacity:.75}
+.pantau-embed{margin:14px 0}.pe-h{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}.pe-h h3{margin:0}
+.login-card .pantau-embed{text-align:left}.login-card .pgrid{grid-template-columns:1fr}

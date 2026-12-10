@@ -166,15 +166,19 @@
           er.get().then((d) => { if (!d.exists && email) return er.set({ uid: this.user.uid, role: this.acct.role, name: this.acct.name || '' }); }).catch(() => {});
         }
         else {
-          await this.db.runTransaction(async (tx) => {
+          // try with a free pilot seat first; if the server refuses it (e.g. the seat limit in the rules differs),
+          // save the account WITHOUT the pilot instead of silently losing the sign-up
+          let noPilot = false;
+          const mk = async () => this.db.runTransaction(async (tx) => {
             const pr = await tx.get(this.pilotRef());
             const pd = pr.exists ? pr.data() : { count: 0, max: 10, open: true };
-            const pilot = pd.open !== false && (pd.count || 0) < (pd.max || 10);
+            const pilot = !noPilot && pd.open !== false && (pd.count || 0) < (pd.max || 10);
             const doc = { email, role: info.role || 'parent', name: info.name || '', school: info.school || '', ...(info.ptype ? { ptype: info.ptype } : {}), profiles: info.profiles || [], plan: 'free', planUntil: null, pilot, createdAt: Date.now(), consentAt: info.consent ? Date.now() : null };
             tx.set(ref, doc);
             if (pilot) tx.set(this.pilotRef(), { count: (pd.count || 0) + 1, max: pd.max || 10, open: pd.open !== false });
             this._new = doc;
           });
+          try { await mk(); } catch (e1) { console.warn('account with pilot refused, saving without it', e1); noPilot = true; await mk(); this._pilotRefused = true; }
           this.acct = this._new; // only after the server has confirmed the save
           try { localStorage.removeItem(pk); } catch (e) { /* */ }
           try { await this.db.collection('emails').doc(email).set({ uid: this.user.uid, role: this.acct.role, name: this.acct.name || '' }); } catch (e) { console.warn('email index', e); }

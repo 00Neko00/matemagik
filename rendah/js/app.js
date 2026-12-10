@@ -753,9 +753,10 @@
       if (ROLE() === 'teacher') await loadClass();
       else { S.kids = await loadChildren(); await loadFamily(); }
     } catch (e) { S.pantauErr = e.message; }
-    S.pantauBusy = false; S.pantauAt = Date.now(); if (location.hash.startsWith('#/pantau')) rerenderKeepScroll();
+    S.pantauBusy = false; S.pantauAt = Date.now(); if (/^(#\/(pantau|anak|kelas)?)?$/.test(location.hash.split('?')[0])) rerenderKeepScroll();
   }
-  function viewPantau() {
+  function viewPantau(embedded) {
+    if (embedded && (!Sync.user || !['parent', 'teacher'].includes(ROLE()))) return '';
     if (!Sync.user || !['parent', 'teacher'].includes(ROLE())) return `<div class="rduel-page"><p>${L('Untuk ibu bapa dan guru sahaja.', 'For parents and teachers only.')}</p></div>`;
     if (!S.pantauAt || Date.now() - S.pantauAt > 60000) setTimeout(loadPantau, 0);
     const teacher = ROLE() === 'teacher', rows = pantauRows(), back = S.p ? (teacher ? '#/kelas' : '#/') : '#/anak';
@@ -774,6 +775,12 @@
         ${x.tasks.length ? `<div class="bline">📌 ${L('Kerja rumah', 'Homework')}: <b>${x.done.length}/${x.tasks.length}</b> ${L('siap', 'done')}${x.done.length ? ' · ' + x.done.slice(-3).map((k) => `${taskDone(r, k.code)}%`).join(', ') : ''}</div>` : ''}
       </div>`;
     };
+    if (embedded) { // the same cards, inside the parent page / home page
+      if (!rows.length) return S.pantauBusy ? `<p class="fine">${L('Memuatkan pemantauan…', 'Loading the monitor…')}</p>` : '';
+      return `<section class="pantau-embed"><div class="pe-h"><h3>📊 ${title}</h3><a class="btn sm" href="#/pantau">🖨️ ${L('Laporan, Excel & kerja rumah', 'Report, Excel & homework')} →</a></div>
+        <div class="p-sum"><span>👥 <b>${rows.length}</b> ${teacher ? L('murid', 'students') : L('anak', 'children')}</span><span>⏱ <b>${fmtT(totW)}</b> ${L('minggu ini', 'this week')}</span>${idle.length ? `<span class="warn">😴 <b>${idle.length}</b> ${L('tidak aktif ≥3 hari', 'inactive ≥3 days')}</span>` : ''}${low.length ? `<span class="warn">⚠️ <b>${low.length}</b> ${L('purata < 60%', 'average < 60%')}</span>` : ''}</div>
+        <div class="pgrid">${st.map(card).join('')}</div></section>`;
+    }
     const hw = teacher ? `<p class="fine noprint">📌 ${L('Beri kerja rumah kelas di', 'Set class homework in')} <a href="#/kelas">🏫 ${L('Kelas Saya', 'My Class')}</a>.</p>` : parentHwBox(rows);
     return `<div class="rduel-page pantau-page">
       <div class="rduel-top noprint"><a class="btn ghost sm" href="${back}">← ${L('Kembali', 'Back')}</a><b>📊 ${title}</b></div>
@@ -829,7 +836,7 @@
       ${ROLE() === 'parent' ? helpCards() + coInviteCards() : ''}
       ${S.conv ? convCard(S.conv) : ''}
       ${S.cred ? credCard(S.cred) : ''}
-      ${ROLE() === 'parent' && !S.kidsLoading ? familyBoard(kids) : ''}
+      ${ROLE() === 'parent' && !S.kidsLoading ? viewPantau(true) : ''}
       ${ROLE() === 'parent' ? (S.coFams || []).map((f) => familyBoard(f.kids || [], f, f.mem, `👨‍👩 ${L('Keluarga', 'Family of')} ${esc(f.parentName || f.parentEmail || '')}`) + `<p class="fine">${L('Anda penjaga kedua dalam keluarga ini.', 'You are the second guardian in this family.')} <a href="#" data-act="coleave" data-id="${esc(f.id)}">${L('Keluar', 'Leave')}</a></p>`).join('') : ''}
       ${S.kidsLoading ? `<p class="fine">${L('Memuatkan…', 'Loading…')}</p>` : kids.length ? `<div class="kids">${kids.map((k) => `<div class="kidwrap"><button class="kid" data-act="pickkid" data-id="${esc(k.id)}">${avHtml(k, 'md')}<b>${esc(k.name)}</b><span>${T(k.tahun)} · ⭐ ${k.xp || 0}</span><small class="noid">📱 ${L('Tiada ID — guna di peranti ini', 'No ID — this device only')}</small></button>${ROLE() === 'parent' ? `<button class="kidcred" data-act="kidtoid" data-id="${esc(k.id)}" title="${L('Buat ID untuk anak ini', 'Make an ID for this child')}">🆔</button>` : ''}<button class="kiddel" data-act="delkid" data-id="${esc(k.id)}" title="${L('Padam murid', 'Delete pupil')}" aria-label="${L('Padam', 'Delete')} ${esc(k.name)}">🗑️</button></div>`).join('')}</div>` : `${(S.fam && (S.fam.students || []).length) ? '' : `<p class="fine">${L('Belum ada murid dalam akaun ini. Tambah anak anda di bawah.', 'No pupils in this account yet. Add your child below.')}</p>`}`}
       ${ROLE() === 'parent' && S.fam && ((S.fam.students || []).length || (S.fam.invites || []).length) ? `<h3 class="famh">📧 ${L('Akaun anak sendiri (disambung)', 'Children\'s own accounts (linked)')}</h3><div class="kids">${(S.fam.students || []).map((id) => { const m = (S.famMem || {})[id] || {}; return `<div class="kidwrap"><button class="kid linked" data-act="famview" data-id="${esc(id)}">${avHtml({ id, avatar: m.av, frameShow: m.fr }, 'md', true)}<b>${esc(m.name || L('Anak', 'Child'))}</b><span>${m.tahun ? T(m.tahun) + ' · ' : ''}⭐ ${m.xp || 0}</span><small>${m.lid ? '🆔 ' + esc(m.lid) : '📧 ' + L('akaun sendiri', 'own account')} · ${agoTxt(m.updatedAt)}</small></button>${m.lid ? `<button class="kidcred" data-act="famcred" data-id="${esc(id)}" title="${L('Lihat ID & kata laluan', 'See ID & password')}">🆔</button>` : ''}<button class="kiddel" data-act="famrm" data-id="${esc(id)}" title="${L('Putuskan sambungan', 'Unlink')}">🔗</button></div>`; }).join('')}
@@ -860,7 +867,8 @@
   async function afterSignIn() {
     const want = /^#\/live\?pin=\d{6}/.test(location.hash) ? location.hash : null; // opened from MateMagik Menengah to host a game
     const kids = await loadChildren();
-    await Sync.ensureAccount({ role: 'parent', profiles: kids.map((k) => k.id), name: '' }); cachePlan();
+    await Sync.ensureAccount({ profiles: kids.map((k) => k.id), name: '' }); cachePlan(); // no role here: only the sign-up form decides it
+    if (Sync.acct && Sync.acct.offline) toast('⚠️ ' + L('Akaun belum dapat disimpan di awan. Semak internet; jika berterusan, hubungi admin (Rules Firestore).', 'Your account could not be saved to the cloud yet. Check the internet; if it continues, contact the admin (Firestore Rules).'));
     S.kids = kids; S.kidsLoading = false; loadFamily();
     if (want && window.LIVE && window.LIVE.canHost()) { go(want); render(); return; }
     const r = ROLE();
@@ -884,6 +892,7 @@
     return shell(`
       ${ROLE() === 'student' && ((S.invites || []).length) ? inviteCards() : ''}
       ${ROLE() === 'student' || (ROLE() === 'parent' && S.p && S.p.kind !== 'parent') ? taskCards() : ''}
+      ${ROLE() === 'teacher' || (S.p && S.p.kind === 'parent') ? viewPantau(true) : ''}
       <section class="hello">
         <div><h2><a href="#/profil" class="hello-av" title="${L('Tukar gambar profil', 'Change profile picture')}">${avHtml(S.p, 'md')}</a>${greet}, ${esc(S.p.name || L('kawan', 'friend'))}! 👋</h2>
         <p>${L('Tahap', 'Level')} ${level(S.p.xp)} · ${L(`${done}/${units.length} topik Tahun ${t} sudah dicuba`, `${done}/${units.length} Year ${t} topics tried`)}${lastTest ? ` · ${L('Ujian terakhir', 'Last test')}: <b>${pct(lastTest.score, lastTest.n)}%</b>` : ''}</p></div>
@@ -1169,7 +1178,7 @@
       const cnt = (r) => A.users.filter((u) => u.role === r).length;
       body = `<div class="adm-tools"><input type="search" id="admQ" placeholder="🔎 ${L('Cari e-mel atau nama', 'Search email or name')}" value="${esc(S.admQ || '')}">
         <div class="adm-roles">${[['', L('Semua', 'All'), A.users.length], ['teacher', '👩‍🏫 ' + L('Guru', 'Teachers'), cnt('teacher')], ['parent', '👪 ' + L('Ibu bapa', 'Parents'), cnt('parent')], ['student', '🎒 ' + L('Murid', 'Students'), cnt('student')]].map(([k, l, n]) => `<button data-act="admrole" data-r="${k}" class="${rf === k ? 'on' : ''}">${l} <small>${n}</small></button>`).join('')}</div></div>
-        <div class="adm-users">${list.map((u) => `<div class="adm-u"><div class="adm-u1"><b>${esc(u.name || '—')}</b><span class="adm-badge r-${esc(u.role)}">${roleName(u.role)}</span></div>
+        <div class="adm-users">${list.map((u) => `<div class="adm-u"><div class="adm-u1"><b>${esc(u.name || '—')}</b><span class="adm-badge r-${esc(u.role)}">${u.role === 'parent' ? (whoName(u.ptype) || L('Ibu bapa', 'Parent')) : roleName(u.role)}</span></div>
           <div class="adm-u2">${esc(u.email || '')}</div>
           <div class="adm-u3"><span class="adm-plan">${planOf(u)}</span><small>${(u.profiles || []).length} ${L('profil', 'profiles')} · ${L('daftar', 'joined')} ${d(u.createdAt)}</small></div>
           ${actions(u.id)}</div>`).join('') || `<p class="fine">${L('Tiada padanan.', 'No matches.')}</p>`}</div>`;
@@ -2388,7 +2397,7 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
       await Sync.init();
       if (!Sync.user || Sync.user.uid !== S.p.owner) { S.p = null; Store.clearCurrent(); render(); return; } // signed out elsewhere
       const before = JSON.stringify(Sync.plan);
-      if (!Sync.acct || Sync.acct.cached) await Sync.ensureAccount({ role: 'parent', profiles: [S.p.id] }); else { await Sync.loadClasses(); Sync.computePlan(); } loadFamily();
+      if (!Sync.acct || Sync.acct.cached) await Sync.ensureAccount({ profiles: [S.p.id] }); else { await Sync.loadClasses(); Sync.computePlan(); } loadFamily();
       cachePlan(); if (JSON.stringify(Sync.plan) !== before) rerenderKeepScroll();
       const r = await Sync.pull(S.p.id); if (r) { S.p = syncTahun(Sync.merge(S.p, r)); Store.put(S.p); rerenderKeepScroll(); } else Sync.push(S.p);
     } catch (e) { console.warn('Sync failed (offline?)', e); }

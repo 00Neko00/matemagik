@@ -430,7 +430,6 @@
       <p class="sub">${L('Nota · Latihan · Ujian Rawak · KBAT · Kertas Gaya SPM · Makmal · Permainan<br>Matematik KSSM Tingkatan 1 – 5', 'Notes · Practice · Random Tests · HOTS · SPM-style Papers · Labs · Games<br>KSSM Mathematics Form 1 – 5')}</p>
       ${body}
       ${(() => { const g = known.filter((k, i, a) => !k.owner && a.findIndex((x) => x.id === k.id) === i); return !user && !S.linking && g.length ? `<div class="known"><div class="fine">${L('Tetamu pada peranti ini:', 'Guests on this device:')}</div>${g.map((k) => `<button class="chip" data-act="switch" data-id="${esc(k.id)}">👤 ${esc(k.name)} · T${k.form}</button>`).join('')}</div>` : ''; })()}
-      ${!user && !S.linking ? `<details class="linkbox"><summary>📥 ${L('Pulihkan daripada fail sandaran', 'Restore from a backup file')}</summary><input type="file" accept=".json,application/json" data-act="import"></details>` : ''}
       ${CFG.primaryUrl && !IS_NATIVE && !user ? `<a class="btn sec-link" href="${esc(CFG.primaryUrl)}">🧒 ${L('Sekolah rendah? Buka <b>MateMagik</b> (Tahun 1–6) →', 'Primary school? Open <b>MateMagik</b> (Year 1–6) →')}</a>` : ''}
       <div class="login-foot">${!IS_NATIVE && !IS_IOS && CFG.apkUrl ? `<a href="${esc(CFG.apkUrl)}" download data-act="apk">🤖 ${L('App Android', 'Android app')}</a>` : ''}</div>
     </div></div>`;

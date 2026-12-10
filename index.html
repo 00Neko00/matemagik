@@ -22,6 +22,7 @@
   <div id="toast" role="status"></div>
   <noscript>Sila aktifkan JavaScript untuk menggunakan MateMagik.</noscript>
 
+  <script>/* Mod Lancar: auto untuk peranti lemah, atau pilihan pengguna */(function(){try{var m=localStorage.getItem('mm_lite'),n=navigator,low=(n.hardwareConcurrency&&n.hardwareConcurrency<=4)||(n.deviceMemory&&n.deviceMemory<=3)||matchMedia('(prefers-reduced-motion: reduce)').matches;if(m==='1'||(m===null&&low))document.documentElement.classList.add('lite');}catch(e){}})();</script>
   <script src="config.js"></script>
   <script src="js/i18n.js"></script>
   <script src="js/visuals.js"></script>

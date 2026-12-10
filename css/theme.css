@@ -385,3 +385,12 @@ body::before { animation: none; will-change: auto; transform: translateZ(0); }
 .btn { background: rgba(255, 255, 255, .94); }
 .choice { background: rgba(255, 255, 255, .95); }
 .gover { -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+
+/* Mod Lancar: peranti lemah / 'kurangkan gerakan' — tiada bayang berat & animasi masuk */
+html.lite *, html.lite *::before, html.lite *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+html.lite .card, html.lite .unit, html.lite .btn, html.lite .choice, html.lite .kid, html.lite .kpi { box-shadow: 0 2px 8px -4px rgba(62, 45, 170, .35) !important; }
+html.lite .top, html.lite .bottomnav, html.lite .utabs, html.lite .gover, html.lite #toast { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+html.lite .top { background: rgba(255, 255, 255, .97); } html.lite .bottomnav { background: rgba(255, 255, 255, .98) !important; }
+html.lite body::before, html.lite body::after { display: none; }
+/* animasi masuk halaman lebih pendek untuk semua */
+#app.pg-enter .wrap > *, #app.pg-enter .units > *, #app.pg-enter .kids > * { animation-duration: .3s !important; }

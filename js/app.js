@@ -716,13 +716,18 @@
     try {
       let c = await Sync.myClass();
       if (!c) { c = { name: L('Kelas ', 'Class ') + ((Sync.acct && Sync.acct.name) || ''), tahun: (S.p && S.p.tahun) || 4, code: newCode(), students: [], info: {}, teacherName: (Sync.acct && Sync.acct.name) || '' }; await Sync.saveClass(c); }
-      S.cls = c; S.clsMembers = await Sync.classMembers(); S.clsReq = await Sync.classRequests();
+      const [mem, req] = await Promise.all([Sync.classMembers().catch(() => ({})), Sync.classRequests().catch(() => [])]);
+      S.cls = c; S.clsMembers = mem; S.clsReq = req;
+      try { localStorage.setItem('mm_cls_' + Sync.user.uid, JSON.stringify({ c, mem, req })); } catch (e) { /* */ }
     } catch (e) { S.clsErr = e.message; }
     S.clsLoading = false; if (location.hash.startsWith('#/kelas')) render();
   }
   function viewClass() {
     if (ROLE() !== 'teacher') return viewHome();
-    if (!S.cls && !S.clsLoading && !S.clsErr) loadClass();
+    if (!S.cls && !S.clsLoading && !S.clsErr) {
+      try { const k = Sync.user && JSON.parse(localStorage.getItem('mm_cls_' + Sync.user.uid) || 'null'); if (k) { S.cls = k.c; S.clsMembers = k.mem; S.clsReq = k.req; } } catch (e) { /* */ } // show the saved copy at once
+      loadClass();
+    }
     if (!S.cls) return shell(`<h2 class="page-t">🏫 ${L('Kelas Saya', 'My Class')}</h2>${S.clsErr ? `<div class="notice">⚠️ ${esc(S.clsErr)}</div>` : `<p class="fine">${L('Memuatkan…', 'Loading…')}</p>`}`, '#/kelas');
     const c = S.cls, M = S.clsMembers || {}, n = c.students.length;
     const avg = (m) => { if (!m || !m.units) return '–'; const v = Object.entries(m.units).filter(([k]) => k.startsWith(m.tahun + '-')).map(([, u]) => u.b); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) + '%' : '–'; };
@@ -1325,6 +1330,7 @@
             <button class="btn" data-act="export">⬇️ ${L('Muat turun sandaran', 'Download backup')}</button>
             <label class="btn">⬆️ ${L('Pulihkan sandaran', 'Restore backup')}<input type="file" accept="application/json,.json" id="importFile" hidden></label>
           </div>
+          <label class="check litesw"><input type="checkbox" data-act="lite" ${document.documentElement.classList.contains('lite') ? 'checked' : ''}> ⚡ <b>${L('Mod Lancar', 'Smooth mode')}</b> <small>${L('— kurang animasi & bayang, untuk telefon/komputer perlahan', '— fewer animations & shadows, for slower phones/computers')}</small></label>
           ${p.owner && Sync.enabled ? `<div class="plancard ${PREM() ? 'on' : ''}"><div><small>${L('Pelan', 'Plan')} · ${roleName(ROLE())}</small><b>${PREM() ? '⭐ ' : ''}${planLabel()}</b>${Sync.plan && Sync.plan.until ? `<small>${L('hingga', 'until')} ${fmtDate(Sync.plan.until)}</small>` : ''}</div><a class="btn sm ${PREM() ? '' : 'primary'}" href="#/premium">${PREM() ? L('Lihat', 'View') : L('Naik taraf', 'Upgrade')}</a></div>` : ''}
           ${ROLE() === 'teacher' ? `<a class="btn primary" href="#/kelas">🏫 ${L('Urus Kelas Saya', 'Manage My Class')}</a>` : ''}
           ${Sync.isAdmin() ? `<a class="btn dark" href="#/admin" style="margin-left:6px">🛠️ Admin</a>` : ''}
@@ -1674,6 +1680,7 @@
     if (a === 'export') { const blob = new Blob([JSON.stringify(S.p, null, 1)], { type: 'application/json' }); const u = URL.createObjectURL(blob); const l = document.createElement('a'); l.href = u; l.download = `matemagik-${String(S.p.name).replace(/[^a-z0-9]/gi, '_')}-${S.p.id}.json`; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); }
     if (a === 'install') { openInstall(); return; }
     if (a === 'feedback') { openFeedback(); return; }
+    if (a === 'lite') { const on = b.checked; document.documentElement.classList.toggle('lite', on); try { localStorage.setItem('mm_lite', on ? '1' : '0'); } catch (e) { /* */ } toast(on ? L('⚡ Mod Lancar dihidupkan', '⚡ Smooth mode on') : L('✨ Mod penuh', '✨ Full effects')); return; }
     if (a === 'pickpkg') { S.pkg = b.value; rerenderKeepScroll(); return; }
     if (a === 'admok') { const r = (S.adm.reqs || []).find((x) => x.id === b.dataset.id); if (!r) return; if (!(await ask(L(`Luluskan <b>${esc(pkgName(r.pkg))}</b> (${money(r.amount || 0)}) untuk ${esc(r.email || '')}?`, `Approve <b>${esc(pkgName(r.pkg))}</b> (${money(r.amount || 0)}) for ${esc(r.email || '')}?`), L('Luluskan', 'Approve')))) return; try { const u = await Sync.adminApprove(r.id, r); toast('✅ Premium ' + L('hingga', 'until') + ' ' + fmtDate(u)); loadAdmin(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
     if (a === 'admno') { if (!(await ask(L('Tolak resit ini? Premium sementara pengguna akan tamat.', 'Reject this receipt? The user\'s temporary Premium ends.'), L('Tolak', 'Reject')))) return; try { await Sync.adminReject(b.dataset.id); toast(L('Resit ditolak.', 'Receipt rejected.')); loadAdmin(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }

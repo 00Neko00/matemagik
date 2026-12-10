@@ -315,6 +315,8 @@
   async function loadCloudList() {
     S.cloud = { loading: true, list: [] }; render();
     try { await Sync.init(); S.cloud = { loading: false, list: Sync.user ? await Sync.listProfiles() : [] }; } catch (e) { S.cloud = { loading: false, list: [], err: e.message }; }
+    // a student with one profile goes straight in (like Tahun 1–6)
+    if (!S.p && Sync.user && ROLE() === 'student' && S.cloud.list.length === 1 && !S.linking) { try { const id = S.cloud.list[0].id, r = await Sync.pull(id), p = Sync.merge(Store.get(id), r); if (p) { p.owner = Sync.user.uid; S.p = p; Store.put(p); go('#/'); } } catch (e) { /* stay on the list */ } }
     render();
   }
 
@@ -513,6 +515,35 @@
     try { const [c, M, R] = await Promise.all([Sync.myClass(), Sync.classMembers(), Sync.classRequests()]); S.km = { c, M, R, at: Date.now() }; } catch (e) { S.km = { err: e.message }; }
     rerender();
   }
+  // 📌 class homework (Tingkatan 1–5): a test code the students take from their Home page; scores come back by themselves
+  const kmDone = (m, code) => { const x = m && m.mm && (m.mm.tests || []).find((t) => t.c === code); return x ? x.s : null; };
+  function kmTasks(c, M) {
+    const f = +c.form || 4, tasks = (c.tasks || []).filter((k) => k.app === 'menengah').slice().reverse(), due = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+    return `<div class="card"><h3>📌 ${L('Tugasan (kerja rumah)', 'Homework')}</h3>
+      <form id="kmTaskForm" class="taskform"><label>${L('Bab', 'Chapter')} · ${T(f)}<select name="ch"><option value="">🔀 ${L('Campur semua bab', 'All chapters mixed')}</option>${(MM.forms[f] || []).map((x) => `<option value="${x.id}">${x.no}. ${esc(x.title)}</option>`).join('')}</select></label>
+        <label>${L('Soalan', 'Questions')}<select name="n">${[5, 10, 15, 20].map((x) => `<option ${x === 10 ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+        <label>${L('Jenis', 'Type')}<select name="kind"><option value="O">${L('Objektif', 'Objective')}</option><option value="S">${L('Subjektif', 'Subjective')}</option><option value="C">${L('Campuran', 'Mixed')}</option></select></label>
+        <label>${L('Tarikh akhir', 'Due date')}<input type="date" name="due" value="${due}" required></label>
+        <button class="btn primary" type="submit">📌 ${L('Beri tugasan', 'Assign')}</button></form>
+      ${tasks.length ? `<div class="tasks">${tasks.map((k) => { const done = (c.students || []).map((sid) => [sid, kmDone(M[sid], k.code)]), fin = done.filter(([, v]) => v != null), av = fin.length ? Math.round(fin.reduce((a, [, v]) => a + v, 0) / fin.length) : null, ch = k.ch ? MM.chapter(k.f, k.ch) : null, late = k.due < Date.now();
+        return `<details class="task"><summary><span><b>${ch ? ch.no + '. ' + esc(ch.title) : '🔀 ' + L('Campuran', 'Mixed')}</b> · ${T(k.f)} · ${k.n} ${L('soalan', 'qs')}<br><small>${late ? '⌛' : '📅'} ${new Date(k.due).toLocaleDateString(window.LANG() === 'en' ? 'en-GB' : 'ms-MY')} · <code>${esc(k.code)}</code></small></span><span class="tprog"><b>${fin.length}/${(c.students || []).length}</b> ${L('siap', 'done')}${av != null ? ` · ${av}%` : ''}</span></summary>
+          <div class="tlist">${done.map(([sid, v]) => { const m = M[sid] || {}, inf = (c.info || {})[sid] || {}; return `<span class="${v == null ? 'no' : v >= 80 ? 'hi' : v >= 50 ? 'mid' : 'lo'}">${v == null ? '⏳' : '✅'} ${esc((m.mm && m.mm.name) || m.name || inf.name || '-')}${v != null ? ` <b>${v}%</b>` : ''}</span>`; }).join('')}</div>
+          <div class="actions-row"><button class="btn sm danger" data-act="kmtaskdel" data-id="${esc(k.id)}">🗑️ ${L('Padam', 'Delete')}</button></div></details>`; }).join('')}</div>`
+      : `<p class="fine">${L('Belum ada tugasan. Pelajar akan nampak tugasan di halaman Utama mereka dan markah dihantar kepada anda secara automatik.', 'No homework yet. Students see it on their Home page and scores come back to you automatically.')}</p>`}</div>`;
+  }
+  // student side: Menengah homework from my classes
+  function myTasksM() {
+    if (!S.p || !HAS_SYNC() || !Sync.user) return [];
+    const out = [];
+    (Sync.classes || []).forEach((c) => (c.tasks || []).filter((k) => k.app === 'menengah').forEach((k) => { const mine = (S.p.tests || []).find((x) => x.code === k.code); if (k.due > Date.now() - 7 * 864e5 || mine) out.push({ ...k, teacher: c.teacherName || c.name, score: mine ? pct(mine.marks ?? 0, mine.max || mine.n || 1) : null }); }));
+    return out.sort((a, b) => (a.score != null) - (b.score != null) || a.due - b.due).slice(0, 6);
+  }
+  function taskCardsM() {
+    const list = myTasksM(); if (!list.length) return '';
+    return `<div class="card hwcard"><h3>📌 ${L('Kerja rumah', 'Homework')}</h3>${list.map((k) => { const ch = k.ch ? MM.chapter(k.f, k.ch) : null, late = k.due < Date.now();
+      return `<div class="hw ${k.score != null ? 'done' : late ? 'late' : ''}"><span><b>${ch ? ch.no + '. ' + esc(ch.title) : '🔀 ' + L('Campuran', 'Mixed')}</b> · ${T(k.f)} · ${k.n} ${L('soalan', 'qs')}<br><small>👩‍🏫 ${esc(k.teacher || '')} · ${late ? '⌛ ' + L('lewat', 'late') : '📅 ' + L('hingga', 'until')} ${new Date(k.due).toLocaleDateString(window.LANG() === 'en' ? 'en-GB' : 'ms-MY')}</small></span>
+        ${k.score != null ? `<b class="hwscore">✅ ${k.score}%</b>` : `<button class="btn sm primary" data-act="hwgo" data-code="${esc(k.code)}" data-ch="${esc(k.ch || '')}">▶ ${L('Mula', 'Start')}</button>`}</div>`; }).join('')}</div>`;
+  }
   function viewKelasM() {
     if (!HAS_SYNC() || !Sync.user || ROLE() !== 'teacher') return plainPage(`<div class="card"><p>${L('Untuk akaun guru sahaja.', 'For teacher accounts only.')}</p></div>`);
     if (!S.km || (!S.km.loading && Date.now() - (S.km.at || 0) > 15000)) { if (S.km && S.km.c) S.km.loading = false; setTimeout(loadKelasM, 0); } // fresh join requests / progress when the page is opened again
@@ -531,13 +562,16 @@
       ${(K.R || []).length ? `<div class="card"><h3>📨 ${L('Permintaan menyertai', 'Join requests')} (${K.R.length})</h3>${K.R.map((r) => `<div class="reqrow"><span><b>${esc(r.name || '-')}</b> <small>${esc(Sync.shownLogin ? Sync.shownLogin(r.email || '') : r.email || '')}</small></span><span><button class="btn sm primary" data-act="kmok" data-id="${esc(r.id)}">✅ ${L('Terima', 'Accept')}</button> <button class="btn sm" data-act="kmno" data-id="${esc(r.id)}">✖</button></span></div>`).join('')}</div>` : ''}
       <div class="card"><h3>👩‍🎓 ${L('Senarai pelajar', 'Student list')}</h3>${n ? `<div class="scroll"><table class="ntable kmtable"><tr><th>${L('Nama', 'Name')}</th><th>${L('Tingkatan', 'Form')}</th><th>XP</th><th>${L('Purata bab', 'Chapter avg')}</th><th>${L('7 hari', '7 days')}</th><th>${L('Aktif', 'Active')}</th><th></th></tr>
         ${c.students.map((sid) => { const m = M[sid] || {}, mm = m.mm || null, inf = (c.info || {})[sid] || {}; return `<tr><td><b>${esc((mm && mm.name) || m.name || inf.name || '-')}</b><br><small>${inf.lid ? `<a href="#" data-act="kmcred" data-id="${esc(sid)}">🆔 ${esc(inf.lid)}</a>` : esc(inf.email || '')}</small></td><td>${mm && mm.form ? T(mm.form) : '–'}</td><td>${mm ? mm.xp : '–'}</td><td>${mm && mm.avg != null ? mm.avg + '%' : '–'}</td><td>${mm ? pmin((mm.tw || []).reduce((a, b) => a + b, 0)) + ' min' : '–'}</td><td>${mm ? agoT(mm.at) : L('belum guna Menengah', 'not in Menengah yet')}</td><td><button class="btn sm danger" data-act="kmrm" data-id="${esc(sid)}" title="${L('Keluarkan', 'Remove')}">✖</button></td></tr>`; }).join('')}</table></div>` : `<p class="fine">${L('Belum ada pelajar. Buat ID pelajar di bawah atau kongsi kod kelas.', 'No students yet. Make a student ID below or share the class code.')}</p>`}</div>
-      ${n < 30 ? `<form class="card" id="kmIdForm" autocomplete="off"><h3>🆔 ${L('Buat ID pelajar (tanpa e-mel)', 'Make a student ID (no e-mail)')}</h3>
-        <label>${L('Nama pelajar', 'Student\'s name')}<input name="name" required maxlength="40"></label>
-        <label>${L('Tingkatan', 'Form')}<select name="form">${FORMS.map((f) => `<option value="${f}" ${f === (c.form || 4) ? 'selected' : ''}>${T(f)}</option>`).join('')}</select></label>
-        <label>🆔 ${L('ID log masuk', 'Login ID')}<input name="lid" required maxlength="20" placeholder="${L('cth: aiman.4b', 'e.g. aiman.4b')}" autocapitalize="none" spellcheck="false" data-act="idcheckm"><small class="idhint" id="idHintM">${L('4–20 aksara: huruf kecil, nombor, titik, - atau _', '4–20 characters: small letters, numbers, dot, - or _')}</small></label>
-        <label>🔑 ${L('Kata laluan (min 6)', 'Password (min 6)')}<input name="pw" required minlength="6" maxlength="40" value="magik${Math.floor(1000 + Math.random() * 9000)}"></label>
-        <button class="btn primary" type="submit">🆔 ${L('Buat ID', 'Make ID')}</button><div class="err" id="kmIdErr"></div></form>` : ''}
-      <p class="fine">${L('Tugasan / kerja rumah kelas buat masa ini diurus dalam app Tahun 1–6.', 'Class homework is managed in the Year 1–6 app for now.')}</p>`, '#/kelas');
+      ${kmTasks(c, M)}
+      <div class="card"><h3>🆔 ${L('Buat ID pelajar (tanpa e-mel)', 'Make a student ID (no e-mail)')}</h3>
+        <p class="fine">${L('Untuk pelajar tanpa e-mel: anda pilih ID + kata laluan, pelajar terus masuk kelas ini. Pelajar log masuk dengan ID di telefon / tablet / komputer makmal.', 'For students without e-mail: you choose an ID + password and the student joins this class at once. They log in with the ID on a phone / tablet / lab computer.')}</p>
+        <form id="kmIdForm" autocomplete="off" class="idgrid">
+          <label>${L('Nama pelajar', 'Student name')}<input name="name" required maxlength="40"></label>
+          <label>${L('Tingkatan', 'Form')}<select name="form">${FORMS.map((f) => `<option value="${f}" ${f === (c.form || 4) ? 'selected' : ''}>${T(f)}</option>`).join('')}</select></label>
+          <label>🆔 ID<input name="lid" required maxlength="20" autocapitalize="none" spellcheck="false" placeholder="${esc(String(c.code || 'kelas').toLowerCase().slice(0, 4))}.aiman" data-act="idcheckm"><small class="idhint" id="idHintM"></small></label>
+          <label>🔑 ${L('Kata laluan', 'Password')}<input name="pw" required minlength="6" maxlength="40" value="${esc(S.kmPw || (S.kmPw = 'magik' + Math.floor(1000 + Math.random() * 9000)))}"></label>
+          <button class="btn primary" type="submit" ${n >= 30 ? 'disabled' : ''}>🆔 ${L('Buat & masuk kelas', 'Create & add to class')}</button></form>
+        <div class="err" id="kmIdErr"></div></div>`, '#/kelas');
   }
 
   // ---------- 🆔 child login IDs (Menengah) ----------
@@ -686,7 +720,7 @@
           <a class="btn" href="#/kbat/${f}">🧠 KBAT</a>
           <a class="btn game-btn" href="#/main?f=${f}">🎮 ${L('Main', 'Play')}</a>
           <a class="btn album-btn" href="#/album">🃏 ${Object.keys(S.p.stickers || {}).length}/${STICKERS.list.length}</a>
-        </div></section>
+        </div></section>${taskCardsM()}
       ${dailyCard()}${certStrip(f)}
       ${weak.length ? `<div class="notice">🎯 ${L('Cadangan ulang kaji', 'Suggested revision')}: ${weak.map((w) => `<a href="#/bab/${f}/${w.c.id}">${w.c.icon} ${w.c.title} (${w.pr.pct}%)</a>`).join(' · ')}</div>` : ''}
       ${formTabs(f, '#/t/')}
@@ -1199,6 +1233,13 @@
       return;
     }
     if (f.id === 'joinFormM') { try { const r = await Sync.joinByCode(d.code); toast('📨 ' + L(`Permintaan dihantar kepada ${esc(r.teacherName || r.name)}. Tunggu guru terima.`, `Request sent to ${esc(r.teacherName || r.name)}. Wait for the teacher to accept.`)); f.reset(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
+    if (f.id === 'kmTaskForm') {
+      const c = S.km && S.km.c; if (!c) return; const fm = +c.form || 4, ch = d.ch && MM.chapter(fm, d.ch) ? d.ch : '';
+      const code = makeCode(fm, +d.n, false, d.kind), due = new Date(d.due + 'T23:59:00').getTime();
+      c.tasks = [...(c.tasks || []), { id: 'm' + Date.now().toString(36), app: 'menengah', code, f: fm, ch, n: +d.n, kind: d.kind, due, at: Date.now() }];
+      try { await Sync.saveClass(c); toast('📌 ' + L('Tugasan diberi! Pelajar akan nampak di halaman Utama.', 'Homework set! Students will see it on their Home page.')); S.km = null; render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); }
+      return;
+    }
     if (f.id === 'kmNew') {
       const btn = f.querySelector('button[type=submit]'); btn.disabled = true;
       try { await Sync.saveClass({ name: d.name.trim(), form: +d.form || 4, tahun: 4, code: newCode(), students: [], info: {}, teacherName: (Sync.acct && Sync.acct.name) || '' }); S.km = null; confetti(); render(); } catch (e2) { $('#kmErr').textContent = e2.message; btn.disabled = false; }
@@ -1294,6 +1335,8 @@
       if (a === 'kmok') { if ((c.students || []).length >= 30) { toast(L('Kelas sudah penuh (30 pelajar).', 'The class is full (30 students).')); return; } c.students = [...new Set([...(c.students || []), r.id])]; c.info = { ...(c.info || {}), [r.id]: { name: r.name || '', email: r.email || '' } }; try { await Sync.saveClass(c); } catch (e2) { toast('⚠️ ' + esc(e2.message)); return; } toast('✅ ' + esc(r.name || r.email || '') + ' ' + L('diterima', 'accepted')); }
       await Sync.dropRequest(r.id); S.km = null; render(); return;
     }
+    if (a === 'kmtaskdel') { const c = S.km && S.km.c; if (!c || !(await ask(L('Padam tugasan ini?', 'Delete this homework?'), L('Padam', 'Delete')))) return; c.tasks = (c.tasks || []).filter((k) => k.id !== b.dataset.id); try { await Sync.saveClass(c); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } S.km = null; render(); return; }
+    if (a === 'hwgo') { if (startTest(b.dataset.code, false, b.dataset.ch ? [b.dataset.ch] : null)) go('#/ujian/jalan'); return; }
     if (a === 'kmreload') { S.km = null; render(); return; }
     if (a === 'kmrm') { const c = S.km && S.km.c; if (!c) return; if (!(await ask(L('Keluarkan pelajar ini daripada kelas?', 'Remove this student from the class?'), L('Keluarkan', 'Remove')))) return; c.students = (c.students || []).filter((x) => x !== b.dataset.id); const inf = { ...(c.info || {}) }; delete inf[b.dataset.id]; c.info = inf; try { await Sync.saveClass(c); await Sync.dropMember(b.dataset.id); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } S.km = null; render(); return; }
     if (a === 'kmcred') { e.preventDefault(); const c = await Sync.classCreds(b.dataset.id), inf = ((S.km && S.km.c && S.km.c.info) || {})[b.dataset.id] || {}; S.cred = c ? { ...c, name: c.name || inf.name } : { id: inf.lid, pw: '', name: inf.name }; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }

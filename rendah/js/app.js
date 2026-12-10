@@ -1085,7 +1085,7 @@
   }
   function taskDone(m, code) { const x = m && (m.tests || []).find((t) => t.c === code); return x ? x.s : null; }
   function classTasks(c, M) {
-    const t = +c.tahun || 4, tasks = (c.tasks || []).slice().reverse(), due = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+    const t = +c.tahun || 4, tasks = (c.tasks || []).filter((k) => k.app !== 'menengah').slice().reverse(), due = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
     return `<div class="card"><h3>📌 ${L('Tugasan (kerja rumah)', 'Homework')}</h3>
       <form id="taskForm" class="taskform"><label>${L('Topik', 'Topic')}<select name="u"><option value="">🔀 ${L('Campur semua topik', 'All topics mixed')}</option>${C[t].units.filter((u) => u.id !== 'kbat').map((u) => `<option value="${u.id}">${u.icon} ${esc(u.title)}</option>`).join('')}</select></label>
         <label>${L('Soalan', 'Questions')}<select name="n">${[5, 10, 15, 20].map((x) => `<option ${x === 10 ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
@@ -1102,7 +1102,7 @@
     const out = [], me = [S.p.id, Sync.user && Sync.user.uid];
     const fams = ROLE() === 'student' ? (Sync.families || []) : S.fam ? [S.fam] : [];
     fams.forEach((f) => (f.tasks || []).forEach((k) => { if (k.to && k.to.length && !k.to.some((x) => me.includes(x))) return; const mine = (S.p.tests || []).find((x) => x.code === k.code); if (k.due > Date.now() - 7 * 864e5 || mine) out.push({ ...k, cls: '', teacher: '👨‍👩 ' + (k.by || L('Ibu bapa', 'Parent')), score: mine ? pct(mine.marks ?? mine.score, mine.maxMarks || mine.n) : null }); }));
-    (Sync.classes || []).forEach((c) => (c.tasks || []).forEach((k) => { const mine = (S.p.tests || []).find((x) => x.code === k.code); if (k.due > Date.now() - 7 * 864e5 || mine) out.push({ ...k, cls: c.name, teacher: c.teacherName, score: mine ? pct(mine.marks ?? mine.score, mine.maxMarks || mine.n) : null }); }));
+    (Sync.classes || []).forEach((c) => (c.tasks || []).filter((k) => k.app !== 'menengah').forEach((k) => { const mine = (S.p.tests || []).find((x) => x.code === k.code); if (k.due > Date.now() - 7 * 864e5 || mine) out.push({ ...k, cls: c.name, teacher: c.teacherName, score: mine ? pct(mine.marks ?? mine.score, mine.maxMarks || mine.n) : null }); }));
     return out.sort((a, b) => (a.score != null) - (b.score != null) || a.due - b.due).slice(0, 6);
   }
   function taskCards() {

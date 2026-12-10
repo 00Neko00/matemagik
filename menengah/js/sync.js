@@ -45,9 +45,10 @@
         await load(`${base}/firebase-app-compat.js`);
         await load(`${base}/firebase-auth-compat.js`);
         await load(`${base}/firebase-firestore-compat.js`);
-        firebase.initializeApp(cfg);
-        this.auth = firebase.auth();
-        this.db = firebase.firestore();
+        // its own Firebase app name: Menengah keeps its own log-in, so logging out of Tahun 1–6 (same website) does not log out Menengah, and the other way round
+        const app = firebase.apps.find((x) => x.name === 'menengah') || firebase.initializeApp(cfg, 'menengah');
+        this.auth = app.auth();
+        this.db = app.firestore();
         if (window.MM_EMU) { this.auth.useEmulator('http://127.0.0.1:9099'); this.db.useEmulator('127.0.0.1', 8089); } // local testing only
         try { await this.db.enablePersistence({ synchronizeTabs: true }); } catch (e) { /* another tab / unsupported */ }
         await new Promise((res) => { const off = this.auth.onAuthStateChanged((u) => { this.user = u; off(); res(); }); });
@@ -112,7 +113,7 @@
     summaryOf(p) {
       const tm = this.timeOf(p), ch = Object.entries(p.ch || {}).filter(([, u]) => u && u.n);
       const best = ch.map(([, u]) => u.best || 0), avg = best.length ? Math.round(best.reduce((a, b) => a + b, 0) / best.length) : null;
-      return { name: p.name, form: p.form, xp: p.xp || 0, tw: tm.w, tt: tm.all, qn: p.qTotal || 0, ch: ch.length, avg, tests: (p.tests || []).slice(0, 6).map((t) => ({ d: t.date, s: t.n ? Math.round(((t.marks ?? t.score) / (t.maxMarks || t.n)) * 100) : 0 })), at: Date.now() };
+      return { name: p.name, form: p.form, xp: p.xp || 0, tw: tm.w, tt: tm.all, qn: p.qTotal || 0, ch: ch.length, avg, tests: (p.tests || []).slice(0, 10).map((t) => ({ d: t.date, c: t.code || '', s: (t.max || t.maxMarks || t.n) ? Math.round(((t.marks ?? t.score ?? 0) / (t.max || t.maxMarks || t.n)) * 100) : 0 })), at: Date.now() };
     },
     pushSummary(p, now) {
       if (!this.user || !p || p.kind === 'parent' || (!this.classes.length && !(this.families || []).length)) return;

@@ -657,6 +657,7 @@
         </form>`}</details>`}
       ${ROLE() === 'parent' ? `<div class="pinrow"><span>🔒 <b>${L('Kunci anak', 'Child lock')}</b> — ${pinOn() ? L('PIN aktif: anak perlu PIN untuk tukar anak, log keluar, padam & bayaran.', 'PIN on: children need the PIN to switch child, log out, erase & payments.') : L('letak PIN 4 digit supaya anak tidak boleh tukar anak, log keluar atau padam.', 'set a 4-digit PIN so children can\'t switch child, log out or erase.')}</span><button class="btn sm" data-act="pinset">${pinOn() ? L('Tukar / buang PIN', 'Change / remove PIN') : L('Letak PIN', 'Set PIN')}</button></div>` : ''}
       <div class="actions-row center"><button class="btn ghost" data-act="logout">🚪 ${L('Log keluar', 'Log out')}</button></div>
+      <div class="login-foot"><a href="${esc(CFG.homeUrl || '../')}">🌐 ${L('Laman rasmi · Harga', 'Official site · Prices')}</a></div>
     </div></div>`;
   }
   function cachePlan() { try { if (Sync.user) localStorage.setItem('mm_plan_' + Sync.user.uid, JSON.stringify({ plan: Sync.plan, role: (Sync.acct && Sync.acct.role) || 'parent' })); } catch (e) { /* */ } }

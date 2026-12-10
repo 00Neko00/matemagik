@@ -568,3 +568,48 @@ label.check.litesw small{flex-basis:100%;padding-left:32px;font-weight:500;color
 .pinkeys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 .pinkeys button{height:58px;border-radius:16px;border:0;background:#f3f0ff;font-size:24px;font-weight:800;font-family:inherit;cursor:pointer}
 .pinkeys button:active{background:#dcd6ff}
+
+/* grid kemajuan kelas + tugasan */
+.heatgrid{border-collapse:separate;border-spacing:3px;font-size:.88em}
+.heatgrid th{font-weight:700;padding:4px;min-width:52px;vertical-align:bottom}.heatgrid th small{display:block;font-size:.72em;color:var(--ink2);max-width:64px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.heatgrid td:first-child{white-space:nowrap;padding-right:8px;font-weight:700;position:sticky;left:0;background:#fff}
+.hc{text-align:center;border-radius:8px;padding:7px 4px;font-weight:800;min-width:44px}
+.hc.hi,.hk.hi,.tlist .hi{background:#c9f2d9;color:#11693a}.hc.mid,.hk.mid,.tlist .mid{background:#fff1bf;color:#7a5a00}
+.hc.low,.hk.low,.tlist .low{background:#ffe0c2;color:#8a4300}.hc.bad,.hk.bad,.tlist .bad{background:#ffd0d0;color:#9b1c1c}.hc.none,.hk.none{background:#f2f2f7;color:#aaa}
+.hk{display:inline-block;border-radius:6px;padding:1px 7px;margin-left:4px;font-size:.85em;font-weight:700}
+.avgrow td{border-top:2px solid var(--line)}
+.taskform{display:grid;grid-template-columns:2fr 1fr 1fr 1.3fr auto;gap:8px;align-items:end;margin-bottom:12px}
+@media (max-width:760px){.taskform{grid-template-columns:1fr 1fr}.taskform label:first-child,.taskform button{grid-column:1/-1}}
+.tasks{display:flex;flex-direction:column;gap:8px}
+.task{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:#fff}
+.task summary{display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;list-style:none}
+.task summary::-webkit-details-marker{display:none}.tprog{white-space:nowrap}
+.tlist{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}.tlist span{padding:5px 10px;border-radius:999px;font-size:.88em}.tlist .no{background:#f2f2f7;color:#666}
+.hwcard .hw{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.hwcard .hw:first-of-type{border-top:0}.hw.done{opacity:.7}.hw.late small{color:#c2410c}.hwscore{color:#11693a}
+
+/* Duel Keluarga */
+.duelbanner{display:grid;grid-template-columns:1.3fr 1fr;gap:10px;margin:6px 0 14px}
+.duelbtn{display:flex;flex-direction:column;gap:2px;padding:14px 18px;border-radius:20px;text-decoration:none;color:#fff;background:linear-gradient(135deg,#4f7cff,#7c5cff);font-size:1.05em}
+.duelbtn.live{background:linear-gradient(135deg,#ff6b6b,#ffb84d)}.duelbtn small{opacity:.92;font-size:.8em}
+@media (max-width:560px){.duelbanner{grid-template-columns:1fr}}
+.duelnames{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:end}.vs{font-weight:900;font-size:1.4em;color:#7c5cff;padding-bottom:12px}
+.duelform label{display:block;margin:8px 0}
+.duel{position:fixed;inset:0;display:flex;flex-direction:column;background:#151a3a;z-index:50}
+.dhalf{flex:1;display:flex;flex-direction:column;padding:10px 12px;gap:8px;overflow:auto;color:#fff;min-height:0}
+.dhalf.a{background:linear-gradient(160deg,#1f4fd6,#4f7cff);transform:rotate(180deg)}
+.dhalf.b{background:linear-gradient(160deg,#ff7a3d,#ffb84d)}
+.dhead{display:flex;justify-content:space-between;align-items:center;font-weight:800}
+.dscore{font-size:1.8em;background:rgba(255,255,255,.25);border-radius:14px;padding:0 14px}
+.dq{background:#fff;color:var(--ink);border-radius:16px;padding:10px;text-align:center;font-weight:700;font-size:clamp(15px,2.2vh,22px)}
+.dq svg{max-height:18vh;max-width:100%;height:auto}
+.dch{display:grid;grid-template-columns:1fr 1fr;gap:8px}.dch .lv-ch{min-height:clamp(52px,9vh,90px);font-size:clamp(15px,2.2vh,22px);padding:8px 12px}
+.dch .lv-ch:disabled{opacity:.45}
+.dlock{text-align:center;font-weight:800;margin:0}
+.dmsg{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:clamp(40px,8vh,80px);text-align:center;gap:4px}
+.dmsg b{font-size:clamp(18px,3vh,30px)}.dmsg small{font-size:clamp(14px,2.2vh,22px)}
+.dmid{display:flex;justify-content:center;align-items:center;gap:10px;padding:6px;background:#151a3a;color:#fff;font-size:1.3em}
+@media (min-width:900px) and (orientation:landscape){
+  .duel{flex-direction:row}.dhalf.a{transform:none}.dmid{flex-direction:column;width:auto;padding:10px}
+  .dq{font-size:clamp(18px,2.4vw,28px)}.dq svg{max-height:28vh}.dch .lv-ch{min-height:90px;font-size:22px}
+}

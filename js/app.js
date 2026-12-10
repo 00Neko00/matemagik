@@ -588,7 +588,7 @@
   }
   // ---- family progress board ----
   function kidStats(units, tests, tahun) {
-    const list = Object.entries(units || {}).map(([k, u]) => { const i0 = k.indexOf('-'), t = +k.slice(0, i0), id = k.slice(i0 + 1), un = unitOf(t, id); return { t, un, best: u.best ?? u.b ?? 0, n: u.n || 0 }; }).filter((x) => x.un && x.n > 0);
+    const list = Object.entries(units || {}).map(([k, u]) => { const i0 = k.indexOf('-'), t = +k.slice(0, i0), id = k.slice(i0 + 1), un = unitOf(t, id); return { t, un, best: u.best || u.b || u.a || (u.n ? Math.round(((u.c || 0) / u.n) * 100) : 0), n: u.n || 0 }; }).filter((x) => x.un && x.n > 0);
     const strong = list.filter((x) => x.best >= 80).sort((a, b) => b.best - a.best).slice(0, 2);
     const weak = list.filter((x) => x.best < 60).sort((a, b) => a.best - b.best).slice(0, 2);
     return { tried: list.length, strong, weak, tests: (tests || []).slice(0, 5) };
@@ -605,7 +605,7 @@
   }
   function familyBoard(kids) {
     const rows = kids.map((k) => ({ name: k.name, tahun: k.tahun, xp: k.xp, streak: (k.streak && k.streak.count) || 0, last: k.updatedAt, units: k.units, tests: (k.tests || []).map((x) => pct(x.marks ?? x.score, x.maxMarks || x.n)), av: k }));
-    ((S.fam && S.fam.students) || []).forEach((id) => { const m = (S.famMem || {})[id]; if (m) rows.push({ name: m.name, tahun: m.tahun, xp: m.xp, streak: m.streak || 0, last: m.updatedAt, units: Object.fromEntries(Object.entries(m.units || {}).map(([k, u]) => [k, { best: u.b, n: u.n }])), tests: (m.tests || []).map((x) => x.s), av: { id, avatar: m.av }, linked: true }); });
+    ((S.fam && S.fam.students) || []).forEach((id) => { const m = (S.famMem || {})[id]; if (m) rows.push({ name: m.name, tahun: m.tahun, xp: m.xp, streak: m.streak || 0, last: m.updatedAt, units: Object.fromEntries(Object.entries(m.units || {}).map(([k, u]) => [k, { best: u.b || u.a || 0, n: u.n }])), tests: (m.tests || []).map((x) => x.s), av: { id, avatar: m.av }, linked: true }); });
     if (!rows.length) return '';
     return `<details class="board" ${S.boardOpen === false ? '' : 'open'}><summary>📊 ${L('Papan kemajuan keluarga', 'Family progress board')}</summary><div class="bgrid">${rows.map(boardCard).join('')}</div></details>`;
   }
@@ -686,6 +686,7 @@
     const greet = h < 12 ? L('Selamat pagi', 'Good morning') : h < 19 ? L('Selamat petang', 'Good afternoon') : L('Selamat malam', 'Good evening');
     return shell(`
       ${ROLE() === 'student' && ((S.invites || []).length) ? inviteCards() : ''}
+      ${ROLE() === 'student' ? taskCards() : ''}
       <section class="hello">
         <div><h2><a href="#/profil" class="hello-av" title="${L('Tukar gambar profil', 'Change profile picture')}">${avHtml(S.p, 'md')}</a>${greet}, ${esc(S.p.name || L('kawan', 'friend'))}! 👋</h2>
         <p>${L('Tahap', 'Level')} ${level(S.p.xp)} · ${L(`${done}/${units.length} topik Tahun ${t} sudah dicuba`, `${done}/${units.length} Year ${t} topics tried`)}${lastTest ? ` · ${L('Ujian terakhir', 'Last test')}: <b>${pct(lastTest.score, lastTest.n)}%</b>` : ''}</p></div>
@@ -850,6 +851,45 @@
     } catch (e) { S.clsErr = e.message; }
     S.clsLoading = false; if (location.hash.startsWith('#/kelas')) render();
   }
+  const heat = (v) => (v == null ? 'none' : v >= 80 ? 'hi' : v >= 60 ? 'mid' : v >= 40 ? 'low' : 'bad');
+  function classGrid(c, M) {
+    const t = +c.tahun || 4, units = C[t].units.filter((u) => u.id !== 'kbat');
+    const val = (m, u) => { const x = m && m.units && m.units[`${t}-${u.id}`]; return x && x.n ? (x.b || x.a || 0) : null; };
+    const colAvg = units.map((u) => { const v = c.students.map((sid) => val(M[sid], u)).filter((x) => x != null); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) : null; });
+    const weak = units.map((u, j) => [u, colAvg[j]]).filter(([, v]) => v != null && v < 70).sort((a, b) => a[1] - b[1]).slice(0, 2);
+    return `<div class="card"><h3>🟩 ${L('Grid kemajuan kelas', 'Class progress grid')} · ${T(t)}</h3>
+      <p class="fine">${L('Markah terbaik setiap murid bagi setiap topik.', 'Each student\'s best score per topic.')} <span class="hk hi">80+</span><span class="hk mid">60+</span><span class="hk low">40+</span><span class="hk bad">&lt;40</span><span class="hk none">${L('belum', 'not yet')}</span></p>
+      ${weak.length ? `<div class="notice">⚠️ ${L('Topik lemah kelas', 'Weakest class topics')}: ${weak.map(([u, v]) => `<b>${u.icon} ${esc(u.title)}</b> (${v}%)`).join(' · ')} — <a href="#/live?k=quiz&t=${t}">⚡ ${L('ulang kaji dengan Kuiz Langsung', 'revise with a Live Quiz')}</a></div>` : ''}
+      <div class="scroll"><table class="heatgrid"><tr><th>${L('Murid', 'Student')}</th>${units.map((u) => `<th title="${esc(u.title)}">${u.icon}<small>${esc(u.title.split(' ')[0])}</small></th>`).join('')}</tr>
+      ${c.students.map((sid) => { const m = M[sid], inf = (c.info || {})[sid] || {}; return `<tr><td>${esc((m && m.name) || inf.name || '-')}</td>${units.map((u) => { const v = val(m, u); return `<td class="hc ${heat(v)}">${v == null ? '·' : v}</td>`; }).join('')}</tr>`; }).join('')}
+      <tr class="avgrow"><td><b>${L('Purata kelas', 'Class average')}</b></td>${colAvg.map((v) => `<td class="hc ${heat(v)}"><b>${v == null ? '·' : v}</b></td>`).join('')}</tr></table></div></div>`;
+  }
+  function taskDone(m, code) { const x = m && (m.tests || []).find((t) => t.c === code); return x ? x.s : null; }
+  function classTasks(c, M) {
+    const t = +c.tahun || 4, tasks = (c.tasks || []).slice().reverse(), due = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+    return `<div class="card"><h3>📌 ${L('Tugasan (kerja rumah)', 'Homework')}</h3>
+      <form id="taskForm" class="taskform"><label>${L('Topik', 'Topic')}<select name="u"><option value="">🔀 ${L('Campur semua topik', 'All topics mixed')}</option>${C[t].units.filter((u) => u.id !== 'kbat').map((u) => `<option value="${u.id}">${u.icon} ${esc(u.title)}</option>`).join('')}</select></label>
+        <label>${L('Soalan', 'Questions')}<select name="n">${[5, 10, 15, 20].map((x) => `<option ${x === 10 ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+        <label>${L('Jenis', 'Type')}<select name="kind"><option value="O">${L('Objektif', 'Objective')}</option><option value="S">${L('Subjektif', 'Subjective')}</option><option value="C">${L('Campuran', 'Mixed')}</option></select></label>
+        <label>${L('Tarikh akhir', 'Due date')}<input type="date" name="due" value="${due}" required></label>
+        <button class="btn primary" type="submit">📌 ${L('Beri tugasan', 'Assign')}</button></form>
+      ${tasks.length ? `<div class="tasks">${tasks.map((k) => { const done = c.students.map((sid) => [sid, taskDone(M[sid], k.code)]); const fin = done.filter(([, v]) => v != null), av = fin.length ? Math.round(fin.reduce((a, [, v]) => a + v, 0) / fin.length) : null, un = k.u ? unitOf(t, k.u) : null, late = k.due < Date.now();
+        return `<details class="task"><summary><span><b>${un ? un.icon + ' ' + esc(un.title) : '🔀 ' + L('Campuran', 'Mixed')}</b> · ${k.n} ${L('soalan', 'qs')}<br><small>${late ? '⌛' : '📅'} ${new Date(k.due).toLocaleDateString(window.LANG() === 'en' ? 'en-GB' : 'ms-MY')} · <code>${esc(k.code)}</code></small></span><span class="tprog"><b>${fin.length}/${c.students.length}</b> ${L('siap', 'done')}${av != null ? ` · ${av}%` : ''}</span></summary>
+          <div class="tlist">${done.map(([sid, v]) => { const m = M[sid], inf = (c.info || {})[sid] || {}; return `<span class="${v == null ? 'no' : heat(v)}">${v == null ? '⏳' : '✅'} ${esc((m && m.name) || inf.name || '-')}${v != null ? ` <b>${v}%</b>` : ''}</span>`; }).join('')}</div>
+          <div class="actions-row"><button class="btn sm" data-act="taskprint" data-code="${esc(k.code)}">🖨️ ${L('Cetak', 'Print')}</button><button class="btn sm danger" data-act="taskdel" data-id="${esc(k.id)}">🗑️ ${L('Padam', 'Delete')}</button></div></details>`; }).join('')}</div>` : `<p class="fine">${L('Belum ada tugasan. Murid akan nampak tugasan di halaman Utama mereka dan markah dihantar kepada anda secara automatik.', 'No homework yet. Students see it on their Home page and their scores come back to you automatically.')}</p>`}</div>`;
+  }
+  // student side: homework from my classes
+  function myTasks() {
+    const out = []; (Sync.classes || []).forEach((c) => (c.tasks || []).forEach((k) => { const mine = (S.p.tests || []).find((x) => x.code === k.code); if (k.due > Date.now() - 7 * 864e5 || mine) out.push({ ...k, cls: c.name, teacher: c.teacherName, score: mine ? pct(mine.marks ?? mine.score, mine.maxMarks || mine.n) : null }); }));
+    return out.sort((a, b) => (a.score != null) - (b.score != null) || a.due - b.due).slice(0, 6);
+  }
+  function taskCards() {
+    if (!S.p || !Sync.user) return '';
+    const list = myTasks(); if (!list.length) return '';
+    return `<div class="card hwcard"><h3>📌 ${L('Tugasan daripada Cikgu', 'Homework from your teacher')}</h3>${list.map((k) => { const un = k.u ? unitOf(k.t, k.u) : null, late = k.due < Date.now();
+      return `<div class="hw ${k.score != null ? 'done' : late ? 'late' : ''}"><span><b>${un ? un.icon + ' ' + esc(un.title) : '🔀 ' + L('Campuran', 'Mixed')}</b> · ${k.n} ${L('soalan', 'qs')}<br><small>${esc(k.teacher || k.cls || '')} · ${late ? '⌛ ' + L('lewat', 'late') : '📅 ' + L('hingga', 'until')} ${new Date(k.due).toLocaleDateString(window.LANG() === 'en' ? 'en-GB' : 'ms-MY')}</small></span>
+        ${k.score != null ? `<b class="hwscore">✅ ${k.score}%</b>` : `<button class="btn primary sm" data-act="taskgo" data-code="${esc(k.code)}">▶ ${L('Mula', 'Start')}</button>`}</div>`; }).join('')}</div>`;
+  }
   function viewClass() {
     if (ROLE() !== 'teacher') return viewHome();
     if (!S.cls && !S.clsLoading && !S.clsErr) {
@@ -878,6 +918,8 @@
         <div class="cls-count"><div class="ubar"><i style="width:${Math.round((n / 30) * 100)}%"></i></div><b>${n}/30</b> ${L('murid', 'students')}</div>
         <p class="fine">⭐ ${L('Murid dalam kelas anda mendapat <b>Premium</b> selagi pelan anda aktif.', 'Students in your class get <b>Premium</b> while your plan is active.')}</p></div>
       ${(S.clsReq || []).length ? `<div class="card"><h3>📨 ${L('Permintaan menyertai', 'Join requests')} (${S.clsReq.length})</h3>${S.clsReq.map((r) => `<div class="reqrow"><span><b>${esc(r.name || '-')}</b> <small>${esc(r.email || '')}</small></span><span><button class="btn sm primary" data-act="clsok" data-id="${esc(r.id)}">✅ ${L('Terima', 'Accept')}</button> <button class="btn sm" data-act="clsno" data-id="${esc(r.id)}">✖</button></span></div>`).join('')}</div>` : ''}
+      ${n ? classGrid(c, M) : ''}
+      ${classTasks(c, M)}
       <div class="card"><h3>👩‍🎓 ${L('Senarai murid', 'Student list')}</h3>
         ${n ? `<div class="scroll"><table class="ntable cls-t"><tr><th>${L('Nama', 'Name')}</th><th>${L('Tahun', 'Year')}</th><th>XP</th><th>${L('Purata terbaik', 'Avg best')}</th><th>${L('Ujian', 'Tests')}</th><th>${L('Aktif', 'Active')}</th><th></th></tr>
           ${c.students.map((sid) => { const m = M[sid], inf = (c.info || {})[sid] || {}; return `<tr><td><div class="stuname">${avHtml({ id: sid, avatar: m && m.av, frameShow: m && m.fr }, 'sm', true)}<span><b>${esc((m && m.name) || inf.name || '-')}</b><br><small>${esc(inf.email || '')}</small></span></div></td><td>${m ? m.tahun : '–'}</td><td>${m ? m.xp : '–'}</td><td>${avg(m)}</td><td>${m && m.tests && m.tests.length ? m.tests.map((t) => t.s + '%').slice(0, 3).join(', ') : '–'}</td><td>${ago(m && m.updatedAt)}</td><td><button class="btn sm danger" data-act="clsrm" data-id="${esc(sid)}" title="${L('Keluarkan', 'Remove')}">✖</button></td></tr>`; }).join('')}</table></div>
@@ -1435,6 +1477,8 @@
     return shell(`
       <h2 class="page-t">🎮 ${L('Sudut Permainan', 'Games Corner')}</h2>
       <p class="lead">${L('Belajar sambil bermain! Setiap kali tersilap, permainan akan menerangkan jawapan supaya anda faham.', 'Learn while you play! Whenever you slip up, the game explains the answer so you understand.')}</p>
+      <div class="duelbanner"><a class="duelbtn" href="#/duel?t=${t}">⚔️ <b>${L('Duel Keluarga', 'Family Duel')}</b><small>${L('2 pemain, 1 peranti — lawan ibu, ayah atau adik-beradik!', '2 players, 1 device — challenge mum, dad or siblings!')}</small></a>
+        <a class="duelbtn live" href="#/sertai">⚡ <b>${L('Sertai permainan kelas', 'Join a class game')}</b><small>${L('Ada PIN daripada cikgu?', 'Got a PIN from your teacher?')}</small></a></div>
       ${tahunTabs(t, '#/main?t=')}
       <section class="units games">${window.GAMES.list.map((x) => `
         <a class="unit gamecard ${PREM() || FREE().games.includes(x.id) ? '' : 'locked'}" href="#/main/${x.id}?t=${t}">
@@ -1604,6 +1648,7 @@
         else html = viewTestSetup(params);
         break;
       case 'album': html = viewAlbum(params); break;
+      case 'duel': html = window.DUEL ? window.DUEL.view(parts, params) : viewHome(); break;
       case 'avatar': html = window.AVATAR ? viewAvatarMaker(params) : viewProfile(); break;
       case 'sijil': html = locked ? viewPremium(locked) : viewCerts(); break;
       case 'kelas': html = locked ? viewPremium(locked) : viewClass(); break;
@@ -1676,6 +1721,13 @@
         }
         toast(`☁️ ${esc(email)}`); await afterSignIn();
       } catch (e) { err.textContent = e.message; btn.disabled = false; btn.textContent = old; }
+    }
+    if (f.id === 'taskForm') {
+      const c = S.cls, t = +c.tahun || 4, u = d.u && unitOf(t, d.u) ? d.u : '';
+      const code = makeCode(t, +d.n, false, d.kind, u), due = new Date(d.due + 'T23:59:00').getTime();
+      c.tasks = [...(c.tasks || []), { id: 'k' + Date.now().toString(36), code, t, u, n: +d.n, kind: d.kind, due, at: Date.now() }];
+      try { await Sync.saveClass(c); toast('📌 ' + L('Tugasan diberi! Murid akan nampak di halaman Utama.', 'Homework set! Students will see it on their Home page.')); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); }
+      return;
     }
     if (f.id === 'famForm') {
       const er = $('#famErr'), btn = f.querySelector('button[type=submit]'); er.textContent = ''; btn.disabled = true;
@@ -1898,6 +1950,9 @@
       const v2 = await pinPad(L('Taip sekali lagi', 'Type it again')); if (v2 !== v1) { toast(L('PIN tidak sama. Cuba lagi.', 'PINs do not match. Try again.')); return; }
       try { await Sync.setPin(await pinHash(v1)); toast('🔒 ' + L('Kunci anak diaktifkan.', 'Child lock is on.')); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return;
     }
+    if (a === 'taskgo') { if (startTest(b.dataset.code, false)) go('#/ujian/jalan'); return; }
+    if (a === 'taskdel') { if (!(await ask(L('Padam tugasan ini?', 'Delete this homework?'), L('Padam', 'Delete')))) return; S.cls.tasks = (S.cls.tasks || []).filter((k) => k.id !== b.dataset.id); try { await Sync.saveClass(S.cls); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
+    if (a === 'taskprint') { if (!PREM()) { go('#/premium?f=print'); return; } const g = genTest(b.dataset.code); if (g) printQuestions(L('Tugasan', 'Homework'), g.t, g.qs, { key: true, code: b.dataset.code, fmt: 'test' }); return; }
     if (a === 'pickpkg') { S.pkg = b.value; rerenderKeepScroll(); return; }
     if (a === 'admok') { const r = (S.adm.reqs || []).find((x) => x.id === b.dataset.id); if (!r) return; if (!(await ask(L(`Luluskan <b>${esc(pkgName(r.pkg))}</b> (${money(r.amount || 0)}) untuk ${esc(r.email || '')}?`, `Approve <b>${esc(pkgName(r.pkg))}</b> (${money(r.amount || 0)}) for ${esc(r.email || '')}?`), L('Luluskan', 'Approve')))) return; try { const u = await Sync.adminApprove(r.id, r); toast('✅ Premium ' + L('hingga', 'until') + ' ' + fmtDate(u)); loadAdmin(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
     if (a === 'admno') { if (!(await ask(L('Tolak resit ini? Premium sementara pengguna akan tamat.', 'Reject this receipt? The user\'s temporary Premium ends.'), L('Tolak', 'Reject')))) return; try { await Sync.adminReject(b.dataset.id); toast(L('Resit ditolak.', 'Receipt rejected.')); loadAdmin(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
@@ -1986,7 +2041,7 @@
     } else if ('serviceWorker' in navigator && location.protocol.startsWith('http')) { navigator.serviceWorker.register('sw.js').catch(() => {}); watchWebUpdate(); setTimeout(checkWebApk, 3000); }
   }
   boot();
-  window.MM = { S, genTest, parseCode, makeCode, checkAns, genOne, unitOf, math, esc, toast, ask, go, shell, confetti, render: () => render() };
+  window.MM = { S, genTest, parseCode, makeCode, checkAns, genOne, unitOf, math, esc, toast, ask, go, shell, confetti, render: () => render(), save: (p) => Store.put(p) };
 })();
 
 /* Show/hide password: adds a 👁 button to every password box (sign in, sign up, delete account) */

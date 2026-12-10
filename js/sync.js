@@ -320,7 +320,7 @@
     async myClass() { await this.init(); try { const d = await this.clsRef().get(); return d.exists ? { id: d.id, ...d.data() } : null; } catch (e) { throw nice(e); } },
     async saveClass(c) {
       await this.init();
-      const data = { teacher: this.user.uid, teacherName: c.teacherName || '', name: c.name || 'Kelas', tahun: c.tahun || 4, code: c.code, students: c.students || [], info: c.info || {}, premium: !!this.plan.premium, updatedAt: Date.now() };
+      const data = { teacher: this.user.uid, teacherName: c.teacherName || '', name: c.name || 'Kelas', tahun: c.tahun || 4, code: c.code, students: c.students || [], info: c.info || {}, premium: !!this.plan.premium, tasks: (c.tasks || []).slice(-12), updatedAt: Date.now() };
       try {
         await this.clsRef().set(data);
         await this.db.collection('classCodes').doc(c.code).set({ cls: this.user.uid, name: data.name, teacherName: data.teacherName });
@@ -346,7 +346,7 @@
     /** Students share a short progress summary with each of their teachers. */
     pushSummary(p) {
       if (!this.user || (!this.classes.length && !(this.families || []).length) || !p) return;
-      const units = {}; Object.entries(p.units || {}).forEach(([k, u]) => { units[k] = { b: u.best || 0, n: u.n || 0 }; });
+      const units = {}; Object.entries(p.units || {}).forEach(([k, u]) => { units[k] = { b: u.best || 0, n: u.n || 0, a: u.n ? Math.round(((u.c || 0) / u.n) * 100) : 0 }; });
       const sum = { name: p.name, streak: (p.streak && p.streak.count) || 0, av: p.avatar || null, fr: (this.plan && this.plan.premium && p.frame) || '', tahun: p.tahun, xp: p.xp || 0, units, tests: (p.tests || []).slice(0, 8).map((t) => ({ d: t.date, c: t.code, s: Math.round(((t.marks ?? t.score) / (t.maxMarks || t.n)) * 100) })), stickers: Object.keys(p.stickers || {}).length, updatedAt: Date.now() };
       this.classes.forEach((c) => this.clsRef(c.id).collection('members').doc(this.user.uid).set(sum).catch(() => {}));
       (this.families || []).forEach((f) => this.famRef(f.id).collection('members').doc(this.user.uid).set(sum).catch(() => {}));

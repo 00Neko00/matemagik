@@ -8,11 +8,11 @@
    ========================================================= */
 window.MM_CONFIG = {
   appName: 'MateMagik Menengah',
-  version: '1.0.0', // mesti sama dengan versionName dalam android-app/android/app/build.gradle
+  version: '1.0.1', // mesti sama dengan versionName dalam android-app/android/app/build.gradle
   // Alamat laman web (pautan selepas set semula kata laluan)
   siteUrl: 'https://00neko00.github.io/matemagik/menengah/',
   // Pautan APK Android terkini (GitHub Release). Kosongkan jika tiada.
-  apkUrl: 'https://github.com/00Neko00/matemagik/releases/download/menengah-v1.0.0/MateMagik-Menengah.apk',
+  apkUrl: 'https://00neko00.github.io/matemagik/menengah/download/MateMagik-Menengah.apk',
   // Fail versi untuk semakan kemas kini APK
   versionUrl: 'https://00neko00.github.io/matemagik/menengah/version.json',
   // App Tahun 1–6 (pautan di skrin mula)

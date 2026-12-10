@@ -977,3 +977,5 @@ table{max-width:100%}
 .planchip.on{background:linear-gradient(135deg,#ffe08a,#ffb648);color:#5a3a00}
 .kid{font:inherit;font-size:17px}
 .kid .av-ring{font-size:inherit}.kid .av-in{color:#fff;font-size:calc(var(--s)*.42)}
+
+.apk-steps{text-align:left;margin:4px 0 8px 18px;line-height:1.6}.apk-url code{display:block;word-break:break-all;background:#f3f4f8;border-radius:10px;padding:8px 10px;font-size:13px}

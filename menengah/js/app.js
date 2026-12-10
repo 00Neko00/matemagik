@@ -279,7 +279,7 @@
     } catch (e) { /* offline */ }
   }
   function watchWebUpdate() {
-    const had = !!navigator.serviceWorker.controller;
+    const c0 = navigator.serviceWorker.controller; const had = !!(c0 && /\/sw\.js$/.test(c0.scriptURL) && new URL(c0.scriptURL).pathname === new URL('sw.js', location.href).pathname); // ignore the parent Tahun 1–6 worker handing over
     navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) banner('webBanner', `🆕 ${L('Versi baharu sudah sedia!', 'A new version is ready!')}`, `🔄 ${L('Muat semula', 'Refresh')}`, () => location.reload()); });
     navigator.serviceWorker.ready.then((reg) => { document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); }); setInterval(() => reg.update().catch(() => {}), 30 * 60e3); }).catch(() => {});
   }
@@ -534,11 +534,37 @@
       ${hist.length ? `<h3 class="sec">${L('Sejarah kertas', 'Paper history')}</h3><div class="review">${hist.map((x) => `<div class="rv"><b>${x.kind}</b> · ${x.marks}/${x.max} (${pct(x.marks, x.max)}%) · ${L('Gred', 'Grade')} <b>${x.grade}</b> · ${x.scope} · ${fmtDate(x.date)}</div>`).join('')}</div>` : ''}`, '#/spm');
   }
   const TRIALS = { edukaji: { name: 'EduKaji', base: 'https://edukaji.my/spm-trial-paper-download/mathematics/', years: [['2026', 61], ['2025', 37], ['2024', 34], ['2023', 100], ['2022', 48], ['2021', 74]], states: [['johor', 'Johor', 77], ['selangor', 'Selangor', 44], ['perak', 'Perak', 24], ['terengganu', 'Terengganu', 25], ['kedah', 'Kedah', 22], ['melaka', 'Melaka', 22], ['kelantan', 'Kelantan', 20], ['pahang', 'Pahang', 20], ['negeri_sembilan', 'Negeri Sembilan', 16], ['penang', 'Pulau Pinang', 16], ['sbp', 'SBP', 16], ['sabah', 'Sabah', 13], ['mrsm', 'MRSM', 12], ['sarawak', 'Sarawak', 12], ['perlis', 'Perlis', 9], ['putrajaya', 'Putrajaya', 4], ['kuala_lumpur', 'Kuala Lumpur', 2]] } };
-  const trialsHtml = () => `<div class="card"><h3>📂 ${L('Kertas Percubaan SPM Sebenar (luar app)', 'Real SPM Trial Papers (external)')}</h3>
-    <p class="fine">${L('Kertas percubaan sebenar dari negeri, MRSM dan SBP. Pautan dibuka di laman sumber — muat turun, cetak, jawab dengan masa sebenar, kemudian semak skema mereka. Kertas tersebut hak milik JPN/sekolah masing-masing, jadi app ini tidak menyalinnya.', 'Real trial papers from states, MRSM and SBP. Links open on the source site — download, print, sit them under exam timing, then check their schemes. Those papers belong to each state/school, so this app does not copy them.')}</p>
-    <h4>EduKaji · ${L('mengikut tahun', 'by year')}</h4><div class="trials">${TRIALS.edukaji.years.map(([y, n]) => `<a href="${TRIALS.edukaji.base}${y}-all" target="_blank" rel="noopener">📄 ${y}<small>${n} ${L('kertas', 'papers')}</small></a>`).join('')}</div>
-    <h4>EduKaji · ${L('mengikut negeri', 'by state')}</h4><div class="trials">${TRIALS.edukaji.states.map(([k, nm, n]) => `<a href="${TRIALS.edukaji.base}all-${k}" target="_blank" rel="noopener">📍 ${nm}<small>${n} ${L('kertas', 'papers')}</small></a>`).join('')}</div>
-    <h4>SPM Paper (trial.spmpaper.me)</h4><div class="trials"><a href="https://trial.spmpaper.me/?dir=Maths" target="_blank" rel="noopener">📁 ${L('Folder Matematik', 'Maths folder')}<small>${L('pelbagai negeri & tahun', 'various states & years')}</small></a></div></div>`;
+  // ---------- trial paper library (links to EduKaji; nothing copied) ----------
+  const ST_NAME = { johor: 'Johor', selangor: 'Selangor', perak: 'Perak', terengganu: 'Terengganu', kedah: 'Kedah', melaka: 'Melaka', kelantan: 'Kelantan', pahang: 'Pahang', negeri_sembilan: 'Negeri Sembilan', penang: 'Pulau Pinang', sbp: 'SBP', sabah: 'Sabah', mrsm: 'MRSM', sarawak: 'Sarawak', perlis: 'Perlis', putrajaya: 'Putrajaya', kuala_lumpur: 'Kuala Lumpur' };
+  const TI = () => window.TRIAL_INDEX || { base: '', sets: [] };
+  const trialUrl = (u) => (/^https?:/.test(u) ? u : TI().base + u);
+  const trialBtns = (set, i) => ['k1', 'k2'].map((k) => { const f = set[3][k] || {}; return `<div class="tp-row"><b>${L('Kertas', 'Paper')} ${k[1]}</b>${f.paper ? `<a class="btn sm primary" href="${esc(trialUrl(f.paper))}" target="_blank" rel="noopener" data-act="trial-open" data-i="${i}" data-k="${k}" data-t="paper">⬇ ${L('Kertas', 'Paper')}</a>` : `<span class="tp-none">${L('Tiada kertas', 'No paper')}</span>`}${f.skema ? `<a class="btn sm" href="${esc(trialUrl(f.skema))}" target="_blank" rel="noopener" data-act="trial-open" data-i="${i}" data-k="${k}" data-t="skema">✓ ${L('Skema', 'Scheme')}</a>` : `<span class="tp-none">${L('Tiada skema', 'No scheme')}</span>`}</div>`; }).join('');
+  const trialCard = (set, i) => `<article class="tp-card"><div class="tp-head"><div><b>SPM ${set[0]}</b><small>${esc(set[2])}</small></div><span class="pill">${ST_NAME[set[1]] || set[1]}</span></div>${trialBtns(set, i)}</article>`;
+  const trialsHtml = () => { const sets = TI().sets; const recent = ((S.p && S.p.trialsOpened) || []).map((i) => sets[i]).filter(Boolean).slice(0, 3);
+    return `<div class="card"><h3>📂 ${L('Kertas Percubaan SPM Sebenar', 'Real SPM Trial Papers')} <span class="pill">${sets.length} set</span></h3>
+    <p class="fine">${L('Kertas percubaan negeri, MRSM dan SBP (2021–2026) tersusun mengikut tahun dan negeri. Tekan untuk buka di EduKaji — muat turun, cetak dan semak skema. Kertas ialah hak milik JPN/sekolah masing-masing.', 'State, MRSM and SBP trial papers (2021–2026) sorted by year and state. Tap to open on EduKaji — download, print and check the scheme. Papers belong to each JPN/school.')}</p>
+    <a class="btn primary" href="#/kertas">📚 ${L('Buka perpustakaan kertas percubaan', 'Open the trial paper library')}</a>
+    ${recent.length ? `<h4>🕘 ${L('Dibuka baru-baru ini', 'Recently opened')}</h4><div class="tp-list">${recent.map((x) => trialCard(x, sets.indexOf(x))).join('')}</div>` : ''}</div>`; };
+  function viewTrials(params) {
+    const sets = TI().sets; const y = params.get('y') || 'all', st = params.get('s') || 'all', k = params.get('k') || 'all', qq = (params.get('q') || '').toLowerCase();
+    const years = [...new Set(sets.map((x) => x[0]))].sort((a, b) => b - a); const states = Object.keys(ST_NAME).filter((s) => sets.some((x) => x[1] === s));
+    const url = (o) => { const p = new URLSearchParams({ y, s: st, k, q: qq, ...o }); [...p.keys()].forEach((key) => { if (p.get(key) === 'all' || p.get(key) === '') p.delete(key); }); const str = p.toString(); return '#/kertas' + (str ? '?' + str : ''); };
+    const list = sets.map((x, i) => [x, i]).filter(([x]) => (y === 'all' || String(x[0]) === y) && (st === 'all' || x[1] === st) && (k === 'all' || (x[3][k] && (x[3][k].paper || x[3][k].skema))) && (!qq || (x[2] + ' ' + (ST_NAME[x[1]] || '')).toLowerCase().includes(qq)));
+    const recent = ((S.p && S.p.trialsOpened) || []).map((i) => [sets[i], i]).filter((r) => r[0]);
+    const chip = (label, href, on) => `<a class="chip ${on ? 'on' : ''}" href="${href}">${label}</a>`;
+    return shell(`<h2 class="page-t">📚 ${L('Perpustakaan Kertas Percubaan SPM', 'SPM Trial Paper Library')}</h2>
+      <p class="fine">${L('Pautan terus ke kertas & skema di EduKaji. Kertas tidak disalin ke dalam app ini. Mahu latihan dalam app? Cuba', 'Direct links to papers & schemes on EduKaji. Papers are not copied into this app. Want in-app practice? Try')} <a href="#/spm">${L('Kertas Gaya SPM (soalan asal kami)', 'SPM-style Papers (our original questions)')}</a>.</p>
+      ${recent.length ? `<h3 class="sec">🕘 ${L('Dibuka baru-baru ini', 'Recently opened')}</h3><div class="tp-list">${recent.slice(0, 4).map(([x, i]) => trialCard(x, i)).join('')}</div>` : ''}
+      <div class="card tp-filter">
+        <form id="trialSearch" class="subj-row"><input name="q" value="${esc(qq)}" placeholder="${L('Cari daerah / set… cth: Kluang', 'Search district / set… e.g. Kluang')}"><button class="btn" type="submit">🔍</button></form>
+        <div class="tp-chips"><b>${L('Tahun', 'Year')}</b>${chip(L('Semua', 'All'), url({ y: 'all' }), y === 'all')}${years.map((v) => chip(v, url({ y: String(v) }), y === String(v))).join('')}</div>
+        <div class="tp-chips"><b>${L('Negeri', 'State')}</b>${chip(L('Semua', 'All'), url({ s: 'all' }), st === 'all')}${states.map((v) => chip(ST_NAME[v], url({ s: v }), st === v)).join('')}</div>
+        <div class="tp-chips"><b>${L('Kertas', 'Paper')}</b>${chip(L('Semua', 'All'), url({ k: 'all' }), k === 'all')}${chip('Kertas 1', url({ k: 'k1' }), k === 'k1')}${chip('Kertas 2', url({ k: 'k2' }), k === 'k2')}</div>
+      </div>
+      <p class="fine"><b>${list.length}</b> ${L('set dijumpai', 'sets found')}</p>
+      <div class="tp-list">${list.map(([x, i]) => trialCard(x, i)).join('') || `<p class="fine">${L('Tiada set sepadan.', 'No matching sets.')}</p>`}</div>
+      <p class="fine center">${L('Sumber: edukaji.my · Juga lihat', 'Source: edukaji.my · Also see')} <a href="https://trial.spmpaper.me/?dir=Maths" target="_blank" rel="noopener">trial.spmpaper.me</a></p>`, '#/spm');
+  }
   const FORMULA = () => `<div class="formula"><h4>${L('RUMUS MATEMATIK', 'MATHEMATICAL FORMULAE')}</h4><table><tr><td>aᵐ × aⁿ = aᵐ⁺ⁿ ; aᵐ ÷ aⁿ = aᵐ⁻ⁿ ; (aᵐ)ⁿ = aᵐⁿ</td><td>${L('Jarak', 'Distance')} = √[(x₂ − x₁)² + (y₂ − y₁)²]</td></tr>
     <tr><td>m = (y₂ − y₁)/(x₂ − x₁) ; m = −${L('pintasan-y', 'y-intercept')}/${L('pintasan-x', 'x-intercept')}</td><td>${L('Titik tengah', 'Midpoint')} = ((x₁ + x₂)/2, (y₁ + y₂)/2)</td></tr>
     <tr><td>A⁻¹ = 1/(ad − bc) [d −b ; −c a]</td><td>P(A) = n(A)/n(S) ; P(A') = 1 − P(A)</td></tr>
@@ -711,6 +737,7 @@
         html = viewPractice(); break;
       }
       case 'ujian': html = parts[1] === 'jalan' ? viewTestRun() : viewTestSetup(params); break;
+      case 'kertas': html = viewTrials(params); break;
       case 'spm': html = parts[1] === 'k1' ? viewK1() : parts[1] === 'k2' ? viewK2() : viewSpmHub(); break;
       case 'makmal': html = parts[1] ? viewLab(parts[1]) : viewLabs(); break;
       case 'main': html = parts[1] ? viewGame(parts[1]) : viewGames(params); break;
@@ -735,6 +762,7 @@
   // ---------------- events ----------------
   document.addEventListener('submit', async (e) => {
     const f = e.target; const d = Object.fromEntries(new FormData(f)); e.preventDefault();
+    if (f.id === 'trialSearch') { const p = new URLSearchParams(location.hash.split('?')[1] || ''); if (d.q.trim()) p.set('q', d.q.trim()); else p.delete('q'); go('#/kertas' + (p.toString() ? '?' + p : '')); return; }
     if (f.id === 'authForm') {
       const btn = f.querySelector('[type=submit]'); btn.disabled = true; const mode = f.dataset.mode;
       try { if (mode === 'up') await Sync.signUp(d.email.trim(), d.pw); else await Sync.signIn(d.email.trim(), d.pw); S.cloud = null; toast('✅ ' + (mode === 'up' ? L('Akaun dicipta!', 'Account created!') : L('Log masuk berjaya', 'Logged in'))); render(); }
@@ -767,6 +795,7 @@
     if (a === 'qc-new') { const k = b.dataset.k, [f, id] = b.dataset.ch.split('-'); const box = b.closest('.qc'); box.outerHTML = quickCheckHtml(MM.chapter(+f, id), k); return; }
     if (a === 'more-ex') { const c = MM.chapter(+b.dataset.f, b.dataset.id); $('#exlist').innerHTML = examplesHtml(c); return; }
     if (a === 'mus') { if (window.SFX) { SFX.music = !SFX.music; if (SFX.music) SFX.startMusic(3); } b.classList.toggle('on', window.SFX && SFX.music); return; }
+    if (a === 'trial-open') { const i = +b.dataset.i; S.p.trialsOpened = [i, ...(S.p.trialsOpened || []).filter((x) => x !== i)].slice(0, 8); Store.put(S.p); return; }
     if (a === 'auth-tab') { S.authTab = b.dataset.t; render(); return; }
     if (a === 'eye') { const i = b.parentNode.querySelector('input'); i.type = i.type === 'password' ? 'text' : 'password'; return; }
     if (a === 'forgot') { const em = ($('#authForm [name=email]') || {}).value || ''; if (!em.includes('@')) { toast(L('Taip e-mel anda dahulu.', 'Type your email first.')); return; } try { await Sync.resetPassword(em.trim()); toast('📧 ' + L('Pautan set semula dihantar ke e-mel.', 'Reset link sent to your email.')); } catch (err) { toast('⚠️ ' + esc(err.message)); } return; }

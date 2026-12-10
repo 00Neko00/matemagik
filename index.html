@@ -14,7 +14,7 @@
     // Old links & installed web app → the app now lives in /rendah/
     (function () {
       var h = location.hash, standalone = window.matchMedia && matchMedia('(display-mode: standalone)').matches;
-      if (/^#\//.test(h) || standalone) location.replace('rendah/' + (h || ''));
+      if (/^#\/[a-z]/i.test(h) || standalone) location.replace('rendah/' + (h || ''));
     })();
   </script>
   <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

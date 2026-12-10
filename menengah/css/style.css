@@ -919,3 +919,17 @@ table{max-width:100%}
 .native .topbar{padding-top:max(10px,env(safe-area-inset-top))}
 .native .login-foot a[data-act="apk"]{display:none}
 @media (max-width:420px){ .auth-tabs button{font-size:14px} .login-card h1{font-size:26px} }
+
+/* trial paper library */
+.tp-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin:10px 0 18px}
+.tp-card{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 8px 22px -16px rgba(60,50,180,.35)}
+.tp-head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;background:linear-gradient(135deg,rgba(91,75,255,.08),rgba(0,190,220,.08))}
+.tp-head b{display:block;font-size:17px}.tp-head small{color:var(--ink2,#666);font-weight:600}
+.tp-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 14px;border-top:1px solid var(--line)}
+.tp-row>b{min-width:76px;color:#1d3a8a}
+.tp-row .btn.sm{padding:8px 12px;font-size:14px;min-height:40px;text-decoration:none}
+.tp-none{font-size:13px;color:#999;background:#f3f4f8;border-radius:10px;padding:8px 10px}
+.tp-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:8px 0}
+.tp-chips>b{min-width:62px;font-size:14px}
+.tp-chips .chip{text-decoration:none;color:inherit}.tp-chips .chip.on{background:var(--grad,#5b4bff);color:#fff;border-color:transparent}
+.tp-filter input{flex:1}

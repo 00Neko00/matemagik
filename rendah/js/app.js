@@ -943,7 +943,7 @@
   // ================= plans: Free vs Premium =================
   const FREE = () => Object.assign({ practicePerDay: 10, games: ['belon', 'kad', 'bs'] }, CFG.free || {});
   const PREM = () => !Sync.enabled || !!(Sync.plan && Sync.plan.premium);
-  const ROLE = () => (Sync.acct && Sync.acct.role) || (S.p && S.p.owner ? 'parent' : 'guest');
+  const ROLE = () => (Sync.acct && Sync.acct.role) || (S.p && S.p.kind === 'teacher' ? 'teacher' : null) || (S.p && S.p.owner ? 'parent' : 'guest');
   const lockTag = (on) => (on ? '' : ' <span class="lk" title="Premium">🔒</span>');
   // Ayah or Ibu: both parents share ONE family account; each phone remembers who is using it
   const whoKey = () => 'mm_who_' + ((Sync.user && Sync.user.uid) || '');
@@ -2217,7 +2217,7 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
     if (a === 'forgot') { e.preventDefault(); S.forgotEmail = ($('#signinForm') && $('#signinForm').email.value.trim()) || S.forgotEmail || ''; S.forgotSent = null; S.loginTab = 'lupa'; render(); const i = $('#forgotForm input[name=email]'); if (i) i.focus(); return; }
     if (a === 'forgot-resend') { if (S.forgotSent) { b.disabled = true; await sendForgot(S.forgotSent); toast(L('📧 Pautan dihantar semula', '📧 Link sent again')); } return; }
     if (a === 'teachme') { // the teacher's own player profile (name from the account; adult details in Profil)
-      b.disabled = true; const p = newProfile((Sync.acct && Sync.acct.name) || L('Cikgu', 'Teacher'), '', 4, false); p.owner = Sync.user.uid;
+      b.disabled = true; const p = newProfile((Sync.acct && Sync.acct.name) || L('Cikgu', 'Teacher'), '', 4, false); p.owner = Sync.user.uid; p.kind = 'teacher';
       try { await Sync.addProfile(p); } catch (e2) { toast('⚠️ ' + esc(e2.message)); b.disabled = false; return; }
       S.p = syncTahun(p); S.navFresh = true; Store.put(p); S.kids = null; go('#/profil'); render(); toast(`${L('Selamat datang', 'Welcome')}, ${esc(p.name)}! 🎉`); return;
     }

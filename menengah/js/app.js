@@ -338,7 +338,8 @@
 
   // ---------------- plan · frames ----------------
   const PREM = () => !!((window.Sync && Sync.enabled && Sync.user && Sync.plan && Sync.plan.premium) || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && localStorage.getItem('mmm_dev_prem') === '1'));
-  const ROLE = () => (window.Sync && Sync.acct && Sync.acct.role) || (S.p && S.p.owner ? 'student' : 'guest');
+  const cachedRole = (uid) => { try { const x = JSON.parse(localStorage.getItem('mm_plan_' + uid) || 'null'); return x && x.role; } catch (e) { return null; } };
+  const ROLE = () => (window.Sync && Sync.acct && !Sync.acct.cached && Sync.acct.role) || (S.p && S.p.kind === 'teacher' ? 'teacher' : S.p && S.p.kind === 'parent' ? 'parent' : null) || (S.p && S.p.owner && cachedRole(S.p.owner)) || (S.p && S.p.owner ? 'student' : 'guest');
   const whoKey = () => 'mm_who_' + ((window.Sync && Sync.user && Sync.user.uid) || '');
   function WHO() { try { return localStorage.getItem(whoKey()) || (Sync.acct && Sync.acct.ptype) || ''; } catch (e) { return ''; } }
   function setWho(v) { try { localStorage.setItem(whoKey(), v); } catch (e) { /* */ } }
@@ -1010,7 +1011,7 @@
   }
   function viewProfile() {
     const p = S.p, adult = p.kind === 'parent' || ROLE() === 'teacher'; const others = Store.list().filter((id) => id !== p.id).map((id) => Store.get(id)).filter(Boolean);
-    return shell(`<h2 class="page-t">👤 ${L('Profil', 'Profile')}</h2><div class="prof-hero"><a href="#/avatar" class="avedit" title="${L('Tukar gambar profil', 'Change profile picture')}">${avatarHtml(S.p, 72)}<span>✏️</span></a><a class="btn sm kadbtn" href="#/kad" style="margin-left:auto">🪪 ${L('Kad Pemain', 'Player Card')}</a><div><b>${esc(S.p.name)}</b><small>${adult ? `${ROLE() === 'teacher' ? L('Guru', 'Teacher') : whoName(p.who) || roleName(ROLE())}${p.dob ? ' · ' + ageText(p.dob) : ''}${p.job ? ' · ' + esc(p.job) : ''}` : `${roleName(ROLE())} · ${T(S.p.form)}`}</small></div></div>${accountCard()}${planCard()}${!adult && ROLE() === 'parent' && Sync.user && p.owner ? `<div class="card mineprof"><b>👨‍👩 ${L('Ini profil anda sendiri, bukan anak?', 'Is this your own profile, not a child\'s?')}</b><p class="fine">${L('Tukar kepada profil Ayah / Ibu: dapat maklumat dewasa (umur, pekerjaan), 📊 Pantau dalam menu, dan tidak dikira dalam 5 anak.', 'Make it the Dad / Mum profile: adult details (age, occupation), 📊 Monitor in the menu, and it no longer counts as one of the 5 children.')}</p><div class="actions-row">${[['ayah', '👨', L('Ini profil Ayah', 'This is Dad')], ['ibu', '👩', L('Ini profil Ibu', 'This is Mum')]].map(([k, i, l]) => `<button class="btn sm" data-act="mkparent" data-w="${k}">${i} ${l}</button>`).join('')}</div></div>` : ''}${framesCard()}<div class="grid2">
+    return shell(`<h2 class="page-t">👤 ${L('Profil', 'Profile')}</h2><div class="prof-hero"><a href="#/avatar" class="avedit" title="${L('Tukar gambar profil', 'Change profile picture')}">${avatarHtml(S.p, 72)}<span>✏️</span></a><div><b>${esc(S.p.name)}</b><small>${adult ? `${ROLE() === 'teacher' ? L('Guru', 'Teacher') : whoName(p.who) || roleName(ROLE())}${p.dob ? ' · ' + ageText(p.dob) : ''}${p.job ? ' · ' + esc(p.job) : ''}` : `${roleName(ROLE())} · ${T(S.p.form)}`}</small></div><a class="btn sm kadbtn" href="#/kad" style="margin-left:auto">🪪 ${L('Kad Pemain', 'Player Card')}</a></div>${accountCard()}${planCard()}${!adult && ROLE() === 'parent' && Sync.user && p.owner ? `<div class="card mineprof"><b>👨‍👩 ${L('Ini profil anda sendiri, bukan anak?', 'Is this your own profile, not a child\'s?')}</b><p class="fine">${L('Tukar kepada profil Ayah / Ibu: dapat maklumat dewasa (umur, pekerjaan), 📊 Pantau dalam menu, dan tidak dikira dalam 5 anak.', 'Make it the Dad / Mum profile: adult details (age, occupation), 📊 Monitor in the menu, and it no longer counts as one of the 5 children.')}</p><div class="actions-row">${[['ayah', '👨', L('Ini profil Ayah', 'This is Dad')], ['ibu', '👩', L('Ini profil Ibu', 'This is Mum')]].map(([k, i, l]) => `<button class="btn sm" data-act="mkparent" data-w="${k}">${i} ${l}</button>`).join('')}</div></div>` : ''}${framesCard()}<div class="grid2">
       ${adult ? `<form class="card" id="profileForm"><h3>${ROLE() === 'teacher' ? L('Maklumat guru', 'Teacher details') : `${L('Maklumat', 'Details:')} ${whoName(p.who) || L('ibu bapa', 'parent')}`}</h3>
         <label>${L('Nama', 'Name')}<input name="name" value="${esc(p.name)}" required maxlength="40"></label>
         ${ROLE() !== 'teacher' ? `<div class="whopick left"><span>${L('Saya:', 'I am:')}</span>${[['ayah', '👨', L('Ayah', 'Dad')], ['ibu', '👩', L('Ibu', 'Mum')]].map(([k, ic, l]) => `<label><input type="radio" name="who" value="${k}" ${p.who === k ? 'checked' : ''}><span>${ic} ${l}</span></label>`).join('')}</div>` : ''}
@@ -1262,7 +1263,7 @@
       return;
     }
     if (a === 'teachme') { // the teacher's own player profile (name from the account, adult details in Profil)
-      b.disabled = true; const p = newProfile((Sync.acct && Sync.acct.name) || L('Cikgu', 'Teacher'), 4); p.owner = Sync.user.uid;
+      b.disabled = true; const p = newProfile((Sync.acct && Sync.acct.name) || L('Cikgu', 'Teacher'), 4); p.owner = Sync.user.uid; p.kind = 'teacher';
       try { await Sync.saveNow(p); } catch (err) { toast('⚠️ ' + esc(err.message)); b.disabled = false; return; } S.p = p; Store.put(p); S.cloud = null; toast(L(`Selamat datang, ${esc(p.name)}! 🎉`, `Welcome, ${esc(p.name)}! 🎉`)); go('#/profil'); render(); return;
     }
     if (a === 'cloud-pick') { b.disabled = true; try { const r = await Sync.pull(b.dataset.id); const local = Store.get(b.dataset.id); const p = Sync.merge(local, r); if (!p) throw new Error('?'); p.owner = Sync.user.uid; S.p = p; Store.put(p); go('#/'); render(); } catch (err) { b.disabled = false; toast('⚠️ ' + esc(err.message)); } return; }
@@ -1336,7 +1337,7 @@
   const cur = Store.current(); if (cur) S.p = Store.get(cur);
   S.navFresh = true; render();
   if (HAS_SYNC()) {
-    Sync.init().then(async () => { if (Sync.user) { await Sync.ensureAccount({}); } if (S.p && S.p.owner) pullLatest(); if (!S.session && !S.test && !S.paper) rerender(); }).catch(() => {});
+    Sync.init().then(async () => { if (Sync.user) { await Sync.ensureAccount({}); try { if (Sync.acct && !Sync.acct.offline) localStorage.setItem('mm_plan_' + Sync.user.uid, JSON.stringify({ plan: Sync.plan, role: Sync.acct.role })); } catch (e) { /* */ } } if (S.p && S.p.owner) pullLatest(); if (!S.session && !S.test && !S.paper) rerender(); }).catch(() => {});
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pullLatest(); });
   }
   if (window.AndroidBridge) document.documentElement.classList.add('native');

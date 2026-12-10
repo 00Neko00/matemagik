@@ -352,7 +352,7 @@
       ${row(L('Bingkai keaktifan Biasa → Legenda', 'Activity frames Common → Legendary'), 0)}
       ${row(L('Guru: Kuiz Langsung untuk kelas', 'Teachers: Live Quiz for the class'), 0)}</table>
       <p class="fine">${L('Satu langganan untuk MateMagik Tahun 1–6 dan Tingkatan 1–5 (akaun yang sama). Pelan tahunan: bayar 11 bulan, dapat 12.', 'One subscription covers MateMagik Year 1–6 and Form 1–5 (same account). Yearly plan: pay 11 months, get 12.')}</p>
-      ${pl.premium ? '' : signed ? `<a class="btn big primary" href="${esc(CFG.premiumUrl || '../index.html#/premium')}">⭐ ${L('Langgan / hantar resit', 'Subscribe / send receipt')}</a>` : `<a class="btn big primary" href="#/" data-act="relogin">☁️ ${L('Daftar / log masuk dahulu', 'Sign up / log in first')}</a>`}</div>`, '#/profil');
+      ${pl.premium ? '' : signed ? `<a class="btn big primary" href="${esc(CFG.premiumUrl || '../rendah/index.html#/premium')}">⭐ ${L('Langgan / hantar resit', 'Subscribe / send receipt')}</a>` : `<a class="btn big primary" href="#/" data-act="relogin">☁️ ${L('Daftar / log masuk dahulu', 'Sign up / log in first')}</a>`}</div>`, '#/profil');
   }
 
   // ---------------- views ----------------
@@ -424,7 +424,7 @@
       body = tabs + (S.linking ? `<p class="fine ok-note">${L(`Log masuk atau daftar untuk menyambung <b>${esc(S.linking.name)}</b> ke akaun.`, `Log in or sign up to link <b>${esc(S.linking.name)}</b> to an account.`)} <button class="link" data-act="link-cancel">${L('Batal', 'Cancel')}</button></p>` : '') + (tab === 'guest' ? guest : auth);
     }
     return `<div class="login"><div class="login-card">
-      <a class="lv-joinpill" href="${esc(CFG.joinUrl || '../index.html#/sertai')}">⚡ ${L('Ada PIN permainan kelas? Sertai di sini', 'Got a class game PIN? Join here')}</a>
+      <a class="lv-joinpill" href="${esc(CFG.joinUrl || '../rendah/index.html#/sertai')}">⚡ ${L('Ada PIN permainan kelas? Sertai di sini', 'Got a class game PIN? Join here')}</a>
       <div class="langsw center" role="group"><button data-act="lang" data-l="ms" class="${en ? '' : 'on'}">Bahasa Melayu</button><button data-act="lang" data-l="en" class="${en ? 'on' : ''}">English</button></div>
       <div class="hero-mark">∑</div><h1>${esc(APP)}</h1>
       <p class="sub">${L('Nota · Latihan · Ujian Rawak · KBAT · Kertas Gaya SPM · Makmal · Permainan<br>Matematik KSSM Tingkatan 1 – 5', 'Notes · Practice · Random Tests · HOTS · SPM-style Papers · Labs · Games<br>KSSM Mathematics Form 1 – 5')}</p>
@@ -445,7 +445,7 @@
       <section class="hello"><div><h2>${greet}, ${esc(S.p.name)}! 👋</h2>
         <p>${L('Tahap', 'Level')} ${level(S.p.xp)} <span class="lvl-t">${levelName(level(S.p.xp))}</span> · ${L(`${done}/${chs.length} bab ${T(f)} dicuba`, `${done}/${chs.length} ${T(f)} chapters tried`)} · 🏅 ${nb}/${BADGES.length}${lastPaper ? ` · ${L('Kertas terakhir', 'Last paper')}: <b>${lastPaper.grade}</b>` : ''}</p></div>
         <div class="hello-actions">
-          ${ROLE() === 'teacher' ? `<a class="btn live-btn" href="#/live">⚡ ${L('Kuiz Langsung Kelas', 'Live Class Quiz')}${PREM() ? '' : ' 🔒'}</a>` : `<a class="btn live-btn" href="${esc(CFG.joinUrl || '../index.html#/sertai')}">⚡ ${L('Sertai kuiz kelas', 'Join a class quiz')}</a>`}
+          ${ROLE() === 'teacher' ? `<a class="btn live-btn" href="#/live">⚡ ${L('Kuiz Langsung Kelas', 'Live Class Quiz')}${PREM() ? '' : ' 🔒'}</a>` : `<a class="btn live-btn" href="${esc(CFG.joinUrl || '../rendah/index.html#/sertai')}">⚡ ${L('Sertai kuiz kelas', 'Join a class quiz')}</a>`}
           <a class="btn primary" href="#/ujian?f=${f}">📝 ${L('Ujian Rawak', 'Random Test')}</a>
           <a class="btn dark" href="#/spm">🎓 ${L('Kertas SPM', 'SPM Papers')}</a>
           <a class="btn" href="#/kbat/${f}">🧠 KBAT</a>
@@ -835,7 +835,7 @@
         <div class="lv-row"><label>${L('Bilangan soalan', 'Questions')}<select name="n">${[5, 10, 15, 20].map((n) => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label>${L('Masa setiap soalan', 'Time per question')}<select name="dur">${[10, 20, 30, 45, 60].map((n) => `<option value="${n}" ${n === 30 ? 'selected' : ''}>${n} ${L('saat', 'sec')}</option>`).join('')}</select></label></div>
         <button class="btn primary big" type="submit">🚀 ${L('Cipta kuiz', 'Create quiz')}</button></form>
-      <p class="fine center">📱 ${L('Pelajar buka', 'Students open')} <b>${esc(new URL(CFG.joinUrl || '../index.html#/sertai', location.href).href)}</b> ${L('dan masukkan PIN.', 'and enter the PIN.')}</p>`, '#/');
+      <p class="fine center">📱 ${L('Pelajar buka', 'Students open')} <b>${esc(new URL(CFG.joinUrl || '../rendah/index.html#/sertai', location.href).href)}</b> ${L('dan masukkan PIN.', 'and enter the PIN.')}</p>`, '#/');
   }
   async function liveCreate(form) {
     const d = Object.fromEntries(new FormData(form)); const f = +d.f, n = +d.n || 10;
@@ -856,7 +856,7 @@
       await db.collection('live').doc(pin).set(game);
       await db.collection('live').doc(pin).collection('secret').doc('key').set({ qs: out, roles: {} });
       try { localStorage.setItem('mm_lv_last', pin); } catch (e) { /* */ }
-      location.href = (CFG.liveUrl || '../index.html#/live') + '?pin=' + pin;
+      location.href = (CFG.liveUrl || '../rendah/index.html#/live') + '?pin=' + pin;
     } catch (e) { btn.disabled = false; toast('⚠️ ' + esc(e.message)); }
   }
   function accountCard() {

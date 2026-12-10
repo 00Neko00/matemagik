@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>MateMagik — Matematik Tahun 1–6 / Maths Year 1–6</title>
+  <meta name="claude:search" content="A colourful Malay-language maths learning app for Malaysian primary pupils, Tahun 1 to 6. Pupils read short notes, practise random questions with step-by-step answer schemes, take timed random tests and KBAT challenges, and play 20 maths games. Parents see a progress report and can print worksheets.">
+  <meta name="description" content="Nota, latihan, ujian rawak dan soalan KBAT Matematik KSSR Tahun 1 hingga 6, dengan skema jawapan langkah demi langkah.">
+  <meta name="theme-color" content="#7c5cff">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&family=Nunito:wght@500;700;800;900&family=Dancing+Script:wght@700&family=Cinzel:wght@700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="css/theme.css">
+</head>
+<body>
+  <div id="app"></div>
+  <div id="print" aria-hidden="true"></div>
+  <div id="toast" role="status"></div>
+  <noscript>Sila aktifkan JavaScript untuk menggunakan MateMagik.</noscript>
+
+  <script>/* Mod Lancar: auto untuk peranti lemah, atau pilihan pengguna */(function(){try{var m=localStorage.getItem('mm_lite'),n=navigator,low=(n.hardwareConcurrency&&n.hardwareConcurrency<=4)||(n.deviceMemory&&n.deviceMemory<=3)||matchMedia('(prefers-reduced-motion: reduce)').matches;if(m==='1'||(m===null&&low))document.documentElement.classList.add('lite');}catch(e){}})();</script>
+  <script src="config.js"></script>
+  <script src="js/i18n.js"></script>
+  <script src="js/visuals.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/curriculum.js"></script>
+  <script src="js/stepvis.js"></script>
+  <script src="js/tips.js"></script>
+  <script src="js/kids.js"></script>
+  <script src="js/sound.js"></script>
+  <script src="js/stickers.js"></script>
+  <script src="js/games.js"></script>
+  <script src="js/games2.js"></script>
+  <script src="js/sync.js"></script>
+  <script src="js/avatar.js"></script>
+  <script src="js/app.js"></script>
+  <script src="js/live.js"></script>
+  <script src="js/duel.js"></script>
+</body>
+</html>

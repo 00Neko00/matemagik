@@ -1,22 +1,12 @@
-/* Service worker: app shell offline cache */
-const CACHE = 'matemagik-v32';
-const SHELL = ['./', './index.html', './config.js', './js/i18n.js', './manifest.json', './css/style.css', './css/theme.css', './js/visuals.js', './js/engine.js', './js/curriculum.js', './js/stepvis.js', './js/tips.js', './js/kids.js', './js/sound.js', './js/stickers.js', './js/games.js', './js/games2.js', './js/sync.js', './js/avatar.js', './js/app.js', './js/live.js', './js/duel.js', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
-
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
-self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k.startsWith('matemagik-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
-self.addEventListener('fetch', (e) => {
-  const u = new URL(e.request.url);
-  if (e.request.method !== 'GET') return;
-  if (u.origin !== location.origin) {
-    // fonts: cache-first; firebase etc: network only
-    if (u.hostname.includes('fonts.g')) e.respondWith(caches.open(CACHE).then((c) => c.match(e.request).then((r) => r || fetch(e.request).then((res) => { c.put(e.request, res.clone()); return res; }))));
-    return;
-  }
-  // app files: instant from cache (a new version is fully pre-cached by the new service worker + refresh banner)
-  if (e.request.mode !== 'navigate' && !u.pathname.endsWith('version.json')) {
-    e.respondWith(caches.open(CACHE).then((c) => c.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request).then((res) => { if (res.ok) c.put(e.request, res.clone()); return res; }))));
-    return;
-  }
-  // page + version.json: network-first, fallback to cache offline
-  e.respondWith(fetch(e.request).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return res; }).catch(() => caches.match(e.request).then((r) => r || caches.match('./index.html'))));
+/* The MateMagik app moved to /rendah/. This retires the old service worker that
+   controlled the whole site, so the new home page and the apps load fresh. */
+self.addEventListener('install', () => self.skipWaiting());
+self.addEventListener('activate', (e) => {
+  e.waitUntil((async () => {
+    const ks = await caches.keys();
+    await Promise.all(ks.filter((k) => /^matemagik-v/.test(k)).map((k) => caches.delete(k)));
+    await self.registration.unregister();
+    const cs = await self.clients.matchAll({ type: 'window' });
+    cs.forEach((c) => { try { c.navigate(c.url); } catch (x) { /* */ } });
+  })());
 });

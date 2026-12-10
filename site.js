@@ -1,0 +1,59 @@
+/* MateMagik official site — language switch, prices (from the app's config.js), contact */
+(function () {
+  const CFG = window.MM_CONFIG || {}, $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
+  let lang = 'ms'; try { lang = localStorage.getItem('mm_lang') === 'en' ? 'en' : 'ms'; } catch (e) { /* */ }
+  let period = 'y';
+  const L = (ms, en) => (lang === 'en' ? en : ms);
+  const money = (n) => 'RM' + Number(n).toFixed(2);
+
+  function applyLang() {
+    document.documentElement.lang = lang;
+    $$('[data-en]').forEach((el) => { if (el.dataset.ms == null) el.dataset.ms = el.innerHTML; el.innerHTML = lang === 'en' ? el.dataset.en : el.dataset.ms; });
+    $('#lang').textContent = lang === 'en' ? 'BM' : 'EN';
+    renderPlans(); renderContact();
+  }
+  function renderPlans() {
+    const P = CFG.plans || { parent: 12.9, student: 7.9, teacher: 24.9 }, pay = CFG.yearPayMonths || 11, y = period === 'y';
+    const plan = (id, icon, name, who, perks, pop) => {
+      const m = P[id], yr = Math.round(m * pay * 100) / 100;
+      return `<div class="plan ${pop ? 'pop' : ''}">${pop ? `<span class="badge">${L('Paling popular', 'Most popular')}</span>` : ''}
+        <div class="pi">${icon}</div><h3>${name}</h3><p class="pwho">${who}</p>
+        <div class="price">${y ? money(yr) : money(m)}<small>/${y ? L('tahun', 'year') : L('bulan', 'month')}</small></div>
+        <p class="per">${y ? `${L('Bersamaan', 'Just')} ${money(yr / 12)}/${L('bulan', 'month')} · 🎁 ${L('jimat', 'save')} ${money(m * 12 - yr)}` : `${L('atau', 'or')} ${money(yr)}/${L('tahun', 'year')} ${L('(1 bulan percuma)', '(1 month free)')}`}</p>
+        <ul>${perks.map((x) => `<li>${x}</li>`).join('')}</ul>
+        <a class="btn ${pop ? 'primary' : ''}" href="rendah/#/langgan?pkg=${id}-${y ? 'y' : 'm'}">${L('Langgan', 'Subscribe')} ${name}</a></div>`;
+    };
+    $('#plans').innerHTML = `
+      <div class="plan free"><div class="pi">🆓</div><h3>${L('Percuma', 'Free')}</h3><p class="pwho">${L('Untuk semua', 'For everyone')}</p>
+        <div class="price">RM0</div><p class="per">${L('Selama-lamanya', 'Forever')}</p>
+        <ul><li>${L('Nota, Momo, contoh & sifir', 'Notes, Momo, examples & times tables')}</li><li>${L('10 set latihan sehari', '10 practice sets a day')}</li><li>${L('3 permainan + Duel Keluarga', '3 games + Family Duel')}</li><li>${L('Sertai permainan kelas', 'Join class games')}</li></ul>
+        <a class="btn" href="rendah/#/langgan?baru=1">${L('Daftar percuma', 'Sign up free')}</a></div>
+      ${plan('student', '🎒', L('Murid', 'Student'), L('1 akaun murid', '1 student account'), [L('Semua ciri Premium', 'All Premium features'), L('Latihan tanpa had', 'Unlimited practice'), L('Ujian, KBAT & 20 permainan', 'Tests, HOTS & 20 games'), L('Bingkai & sijil', 'Frames & certificates')])}
+      ${plan('parent', '👨‍👩‍👧', L('Ibu bapa', 'Parent'), L('Hingga 5 anak', 'Up to 5 children'), [L('Premium untuk 5 anak', 'Premium for 5 children'), L('Papan kemajuan keluarga', 'Family progress board'), L('Sambung akaun anak & kunci PIN', 'Link child accounts & PIN lock'), L('Cetak lembaran kerja', 'Print worksheets')], true)}
+      ${plan('teacher', '👩‍🏫', L('Guru', 'Teacher'), L('Kelas 30 murid', 'Class of 30'), [L('30 murid dapat Premium', '30 students get Premium'), L('Grid kemajuan & tugasan', 'Progress grid & homework'), L('Kuiz Langsung & Serigala Nombor', 'Live Quiz & Number Wolf'), L('Sijil juara AI', 'AI champion certificates')])}`;
+    $$('.period button').forEach((b) => b.classList.toggle('on', b.dataset.p === period));
+  }
+  function renderContact() {
+    const em = CFG.contactEmail || '', wa = String(CFG.whatsapp || '').replace(/\D/g, '');
+    $('#contactCards').innerHTML = `
+      ${em ? `<a class="ccard" href="mailto:${em}?subject=${encodeURIComponent('MateMagik')}"><span>✉️</span><b>${L('E-mel', 'E-mail')}</b><small>${em}</small></a>` : ''}
+      ${wa ? `<a class="ccard" href="https://wa.me/${wa}?text=${encodeURIComponent(L('Salam, saya ingin bertanya tentang MateMagik.', 'Hi, I have a question about MateMagik.'))}" target="_blank" rel="noopener"><span>💬</span><b>WhatsApp</b><small>+${wa}</small></a>` : ''}
+      <a class="ccard" href="rendah/"><span>🐞</span><b>${L('Lapor masalah dalam app', 'Report a problem in the app')}</b><small>${L('Butang 💬 Maklum balas di bahagian atas app', 'The 💬 Feedback button at the top of the app')}</small></a>
+      <div class="ccard school"><span>🏫</span><b>${L('Pakej sekolah', 'School packages')}</b><small>${L('Ramai guru atau seluruh sekolah? Hubungi kami untuk harga khas.', 'Many teachers or a whole school? Contact us for special pricing.')}</small></div>`;
+  }
+
+  $('#lang').onclick = () => { lang = lang === 'en' ? 'ms' : 'en'; try { localStorage.setItem('mm_lang', lang); } catch (e) { /* */ } applyLang(); };
+  $('#burger').onclick = () => document.body.classList.toggle('menu');
+  $$('#links a').forEach((a) => (a.onclick = () => document.body.classList.remove('menu')));
+  document.addEventListener('click', (e) => { const b = e.target.closest('.period button'); if (b) { period = b.dataset.p; renderPlans(); } });
+  $('#cform').onsubmit = (e) => {
+    e.preventDefault(); const d = Object.fromEntries(new FormData(e.target));
+    const body = `${d.m}\n\n— ${d.n} (${d.r})`;
+    location.href = `mailto:${CFG.contactEmail || ''}?subject=${encodeURIComponent('MateMagik — ' + d.r + ' — ' + d.n)}&body=${encodeURIComponent(body)}`;
+  };
+  $('#yr').textContent = new Date().getFullYear();
+  // the old site-wide service worker is replaced by one that removes itself
+  if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => { if (/\/matemagik\/$/.test(new URL(r.scope).pathname)) r.update(); })).catch(() => {});
+  const nav = $('.nav'); window.addEventListener('scroll', () => nav.classList.toggle('scrolled', window.scrollY > 10), { passive: true });
+  applyLang();
+})();

@@ -545,6 +545,7 @@
           <label>${L('Tahun', 'Year')}<select name="tahun"><option value="auto">${L('Automatik (ikut umur)', 'Automatic (by age)')}</option>${[1, 2, 3, 4, 5, 6].map((t) => `<option value="${t}">${T(t)}</option>`).join('')}</select></label>
           ${r === 'student' ? `<label>${L('Kod kelas daripada cikgu (pilihan)', 'Class code from your teacher (optional)')}<input name="code" maxlength="8" style="text-transform:uppercase" placeholder="K7QX2P"></label>` : ''}
           <label class="check consent"><input type="checkbox" name="consent" required> ${r === 'student' ? L('Ibu bapa/penjaga saya tahu dan bersetuju saya menggunakan MateMagik.', 'My parent/guardian knows and agrees that I use MateMagik.') : L('Saya ibu bapa/penjaga dan bersetuju kemajuan pembelajaran anak disimpan untuk tujuan pembelajaran.', 'I am the parent/guardian and agree that my child\'s learning progress is stored for learning purposes.')}</label>`; })()}
+          <p class="fine legalnote">${L('Dengan mendaftar, anda bersetuju dengan', 'By signing up you agree to the')} <a href="${esc((CFG.homeUrl || '../') + 'terma.html')}" target="_blank" rel="noopener">${L('Terma', 'Terms')}</a> ${L('dan', 'and')} <a href="${esc((CFG.homeUrl || '../') + 'privasi.html')}" target="_blank" rel="noopener">${L('Dasar Privasi', 'Privacy Policy')}</a>.</p>
           <button class="btn big primary" type="submit" ${dis}>${L('Daftar & Mula', 'Sign Up & Start')} ✨</button>
           <p class="fine">${L('Kemajuan diikuti di app Android, laman web dan peranti lain — boleh dibuka serentak.', 'Progress follows you to the Android app, the website and other devices — they can be open at the same time.')}</p>
           <div id="authErr" class="err"></div></form>`
@@ -559,6 +560,7 @@
         </form>
         ${known.length ? `<div class="known"><div class="fine">${L('Tetamu pada peranti ini:', 'Guests on this device:')}</div>${known.map((k) => `<button class="chip" data-act="switch" data-id="${esc(k.id)}">👤 ${esc(k.name)} · T${syncTahun(k).tahun}</button>`).join('')}</div>` : ''}`}
         ${tab === 'lupa' ? '' : `<a class="btn sec-link" href="${esc(CFG.secondaryUrl || 'menengah/')}">🎓 ${L('Sekolah menengah? Buka <b>MateMagik Menengah</b> (Tingkatan 1–5) →', 'Secondary school? Open <b>MateMagik Menengah</b> (Form 1–5) →')}</a>`}
+        <div class="login-foot"><a href="${esc(CFG.homeUrl || '../')}" target="${IS_NATIVE ? '_blank' : '_self'}">🌐 ${L('Laman rasmi · Harga', 'Official site · Prices')}</a></div>
         ${!IS_NATIVE && !IS_IOS && CFG.apkUrl ? `<div class="login-foot"><button type="button" data-act="install">🤖 ${L('App Android', 'Android app')}</button></div>` : ''}
       </div></div>`;
   }
@@ -660,6 +662,7 @@
   function cachePlan() { try { if (Sync.user) localStorage.setItem('mm_plan_' + Sync.user.uid, JSON.stringify({ plan: Sync.plan, role: (Sync.acct && Sync.acct.role) || 'parent' })); } catch (e) { /* */ } }
   function restorePlan(uid) { try { const x = JSON.parse(localStorage.getItem('mm_plan_' + uid) || 'null'); if (x && x.plan) { Sync.plan = x.plan; Sync.acct = Sync.acct || { role: x.role, cached: true }; } } catch (e) { /* */ } }
   /** after logging in: make sure the account document exists, then go to the right place for the role */
+  function takeAfter() { try { const a = localStorage.getItem('mm_after'); localStorage.removeItem('mm_after'); if (a) { const m = a.match(/pkg=([a-z]+-[my])/); if (m) S.pkg = m[1].replace(/^(parent|student|teacher)/, ROLE()); } return a && a.startsWith('#/') ? a.replace(/pkg=[a-z]+-/, 'pkg=' + ROLE() + '-') : ''; } catch (e) { return ''; } }
   async function afterSignIn() {
     const want = /^#\/live\?pin=\d{6}/.test(location.hash) ? location.hash : null; // opened from MateMagik Menengah to host a game
     const kids = await loadChildren();
@@ -667,7 +670,7 @@
     S.kids = kids; S.kidsLoading = false; loadFamily();
     if (want && window.LIVE && window.LIVE.canHost()) { go(want); render(); return; }
     const r = ROLE();
-    if ((r === 'student' || r === 'teacher') && kids.length === 1) { S.p = kids[0]; S.navFresh = true; Store.put(kids[0]); go(r === 'teacher' ? '#/kelas' : '#/'); render(); return; }
+    if ((r === 'student' || r === 'teacher') && kids.length === 1) { S.p = kids[0]; S.navFresh = true; Store.put(kids[0]); go(takeAfter() || (r === 'teacher' ? '#/kelas' : '#/')); render(); return; }
     go('#/anak'); render();
   }
   async function openChildren() {
@@ -1618,6 +1621,13 @@
     window.GAMES && window.GAMES.stop();
     const pageKey = (S.p ? 'p:' : 'l:') + path + '|' + (S.p ? '' : (S.loginTab || '') + (S.forgotSent ? '+' : ''));
     const enter = () => { if (S.lastPage !== pageKey) { S.lastPage = pageKey; app.classList.remove('pg-enter'); void app.offsetWidth; app.classList.add('pg-enter'); clearTimeout(S.enterT); S.enterT = setTimeout(() => app.classList.remove('pg-enter'), 900); } };
+    if (parts[0] === 'langgan') { // from the official website: #/langgan?pkg=parent-y
+      const pkg = /^(parent|student|teacher)-(m|y)$/.test(params.get('pkg') || '') ? params.get('pkg') : '';
+      if (pkg) { S.pkg = pkg; try { localStorage.setItem('mm_after', '#/premium?pkg=' + pkg); } catch (e) { /* */ } }
+      if (S.p) { history.replaceState(null, '', '#/premium' + (pkg ? '?pkg=' + pkg : '')); return render(); }
+      S.signRole = pkg ? pkg.split('-')[0] : S.signRole; S.loginTab = Sync.user ? S.loginTab : (params.get('baru') === '0' ? 'masuk' : 'daftar');
+      history.replaceState(null, '', Sync.user ? '#/anak' : '#/'); return render();
+    }
     if (parts[0] === 'sertai' && window.LIVE) { app.innerHTML = window.LIVE.playerView(params); enter(); return; } // live game: no account needed
     if (!S.p && parts[0] === 'live' && params.get('pin') && window.LIVE && Sync.user && window.LIVE.canHost()) { app.innerHTML = window.LIVE.hostView(params); enter(); return; } // a game made in MateMagik Menengah: the teacher needs no Tahun 1–6 profile
     if (!S.p) { app.innerHTML = Sync.user && parts[0] === 'anak' ? viewChildren() : viewLogin(); S.navFresh = false; enter(); return; }
@@ -1904,7 +1914,7 @@
     if (a === 'atab') { e.preventDefault(); S.loginTab = b.dataset.t; S.forgotSent = null; render(); return; }
     if (a === 'forgot') { e.preventDefault(); S.forgotEmail = ($('#signinForm') && $('#signinForm').email.value.trim()) || S.forgotEmail || ''; S.forgotSent = null; S.loginTab = 'lupa'; render(); const i = $('#forgotForm input[name=email]'); if (i) i.focus(); return; }
     if (a === 'forgot-resend') { if (S.forgotSent) { b.disabled = true; await sendForgot(S.forgotSent); toast(L('📧 Pautan dihantar semula', '📧 Link sent again')); } return; }
-    if (a === 'pickkid') { const k = (S.kids || []).find((x) => x.id === b.dataset.id); if (k) { S.p = k; S.navFresh = true; Store.put(k); go('#/'); render(); } return; }
+    if (a === 'pickkid') { const k = (S.kids || []).find((x) => x.id === b.dataset.id); if (k) { S.p = k; S.navFresh = true; Store.put(k); go(takeAfter() || '#/'); render(); } return; }
     if (a === 'kids') { if (S.p && !(await needPin())) return; openChildren(); return; }
     if (a === 'upgrade') { S.upgrade = S.p.id; S.loginTab = 'daftar'; S.p = null; Store.clearCurrent(); go('#/'); render(); return; }
     if (a === 'copycode') { const c = S.p.id; try { await navigator.clipboard.writeText(c); toast(L('📋 Kod Sync disalin', '📋 Sync Code copied')); } catch { toast(c); } }

@@ -13,7 +13,10 @@
 window.MM_CONFIG = {
   appName: 'MateMagik',
   // Alamat laman web (untuk pautan 'kembali ke app' selepas set semula kata laluan)
-  siteUrl: 'https://00neko00.github.io/matemagik/',
+  siteUrl: 'https://00neko00.github.io/matemagik/rendah/',
+  // Laman rasmi (harga, tentang kami, hubungi) & app Menengah
+  homeUrl: 'https://00neko00.github.io/matemagik/',
+  secondaryUrl: '../menengah/',
   // Pautan APK Android terkini (GitHub Release). Kosongkan jika tiada.
   apkUrl: 'https://github.com/00Neko00/matemagik/releases/download/v1.0.7/MateMagik.apk',
   // Fail versi untuk semakan kemas kini APK (dalam repo GitHub, dipaparkan oleh GitHub Pages).
@@ -26,6 +29,9 @@ window.MM_CONFIG = {
   // Harga sebulan (RM). Pelan tahunan = bayar 11 bulan, dapat 12 bulan (1 bulan percuma).
   plans: { parent: 12.90, student: 7.90, teacher: 24.90 },
   yearPayMonths: 11,
+  // Hubungi kami (laman rasmi /laman/). WhatsApp: nombor penuh tanpa + (cth. '60123456789'), kosongkan jika tiada.
+  contactEmail: 'amirul12mukminin@gmail.com',
+  whatsapp: '',
   // Penerima bayaran (dipaparkan & disemak oleh AI pada resit), cth. 'MUHAMMAD AMIRUL BIN ...'
   payee: '',
   // Cara bayar (HTML ringkas). Contoh: 'DuitNow / Maybank 1234 5678 9012 (Nama). Hantar resit kepada admin.'

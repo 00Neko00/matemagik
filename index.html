@@ -1,44 +1,207 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ms">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>MateMagik — Matematik Tahun 1–6 / Maths Year 1–6</title>
-  <meta name="claude:search" content="A colourful Malay-language maths learning app for Malaysian primary pupils, Tahun 1 to 6. Pupils read short notes, practise random questions with step-by-step answer schemes, take timed random tests and KBAT challenges, and play 20 maths games. Parents see a progress report and can print worksheets.">
-  <meta name="description" content="Nota, latihan, ujian rawak dan soalan KBAT Matematik KSSR Tahun 1 hingga 6, dengan skema jawapan langkah demi langkah.">
-  <meta name="theme-color" content="#7c5cff">
-  <link rel="manifest" href="manifest.json">
-  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&family=Nunito:wght@500;700;800;900&family=Dancing+Script:wght@700&family=Cinzel:wght@700;900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <link rel="stylesheet" href="css/style.css">
-  <link rel="stylesheet" href="css/theme.css">
+  <title>MateMagik — Matematik KSSR & KSSM yang seronok untuk anak Malaysia</title>
+  <meta name="description" content="MateMagik: nota, latihan tanpa had, ujian, KBAT, 20 permainan dan permainan kelas langsung untuk Matematik Tahun 1–6 dan Tingkatan 1–5. Untuk murid, ibu bapa dan guru.">
+  <meta name="theme-color" content="#4b2fd6">
+  <link rel="icon" href="rendah/icons/icon.svg" type="image/svg+xml">
+  <meta property="og:title" content="MateMagik — Matematik jadi seronok">
+  <meta property="og:description" content="Nota, latihan, ujian, KBAT & permainan Matematik KSSR Tahun 1–6 dan Tingkatan 1–5.">
+  <meta property="og:image" content="https://00neko00.github.io/matemagik/rendah/icons/icon-512.png">
+  <script>
+    // Old links & installed web app → the app now lives in /rendah/
+    (function () {
+      var h = location.hash, standalone = window.matchMedia && matchMedia('(display-mode: standalone)').matches;
+      if (/^#\//.test(h) || standalone) location.replace('rendah/' + (h || ''));
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Lexend:wght@400;500;600;700;800&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="site.css">
 </head>
 <body>
-  <div id="app"></div>
-  <div id="print" aria-hidden="true"></div>
-  <div id="toast" role="status"></div>
-  <noscript>Sila aktifkan JavaScript untuk menggunakan MateMagik.</noscript>
+  <header class="nav" id="top">
+    <a class="brand" href="#top"><img src="rendah/icons/icon.svg" alt="" width="36" height="36"><b>MateMagik</b></a>
+    <nav class="links" id="links">
+      <a href="#ciri" data-en="Features">Ciri</a>
+      <a href="#untuk" data-en="Who it's for">Untuk siapa</a>
+      <a href="#harga" data-en="Pricing">Harga</a>
+      <a href="#tentang" data-en="About us">Tentang kami</a>
+      <a href="#hubungi" data-en="Contact">Hubungi</a>
+    </nav>
+    <div class="navr">
+      <button class="lang" id="lang" aria-label="Bahasa / Language">EN</button>
+      <a class="btn sm primary" href="rendah/" data-en="Open app">Buka app</a>
+      <button class="burger" id="burger" aria-label="Menu">☰</button>
+    </div>
+  </header>
 
-  <script>/* Mod Lancar: auto untuk peranti lemah, atau pilihan pengguna */(function(){try{var m=localStorage.getItem('mm_lite'),n=navigator,low=(n.hardwareConcurrency&&n.hardwareConcurrency<=4)||(n.deviceMemory&&n.deviceMemory<=3)||matchMedia('(prefers-reduced-motion: reduce)').matches;if(m==='1'||(m===null&&low))document.documentElement.classList.add('lite');}catch(e){}})();</script>
-  <script src="config.js"></script>
-  <script src="js/i18n.js"></script>
-  <script src="js/visuals.js"></script>
-  <script src="js/engine.js"></script>
-  <script src="js/curriculum.js"></script>
-  <script src="js/stepvis.js"></script>
-  <script src="js/tips.js"></script>
-  <script src="js/kids.js"></script>
-  <script src="js/sound.js"></script>
-  <script src="js/stickers.js"></script>
-  <script src="js/games.js"></script>
-  <script src="js/games2.js"></script>
-  <script src="js/sync.js"></script>
-  <script src="js/avatar.js"></script>
-  <script src="js/app.js"></script>
-  <script src="js/live.js"></script>
-  <script src="js/duel.js"></script>
+  <main>
+    <!-- HERO -->
+    <section class="hero">
+      <div class="hero-txt">
+        <span class="pill" data-en="🇲🇾 Malaysian KSSR & KSSM syllabus">🇲🇾 Sukatan KSSR & KSSM Malaysia</span>
+        <h1 data-en="Maths becomes <em>magical</em> for every Malaysian child">Matematik jadi <em>magik</em> untuk setiap anak Malaysia</h1>
+        <p class="lead" data-en="Notes, unlimited practice, tests, HOTS and games for Year 1–6 and Form 1–5 — in Bahasa Melayu and English. For pupils, parents and teachers.">Nota, latihan tanpa had, ujian, KBAT dan permainan untuk Tahun 1–6 dan Tingkatan 1–5 — dalam Bahasa Melayu dan English. Untuk murid, ibu bapa dan guru.</p>
+        <div class="cta">
+          <a class="btn big primary" href="rendah/#/langgan?baru=1" data-en="🚀 Try free">🚀 Cuba percuma</a>
+          <a class="btn big" href="#harga" data-en="See prices">Lihat harga</a>
+        </div>
+        <div class="levels">
+          <a href="rendah/" class="lvl"><span>🧒</span><b data-en="Primary">Sekolah Rendah</b><small data-en="Year 1–6 · KSSR">Tahun 1–6 · KSSR</small></a>
+          <a href="menengah/" class="lvl"><span>🎓</span><b data-en="Secondary">Sekolah Menengah</b><small data-en="Form 1–5 · KSSM & SPM">Tingkatan 1–5 · KSSM & SPM</small></a>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="phone">
+          <div class="ph-top"><span class="av">🐱</span><b data-en="Good morning, Aina! 👋">Selamat pagi, Aina! 👋</b></div>
+          <div class="ph-q"><small data-en="Question 3/10">Soalan 3/10</small><b>3/4 + 1/8 = ?</b></div>
+          <div class="ph-ch"><i class="c0">▲ 7/8</i><i class="c1">◆ 4/12</i><i class="c2">● 1</i><i class="c3">■ 5/8</i></div>
+          <div class="ph-ok" data-en="✅ Correct! +850">✅ Betul! +850</div>
+        </div>
+        <div class="float f1">🏆</div><div class="float f2">⭐</div><div class="float f3">🐺</div>
+      </div>
+    </section>
+
+    <section class="stats">
+      <div><b>11</b><span data-en="years of syllabus (Y1–F5)">tahun sukatan (T1–T5)</span></div>
+      <div><b>∞</b><span data-en="random questions, never the same">soalan rawak, tak pernah sama</span></div>
+      <div><b>20+</b><span data-en="maths games">permainan matematik</span></div>
+      <div><b>BM · EN</b><span data-en="two languages">dwibahasa</span></div>
+      <div><b>📱💻</b><span data-en="Android app & web">app Android & web</span></div>
+    </section>
+
+    <!-- FEATURES -->
+    <section id="ciri" class="sec">
+      <h2 data-en="Everything to master maths">Semua untuk kuasai Matematik</h2>
+      <p class="sub" data-en="Learn, practise, test and play — in one app.">Belajar, berlatih, diuji dan bermain — dalam satu app.</p>
+      <div class="feat">
+        <div class="f"><span>📘</span><b data-en="Clear notes & Momo">Nota jelas & Momo</b><p data-en="Step-by-step notes, 12 worked examples per topic, arrow visuals and “Learn with Momo” for young children.">Nota langkah demi langkah, 12 contoh setiap topik, visual anak panah dan “Belajar dengan Momo” untuk kanak-kanak.</p></div>
+        <div class="f"><span>✏️</span><b data-en="Unlimited practice">Latihan tanpa had</b><p data-en="Objective & subjective questions generated fresh every time, with full answer schemes.">Soalan objektif & subjektif dijana baharu setiap kali, lengkap dengan skema jawapan.</p></div>
+        <div class="f"><span>📝</span><b data-en="Tests & HOTS">Ujian & KBAT</b><p data-en="Random tests, chapter tests and HOTS challenges — plus “How to answer & score marks” tips.">Ujian rawak, ujian bab dan cabaran KBAT — serta tip “Cara Menjawab & Dapat Markah”.</p></div>
+        <div class="f"><span>🎮</span><b data-en="20 games">20 permainan</b><p data-en="Fun games with sound that explain every mistake, so children understand while playing.">Permainan seronok berbunyi yang menerangkan setiap kesilapan, supaya anak faham sambil bermain.</p></div>
+        <div class="f"><span>⚡</span><b data-en="Live class games">Permainan kelas langsung</b><p data-en="Kahoot-style Live Quiz and the Number Wolf maths mystery — pupils join with a PIN, no account needed.">Kuiz Langsung gaya Kahoot dan misteri Serigala Nombor — murid sertai dengan PIN, tanpa akaun.</p></div>
+        <div class="f"><span>⚔️</span><b data-en="Family Duel">Duel Keluarga</b><p data-en="Parent vs child on one phone or tablet. First correct answer wins the point!">Ibu bapa lawan anak di satu telefon atau tablet. Jawapan betul paling pantas menang!</p></div>
+        <div class="f"><span>🧒</span><b data-en="Chibi, stickers & frames">Chibi, pelekat & bingkai</b><p data-en="Design a chibi with AI (no photos), collect animal stickers and earn frames from Common to Legendary.">Reka chibi dengan AI (tanpa foto), kumpul pelekat haiwan dan dapatkan bingkai Biasa hingga Legenda.</p></div>
+        <div class="f"><span>📊</span><b data-en="Progress reports">Laporan kemajuan</b><p data-en="Strong and weak topics, test history, certificates and printable worksheets.">Topik kuat & lemah, sejarah ujian, sijil dan lembaran kerja boleh cetak.</p></div>
+      </div>
+    </section>
+
+    <!-- WHO -->
+    <section id="untuk" class="sec alt">
+      <h2 data-en="Made for the whole family — and the classroom">Dibina untuk seluruh keluarga — dan bilik darjah</h2>
+      <div class="who">
+        <div class="w"><span>👨‍👩‍👧</span><h3 data-en="Parents">Ibu bapa</h3><ul>
+          <li data-en="Up to 5 children in one account">Hingga 5 anak dalam satu akaun</li>
+          <li data-en="Family progress board: strong & weak topics">Papan kemajuan keluarga: topik kuat & lemah</li>
+          <li data-en="Link your child's own account by e-mail">Sambung akaun anak sendiri melalui e-mel</li>
+          <li data-en="Child lock with a parent PIN">Kunci anak dengan PIN ibu bapa</li></ul></div>
+        <div class="w"><span>🎒</span><h3 data-en="Pupils">Murid</h3><ul>
+          <li data-en="Own account on own phone or tablet">Akaun sendiri di telefon atau tablet sendiri</li>
+          <li data-en="XP, levels, streaks & stickers">XP, tahap, hari berturut-turut & pelekat</li>
+          <li data-en="Homework from your teacher">Tugasan daripada cikgu</li>
+          <li data-en="Works on web and Android">Boleh guna di web dan Android</li></ul></div>
+        <div class="w"><span>👩‍🏫</span><h3 data-en="Teachers">Guru</h3><ul>
+          <li data-en="Class of 30 — students get Premium too">Kelas 30 murid — murid turut dapat Premium</li>
+          <li data-en="Class progress grid & weakest topics">Grid kemajuan kelas & topik paling lemah</li>
+          <li data-en="Homework with automatic marking">Tugasan dengan markah automatik</li>
+          <li data-en="Live Quiz, Number Wolf & AI certificates">Kuiz Langsung, Serigala Nombor & sijil AI</li></ul></div>
+      </div>
+    </section>
+
+    <!-- PRICING -->
+    <section id="harga" class="sec">
+      <h2 data-en="Simple, affordable pricing">Harga mudah & mampu milik</h2>
+      <p class="sub" data-en="Start free. Upgrade when you're ready. Pay yearly and get <b>1 month free</b>.">Mula percuma. Naik taraf bila bersedia. Bayar tahunan, dapat <b>1 bulan percuma</b>.</p>
+      <div class="period" role="group"><button data-p="m" data-en="Monthly">Bulanan</button><button data-p="y" class="on" data-en="Yearly 🎁">Tahunan 🎁</button></div>
+      <div class="plans" id="plans"></div>
+      <p class="paynote" data-en="💳 Pay by online transfer / DuitNow, then upload the receipt in the app — <b>Premium starts at once for 7 days</b> while we confirm. FPX & e-wallet payment is coming soon.">💳 Bayar melalui pindahan dalam talian / DuitNow, kemudian muat naik resit dalam app — <b>Premium bermula serta-merta selama 7 hari</b> sementara kami sahkan. Bayaran FPX & e-dompet akan datang.</p>
+      <div class="compare">
+        <table>
+          <thead><tr><th></th><th data-en="Free">Percuma</th><th>⭐ Premium</th></tr></thead>
+          <tbody>
+            <tr><td data-en="Notes, Momo, examples, times tables">Nota, Momo, contoh, sifir</td><td>✅</td><td>✅</td></tr>
+            <tr><td data-en="Practice">Latihan</td><td data-en="10 sets/day">10 set/hari</td><td data-en="Unlimited">Tanpa had</td></tr>
+            <tr><td data-en="Random tests, chapter tests & HOTS">Ujian rawak, ujian bab & KBAT</td><td>—</td><td>✅</td></tr>
+            <tr><td data-en="Games">Permainan</td><td>3</td><td data-en="All 20">Semua 20</td></tr>
+            <tr><td data-en="Printing & certificates">Cetakan & sijil</td><td>—</td><td>✅</td></tr>
+            <tr><td data-en="Activity frames">Bingkai keaktifan</td><td>—</td><td>✅</td></tr>
+            <tr><td data-en="Family Duel & joining class games">Duel Keluarga & sertai permainan kelas</td><td>✅</td><td>✅</td></tr>
+            <tr><td data-en="Teacher class, homework & hosting live games">Kelas guru, tugasan & anjur permainan langsung</td><td>—</td><td data-en="Teacher plan">Pelan Guru</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- VISION / MISSION / ABOUT -->
+    <section id="tentang" class="sec alt">
+      <h2 data-en="About MateMagik">Tentang MateMagik</h2>
+      <div class="vm">
+        <div class="v"><span>🔭</span><h3 data-en="Our vision">Visi kami</h3><p data-en="Every Malaysian child is confident and happy with mathematics — wherever they live and whatever their family can afford.">Setiap anak Malaysia yakin dan gembira dengan matematik — di mana jua mereka tinggal dan apa jua kemampuan keluarga.</p></div>
+        <div class="v"><span>🎯</span><h3 data-en="Our mission">Misi kami</h3><ul>
+          <li data-en="Follow the official KSSR & KSSM syllabus closely, in Bahasa Melayu and English.">Mengikut rapat sukatan rasmi KSSR & KSSM, dalam Bahasa Melayu dan English.</li>
+          <li data-en="Turn practice into play, so children want to learn every day.">Menjadikan latihan sebagai permainan, supaya anak mahu belajar setiap hari.</li>
+          <li data-en="Give parents and teachers clear, simple insight into each child's progress.">Memberi ibu bapa dan guru gambaran kemajuan setiap anak dengan jelas dan mudah.</li>
+          <li data-en="Keep it affordable, safe and free of ads for children.">Kekal mampu milik, selamat dan bebas iklan untuk kanak-kanak.</li></ul></div>
+      </div>
+      <div class="about">
+        <div class="about-txt">
+          <h3 data-en="Our story">Kisah kami</h3>
+          <p data-en="MateMagik was built in Malaysia by a parent and educator who wanted maths practice that children actually enjoy — and that follows what is taught in our schools. It started as notes and worksheets for our own children, and grew into a full learning app with games, tests and class tools.">MateMagik dibina di Malaysia oleh seorang ibu bapa dan pendidik yang mahukan latihan matematik yang benar-benar disukai kanak-kanak — dan mengikut apa yang diajar di sekolah kita. Ia bermula sebagai nota dan lembaran kerja untuk anak sendiri, lalu berkembang menjadi app pembelajaran lengkap dengan permainan, ujian dan alat bilik darjah.</p>
+          <p data-en="Today MateMagik is being tested by teachers and families in our pilot programme. Your feedback shapes every update.">Kini MateMagik sedang diuji oleh guru dan keluarga dalam program perintis kami. Maklum balas anda membentuk setiap kemas kini.</p>
+        </div>
+        <div class="values">
+          <div><span>🛡️</span><b data-en="Child-safe">Selamat untuk kanak-kanak</b><small data-en="No ads, no photos of children sent to AI.">Tiada iklan, tiada foto kanak-kanak dihantar kepada AI.</small></div>
+          <div><span>🇲🇾</span><b data-en="Made in Malaysia">Buatan Malaysia</b><small data-en="Built around KSSR & KSSM.">Dibina berdasarkan KSSR & KSSM.</small></div>
+          <div><span>💚</span><b data-en="Affordable">Mampu milik</b><small data-en="Generous free plan for everyone.">Pelan percuma yang murah hati untuk semua.</small></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section id="soalan" class="sec">
+      <h2 data-en="Frequently asked questions">Soalan lazim</h2>
+      <div class="faq">
+        <details><summary data-en="Is there really a free plan?">Betulkah ada pelan percuma?</summary><p data-en="Yes. Notes, Momo lessons, examples, times tables, 10 practice sets a day, 3 games, Family Duel and joining class games are free forever.">Ya. Nota, Momo, contoh, sifir, 10 set latihan sehari, 3 permainan, Duel Keluarga dan menyertai permainan kelas adalah percuma selama-lamanya.</p></details>
+        <details><summary data-en="How do I pay?">Bagaimana cara membayar?</summary><p data-en="Choose a plan, pay by online transfer / DuitNow, then upload the receipt in the app. You get 7 days of Premium at once, and the full plan after we confirm (usually within a day).">Pilih pelan, bayar melalui pindahan dalam talian / DuitNow, kemudian muat naik resit dalam app. Anda terus dapat Premium 7 hari, dan pelan penuh selepas kami sahkan (biasanya dalam sehari).</p></details>
+        <details><summary data-en="Can my children use it on different devices?">Bolehkah anak guna di peranti berbeza?</summary><p data-en="Yes. Log in with the same e-mail on the Android app or any browser — progress follows the account. Children with their own phone can have their own Student account linked to yours.">Boleh. Log masuk dengan e-mel yang sama di app Android atau mana-mana pelayar — kemajuan mengikut akaun. Anak yang ada telefon sendiri boleh ada akaun Murid sendiri yang disambung kepada akaun anda.</p></details>
+        <details><summary data-en="Does the teacher plan cover my students?">Adakah pelan guru meliputi murid saya?</summary><p data-en="Yes. Up to 30 students in your class get Premium while your plan is active, and they can join live class games with just a PIN.">Ya. Hingga 30 murid dalam kelas anda mendapat Premium selagi pelan anda aktif, dan mereka boleh sertai permainan kelas langsung dengan PIN sahaja.</p></details>
+        <details><summary data-en="Is it on iPhone?">Adakah ada untuk iPhone?</summary><p data-en="Open MateMagik in Safari and tap Share → “Add to Home Screen”. It works like an app. Android users can install the APK.">Buka MateMagik dalam Safari dan tekan Kongsi → “Add to Home Screen”. Ia berfungsi seperti app. Pengguna Android boleh pasang APK.</p></details>
+        <details><summary data-en="Can I cancel?">Bolehkah saya berhenti langgan?</summary><p data-en="There is no automatic renewal — your plan simply ends on its date unless you renew. Your progress stays on the free plan.">Tiada pembaharuan automatik — pelan anda tamat pada tarikhnya kecuali anda memperbaharui. Kemajuan anda kekal dalam pelan percuma.</p></details>
+      </div>
+    </section>
+
+    <!-- CONTACT -->
+    <section id="hubungi" class="sec alt">
+      <h2 data-en="Contact us">Hubungi kami</h2>
+      <p class="sub" data-en="Questions about plans, school packages or a problem in the app? We're happy to help.">Ada soalan tentang pelan, pakej sekolah atau masalah dalam app? Kami sedia membantu.</p>
+      <div class="contact">
+        <div class="cards" id="contactCards"></div>
+        <form id="cform" class="cform">
+          <label><span data-en="Your name">Nama anda</span><input name="n" required maxlength="60"></label>
+          <label><span data-en="I am a…">Saya seorang…</span><select name="r"><option data-en="Parent">Ibu bapa</option><option data-en="Teacher">Guru</option><option data-en="School / organisation">Sekolah / organisasi</option><option data-en="Pupil">Murid</option></select></label>
+          <label><span data-en="Message">Mesej</span><textarea name="m" rows="4" required maxlength="1000"></textarea></label>
+          <button class="btn primary" type="submit" data-en="📨 Send message">📨 Hantar mesej</button>
+          <small class="fine" data-en="This opens your e-mail app with the message ready to send.">Ini membuka app e-mel anda dengan mesej sedia untuk dihantar.</small>
+        </form>
+      </div>
+    </section>
+
+    <section class="final">
+      <h2 data-en="Ready to make maths magical?">Sedia jadikan matematik magik?</h2>
+      <div class="cta"><a class="btn big primary" href="rendah/#/langgan?baru=1" data-en="🚀 Start free — Year 1–6">🚀 Mula percuma — Tahun 1–6</a><a class="btn big" href="menengah/" data-en="🎓 Form 1–5">🎓 Tingkatan 1–5</a></div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <div><b>MateMagik</b><br><small data-en="Maths KSSR & KSSM · Made in Malaysia">Matematik KSSR & KSSM · Buatan Malaysia</small></div>
+    <div class="flinks"><a href="rendah/" data-en="Primary app">App Rendah</a><a href="menengah/" data-en="Secondary app">App Menengah</a><a href="rendah/#/sertai" data-en="Join a class game">Sertai permainan kelas</a><a href="privasi.html" data-en="Privacy">Privasi</a><a href="terma.html" data-en="Terms">Terma</a></div>
+    <small>© <span id="yr"></span> MateMagik</small>
+  </footer>
+
+  <script src="rendah/config.js"></script>
+  <script src="site.js"></script>
 </body>
 </html>

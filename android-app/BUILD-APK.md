@@ -5,7 +5,7 @@ The web app lives in the repository root. To build the APK:
 ```bash
 cd android-app
 npm install
-rm -rf www && mkdir www && cp -r ../index.html ../config.js ../manifest.json ../css ../js ../icons www/
+rm -rf www && mkdir www && cp -r ../rendah/index.html ../rendah/config.js ../rendah/manifest.json ../rendah/css ../rendah/js ../rendah/icons www/
 npx cap sync android
 cd android
 # signing key is NOT in this repository; keep matemagik-release.jks safe offline

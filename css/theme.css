@@ -310,25 +310,15 @@ label.check input { accent-color: var(--pri); }
 
 /* ---------- smooth motion: page enter (only when the screen changes) ---------- */
 @media screen and (prefers-reduced-motion: no-preference) {
-  @keyframes mmRise { from { opacity: 0; transform: translateY(14px) scale(.985); } to { opacity: 1; transform: none; } }
+  /* pantas: halaman baharu muncul serta-merta, hanya pudar ringkas (tiada tunggu berperingkat) */
+  @keyframes mmRise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
   @keyframes mmFade { from { opacity: 0; } to { opacity: 1; } }
-  #app.pg-enter .wrap > *, #app.pg-enter .login-card { animation: mmRise .5s cubic-bezier(.2, .8, .2, 1) both; }
-  #app.pg-enter .wrap > *:nth-child(2) { animation-delay: .05s; }
-  #app.pg-enter .wrap > *:nth-child(3) { animation-delay: .10s; }
-  #app.pg-enter .wrap > *:nth-child(4) { animation-delay: .15s; }
-  #app.pg-enter .wrap > *:nth-child(n+5) { animation-delay: .2s; }
-  #app.pg-enter .units > *, #app.pg-enter .kids > *, #app.pg-enter .album > *, #app.pg-enter .certs > *, #app.pg-enter .kpis > * { animation: mmRise .55s cubic-bezier(.2, .8, .2, 1) both; }
-  #app.pg-enter .units > *:nth-child(1) { animation-delay: .12s; } #app.pg-enter .units > *:nth-child(2) { animation-delay: .16s; }
-  #app.pg-enter .units > *:nth-child(3) { animation-delay: .20s; } #app.pg-enter .units > *:nth-child(4) { animation-delay: .24s; }
-  #app.pg-enter .units > *:nth-child(5) { animation-delay: .28s; } #app.pg-enter .units > *:nth-child(6) { animation-delay: .32s; }
-  #app.pg-enter .units > *:nth-child(7) { animation-delay: .36s; } #app.pg-enter .units > *:nth-child(8) { animation-delay: .40s; }
-  #app.pg-enter .units > *:nth-child(n+9) { animation-delay: .44s; }
-  #app.pg-enter .top, #app.pg-enter .bottomnav { animation: none; }
-  .gover.modal { animation: mmFade .25s ease both; }
-  .gover.modal > * { animation: mmRise .35s cubic-bezier(.2, .8, .2, 1) both; }
-  .feedback { animation: mmRise .35s cubic-bezier(.2, .8, .2, 1) both; }
+  #app.pg-enter .wrap, #app.pg-enter .login-card { animation: mmFade .14s ease-out both; }
+  .gover.modal { animation: mmFade .14s ease-out both; }
+  .gover.modal > * { animation: mmRise .18s ease-out both; }
+  .feedback { animation: mmRise .18s ease-out both; }
   .choice, .btn, .gopt, .tt, .kid, .unit, .dot, .bottomnav a, .topnav a { -webkit-tap-highlight-color: transparent; }
-  details[open] > *:not(summary) { animation: mmFade .3s ease both; }
+  details[open] > *:not(summary) { animation: mmFade .14s ease both; }
 }
 @media screen {
   .notejump a { background: rgba(255, 255, 255, .75); border: 1px solid var(--line); box-shadow: 0 8px 16px -12px rgba(62, 45, 170, .6); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
@@ -393,4 +383,3 @@ html.lite .top, html.lite .bottomnav, html.lite .utabs, html.lite .gover, html.l
 html.lite .top { background: rgba(255, 255, 255, .97); } html.lite .bottomnav { background: rgba(255, 255, 255, .98) !important; }
 html.lite body::before, html.lite body::after { display: none; }
 /* animasi masuk halaman lebih pendek untuk semua */
-#app.pg-enter .wrap > *, #app.pg-enter .units > *, #app.pg-enter .kids > * { animation-duration: .3s !important; }

@@ -295,6 +295,23 @@
   }
 
 
+  // ---------- date of birth → Tingkatan (Malaysia: Tingkatan 1 in the calendar year the student turns 13) ----------
+  const ageThisYear = (dob) => new Date().getFullYear() - +String(dob).slice(0, 4);
+  const formFromDob = (dob) => Math.min(5, Math.max(1, ageThisYear(dob) - 12));
+  const MONTHS = () => L(['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'], ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']);
+  function dobPicker(val) {
+    const [y, m, d] = (val || '').split('-').map(Number), Y = new Date().getFullYear();
+    const years = []; for (let yy = Y - 11; yy >= Y - 19; yy--) years.push(yy);
+    const tag = (yy) => { const age = Y - yy; return age < 13 ? L('SR', 'Pri') : age > 17 ? L('lepas SPM', 'post-SPM') : `T${age - 12}`; };
+    return `<fieldset class="dob"><legend>🎂 ${L('Tarikh lahir', 'Date of birth')}</legend><div class="dob-row">
+      <label><span>${L('Hari', 'Day')}</span><select data-dob="d" required><option value="">--</option>${Array.from({ length: 31 }, (_, i) => `<option ${d === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>
+      <label><span>${L('Bulan', 'Month')}</span><select data-dob="m" required><option value="">--</option>${MONTHS().map((mn, i) => `<option value="${i + 1}" ${m === i + 1 ? 'selected' : ''}>${mn}</option>`).join('')}</select></label>
+      <label><span>${L('Tahun lahir', 'Birth year')}</span><select data-dob="y" required><option value="">--</option>${years.map((yy) => `<option value="${yy}" ${y === yy ? 'selected' : ''}>${yy} (${tag(yy)})</option>`).join('')}</select></label>
+      </div><input type="hidden" name="dob" value="${esc(val || '')}" id="dobIn"></fieldset><div class="tahun-detect" id="formDetect"></div>
+      <label>${L('Tingkatan', 'Form')}<select name="form"><option value="auto">${L('Automatik (ikut umur)', 'Automatic (by age)')}</option>${FORMS.map((f) => `<option value="${f}">${T(f)}</option>`).join('')}</select></label>`;
+  }
+  const pickForm = (d) => (d.form === 'auto' || !d.form ? (d.dob ? formFromDob(d.dob) : 4) : +d.form);
+
   // ---------------- plan · frames ----------------
   const PREM = () => !!((window.Sync && Sync.enabled && Sync.user && Sync.plan && Sync.plan.premium) || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && localStorage.getItem('mmm_dev_prem') === '1'));
   const ROLE = () => (window.Sync && Sync.acct && Sync.acct.role) || (S.p && S.p.owner ? 'student' : 'guest');
@@ -346,27 +363,39 @@
     let body;
     if (user) {
       const c = S.cloud || { loading: true, list: [] }; if (!S.cloud) setTimeout(loadCloudList, 0);
-      body = `<div class="acct-bar">☁️ <b>${esc(user.email)}</b> <button class="link" data-act="signout">${L('Log keluar', 'Sign out')}</button></div>
-        ${S.linking ? `<p class="fine ok-note">${L(`Profil <b>${esc(S.linking.name)}</b> akan disambung ke akaun ini.`, `Profile <b>${esc(S.linking.name)}</b> will be linked to this account.`)}</p><button class="btn big primary" data-act="link-now">🔗 ${L('Sambung & segerakkan', 'Link & sync')}</button>` : `
-        <h3 class="mini-h">${L('Pilih pelajar', 'Choose a student')}</h3>
-        ${c.loading ? `<div class="spin-sm"></div>` : c.err ? `<p class="fine bad-note">${esc(c.err)}</p>` : c.list.length ? `<div class="known">${c.list.map((k) => `<button class="chip big" data-act="cloud-pick" data-id="${esc(k.id)}">👤 ${esc(k.name)} · T${k.form}</button>`).join('')}</div>` : `<p class="fine">${L('Belum ada pelajar dalam akaun ini.', 'No students in this account yet.')}</p>`}
-        <form id="cloudNewForm" autocomplete="off" class="sub-form"><label>${L('Tambah pelajar', 'Add a student')}<input name="name" required maxlength="40" placeholder="${L('Nama', 'Name')}"></label>${formSel()}<button class="btn primary" type="submit">➕ ${L('Tambah & mula', 'Add & start')}</button></form>`}`;
+      const kids = c.list || [], lim = Sync.profileLimit(), r = ROLE();
+      if (!S.linking) return `<div class="login"><div class="login-card wide">
+        <div class="hero-mark">👨‍👩‍👧</div>
+        <h1>${r === 'teacher' ? L('Profil Guru', 'Teacher Profile') : r === 'student' ? L('Profil Saya', 'My Profile') : L('Pilih Anak', 'Choose a Child')}</h1>
+        <p class="sub">☁️ ${esc(user.email)} · ${roleName(r)} · <span class="planchip ${PREM() ? 'on' : ''}">${planLabel()}</span></p>
+        ${r === 'parent' ? `<p class="fine">${kids.length}/5 ${L('anak', 'children')}</p>` : ''}
+        ${c.loading ? `<div class="spin-sm"></div>` : c.err ? `<p class="fine bad-note">${esc(c.err)}</p>` : kids.length ? `<div class="kids">${kids.map((k) => `<button class="kid" data-act="cloud-pick" data-id="${esc(k.id)}">${avatarHtml(k, 52)}<b>${esc(k.name)}</b><span>${T(k.form)} · ⭐ ${k.xp || 0}</span></button>`).join('')}</div>` : `<p class="fine">${r === 'parent' ? L('Belum ada murid dalam akaun ini. Tambah anak anda di bawah.', 'No pupils in this account yet. Add your child below.') : L('Belum ada profil. Buat profil di bawah.', 'No profile yet. Create one below.')}</p>`}
+        ${kids.length >= lim ? '' : `<details class="linkbox" ${kids.length ? '' : 'open'}><summary>➕ ${r === 'parent' ? L('Tambah anak', 'Add a child') : L('Buat profil', 'Create profile')}</summary>
+          <form id="cloudNewForm" autocomplete="off">
+            <label>${L('Nama murid', 'Pupil\'s name')}<input name="name" required maxlength="40"></label>
+            ${r === 'teacher' ? `<label>${L('Tingkatan yang diajar', 'Form you teach')}<select name="form">${FORMS.map((f) => `<option value="${f}" ${f === 4 ? 'selected' : ''}>${T(f)}</option>`).join('')}</select></label>` : dobPicker('')}
+            <button class="btn primary" type="submit">${L('Tambah', 'Add')}</button><div id="childErr" class="err"></div>
+          </form></details>`}
+        <div class="actions-row center"><button class="btn ghost" data-act="signout">🚪 ${L('Log keluar', 'Log out')}</button></div>
+      </div></div>`;
+      body = `<div class="acct-bar">☁️ <b>${esc(user.email)}</b> <button class="link" data-act="signout">${L('Log keluar', 'Log out')}</button></div>
+        <p class="fine ok-note">${L(`Profil <b>${esc(S.linking.name)}</b> akan disambung ke akaun ini.`, `Profile <b>${esc(S.linking.name)}</b> will be linked to this account.`)}</p><button class="btn big primary" data-act="link-now">🔗 ${L('Sambung & segerakkan', 'Link & sync')}</button>`;
     } else {
       const tabs = sync ? `<div class="auth-tabs" role="tablist">${[['in', '🔑 ' + L('Log Masuk', 'Log In')], ['up', '✨ ' + L('Daftar', 'Sign Up')], ['guest', '👤 ' + L('Tetamu', 'Guest')]].map(([k, t]) => `<button role="tab" data-act="auth-tab" data-t="${k}" class="${tab === k ? 'on' : ''}" aria-selected="${tab === k}">${t}</button>`).join('')}</div>` : '';
       const guest = `<form id="loginForm" autocomplete="off">
-          <label>${L('Nama pelajar', 'Student\'s name')}<input name="name" required maxlength="40" placeholder="${L('cth: Aisyah binti Amirul', 'e.g. Aisyah binti Amirul')}"></label>${formSel()}
+          <label>${L('Nama murid', 'Pupil\'s name')}<input name="name" required maxlength="40" placeholder="${L('cth: Aisyah binti Amirul', 'e.g. Aisyah binti Amirul')}"></label>${dobPicker('')}
           <button class="btn big primary" type="submit">${L('Main sebagai Tetamu 🚀', 'Play as Guest 🚀')}</button>
           <p class="fine">${L('Tetamu: kemajuan disimpan dalam peranti ini sahaja.', 'Guest: progress is saved on this device only.')}${sync ? ' ' + L('Daftar akaun untuk menyimpannya di awan.', 'Sign up to keep it in the cloud.') : ''}</p></form>`;
       const pwBox = (name, ac, ph = '') => `<span class="pw"><input name="${name}" type="password" required minlength="6" autocomplete="${ac}" ${ph}><button type="button" class="eye" data-act="eye" aria-label="${L('Tunjuk kata laluan', 'Show password')}">👁</button></span>`;
       let auth;
       if (tab === 'up') {
-        const r = S.signRole || 'student';
+        const r = S.signRole || 'parent';
         if (S.pilot === undefined && sync) { S.pilot = null; Sync.pilotInfo().then((x) => { S.pilot = x; if (!Sync.user && (S.authTab === 'up')) render(); }); }
         const P = S.pilot;
         auth = `<form id="authForm" autocomplete="on" data-mode="up">
           ${P && P.open && P.count < P.max ? `<div class="pilotbar">🎉 ${L(`<b>Program Perintis:</b> ${P.max - P.count} daripada ${P.max} tempat lagi — Premium percuma!`, `<b>Pilot programme:</b> ${P.max - P.count} of ${P.max} places left — free Premium!`)}</div>` : ''}
           ${S.linking ? '' : `<div class="formsec">1 · ${L('Saya seorang…', 'I am a…')}</div>
-          <div class="rolepick">${[['parent', '👨‍👩‍👧', L('Ibu bapa', 'Parent'), L('hingga 5 anak', 'up to 5 children')], ['student', '🎒', L('Pelajar', 'Student'), L('akaun sendiri', 'own account')], ['teacher', '👩‍🏫', L('Guru', 'Teacher'), L('kelas 30 pelajar', 'class of 30')]].map(([k, i, l, d]) => `<label class="${r === k ? 'on' : ''}"><input type="radio" name="role" value="${k}" data-act="signrole" ${r === k ? 'checked' : ''}><span class="rp-i">${i}</span><b>${l}</b><small>${d}</small></label>`).join('')}</div>`}
+          <div class="rolepick">${[['parent', '👨‍👩‍👧', L('Ibu bapa', 'Parent'), L('hingga 5 anak', 'up to 5 children')], ['student', '🎒', L('Murid', 'Student'), L('akaun sendiri', 'own account')], ['teacher', '👩‍🏫', L('Guru', 'Teacher'), L('kelas 30 murid', 'class of 30')]].map(([k, i, l, d]) => `<label class="${r === k ? 'on' : ''}"><input type="radio" name="role" value="${k}" data-act="signrole" ${r === k ? 'checked' : ''}><span class="rp-i">${i}</span><b>${l}</b><small>${d}</small></label>`).join('')}</div>`}
           <div class="formsec">${S.linking ? '1' : '2'} · ${L('Akaun', 'Account')}</div>
           <label>${L('E-mel', 'Email')}<input name="email" type="email" required autocomplete="email" inputmode="email" placeholder="nama@gmail.com"></label>
           <label>${L('Kata laluan (sekurang-kurangnya 6 aksara)', 'Password (at least 6 characters)')}${pwBox('pw', 'new-password')}</label>
@@ -378,7 +407,7 @@
           <label class="check consent"><input type="checkbox" name="consent" required> ${L('Saya akan memastikan ibu bapa/sekolah bersetuju sebelum menambah pelajar ke kelas saya.', 'I will make sure parents/the school agree before adding students to my class.')}</label>`
           : `<div class="formsec">3 · ${r === 'student' ? L('Maklumat kamu', 'About you') : L('Maklumat anak pertama', 'First child\'s details')}</div>
           <label>${r === 'student' ? L('Nama kamu', 'Your name') : L('Nama anak', 'Child\'s name')}<input name="dname" required maxlength="40" placeholder="${L('cth: Aisyah binti Amirul', 'e.g. Aisyah binti Amirul')}"></label>
-          ${formSel()}
+          ${dobPicker('')}
           <label class="check consent"><input type="checkbox" name="consent" required> ${r === 'student' ? L('Ibu bapa/penjaga saya tahu dan bersetuju saya menggunakan MateMagik.', 'My parent/guardian knows and agrees that I use MateMagik.') : L('Saya ibu bapa/penjaga dan bersetuju kemajuan pembelajaran anak disimpan untuk tujuan pembelajaran.', 'I am the parent/guardian and agree that my child\'s learning progress is stored for learning.')}</label>`}
           <button class="btn big primary" type="submit">${L('Daftar & Mula', 'Sign Up & Start')} ✨</button>
           <p class="fine">${L('Kemajuan diikuti di app Android, laman web dan peranti lain — boleh dibuka serentak. Akaun yang sama dengan MateMagik Tahun 1–6.', 'Progress follows you to the Android app, the website and other devices — they can be open at the same time. Same account as MateMagik Year 1–6.')}</p>
@@ -400,7 +429,7 @@
       <div class="hero-mark">∑</div><h1>${esc(APP)}</h1>
       <p class="sub">${L('Nota · Latihan · Ujian Rawak · KBAT · Kertas Gaya SPM · Makmal · Permainan<br>Matematik KSSM Tingkatan 1 – 5', 'Notes · Practice · Random Tests · HOTS · SPM-style Papers · Labs · Games<br>KSSM Mathematics Form 1 – 5')}</p>
       ${body}
-      ${!user && !S.linking && known.length ? `<div class="known"><div class="fine">${L('Profil pada peranti ini:', 'Profiles on this device:')}</div>${known.map((k) => `<button class="chip" data-act="switch" data-id="${esc(k.id)}">${k.owner ? '☁️' : '👤'} ${esc(k.name)} · T${k.form}</button>`).join('')}</div>` : ''}
+      ${(() => { const g = known.filter((k, i, a) => !k.owner && a.findIndex((x) => x.id === k.id) === i); return !user && !S.linking && g.length ? `<div class="known"><div class="fine">${L('Tetamu pada peranti ini:', 'Guests on this device:')}</div>${g.map((k) => `<button class="chip" data-act="switch" data-id="${esc(k.id)}">👤 ${esc(k.name)} · T${k.form}</button>`).join('')}</div>` : ''; })()}
       ${!user && !S.linking ? `<details class="linkbox"><summary>📥 ${L('Pulihkan daripada fail sandaran', 'Restore from a backup file')}</summary><input type="file" accept=".json,application/json" data-act="import"></details>` : ''}
       ${CFG.primaryUrl && !IS_NATIVE && !user ? `<a class="btn sec-link" href="${esc(CFG.primaryUrl)}">🧒 ${L('Sekolah rendah? Buka <b>MateMagik</b> (Tahun 1–6) →', 'Primary school? Open <b>MateMagik</b> (Year 1–6) →')}</a>` : ''}
       <div class="login-foot">${!IS_NATIVE && !IS_IOS && CFG.apkUrl ? `<a href="${esc(CFG.apkUrl)}" data-act="apk">🤖 ${L('App Android', 'Android app')}</a>` : ''}</div>
@@ -891,16 +920,16 @@
       const err = (m) => { btn.disabled = false; const e = $('#authErr'); if (e) e.textContent = m; else toast('⚠️ ' + m); };
       if (mode === 'up' && d.pw !== d.pw2) { err(L('Kata laluan tidak sama.', 'Passwords do not match.')); return; }
       try { if (mode === 'up') {
-          const role = S.linking ? 'student' : (d.role || S.signRole || 'student');
+          const role = S.linking ? 'student' : (d.role || S.signRole || 'parent');
           await Sync.signUp(d.email.trim(), d.pw); await Sync.ensureAccount({ role, name: (d.dname || '').trim(), school: (d.school || '').trim(), consent: !!d.consent || !!S.linking });
           if (Sync.plan.source === 'pilot') toast('🎉 ' + L('Anda peserta perintis — Premium percuma!', 'You are a pilot tester — free Premium!'));
-          if (!S.linking && d.dname) { const p = newProfile(d.dname.trim(), d.form || 4); p.owner = Sync.user.uid; try { await Sync.saveNow(p); } catch (e2) { /* saved later */ } S.p = p; Store.put(p); S.cloud = null; S.signRole = null; toast(L(`Selamat datang, ${esc(p.name)}! 🎉`, `Welcome, ${esc(p.name)}! 🎉`)); go(role === 'teacher' ? '#/profil' : '#/'); render(); return; }
+          if (!S.linking && d.dname) { const p = newProfile(d.dname.trim(), role === 'teacher' ? (+d.form || 4) : pickForm(d)); if (d.dob) p.dob = d.dob; p.owner = Sync.user.uid; try { await Sync.saveNow(p); } catch (e2) { /* saved later */ } S.p = p; Store.put(p); S.cloud = null; S.signRole = null; toast(L(`Selamat datang, ${esc(p.name)}! 🎉`, `Welcome, ${esc(p.name)}! 🎉`)); go(role === 'teacher' ? '#/profil' : '#/'); render(); return; }
         } else { await Sync.signIn(d.email.trim(), d.pw); await Sync.ensureAccount({}); } S.cloud = null; toast('✅ ' + (mode === 'up' ? L('Akaun dicipta!', 'Account created!') : L('Log masuk berjaya', 'Logged in'))); render(); }
       catch (e2) { err(e2.message); }
       return;
     }
-    if (f.id === 'cloudNewForm') { const lim = Sync.profileLimit(); if (((S.cloud && S.cloud.list) || []).length >= lim) { toast(L(`Had akaun ${roleName(ROLE())}: ${lim} profil pelajar. ` + (lim === 1 ? 'Akaun ibu bapa boleh ada hingga 5 anak.' : ''), `${roleName(ROLE())} account limit: ${lim} student profile(s). ` + (lim === 1 ? 'Parent accounts can have up to 5 children.' : ''))); return; } const p = newProfile(d.name.trim(), d.form); p.owner = Sync.user.uid; try { await Sync.saveNow(p); } catch (err) { toast('⚠️ ' + esc(err.message)); } S.p = p; Store.put(p); S.cloud = null; toast(L(`Selamat datang, ${esc(p.name)}! 🎉`, `Welcome, ${esc(p.name)}! 🎉`)); go('#/'); render(); return; }
-    if (f.id === 'loginForm') { const p = newProfile(d.name.trim(), d.form); S.p = p; Store.put(p); toast(L(`Selamat datang, ${esc(p.name)}! 🎉`, `Welcome, ${esc(p.name)}! 🎉`)); go('#/'); render(); return; }
+    if (f.id === 'cloudNewForm') { const lim = Sync.profileLimit(); if (((S.cloud && S.cloud.list) || []).length >= lim) { toast(L(`Had akaun ${roleName(ROLE())}: ${lim} profil pelajar. ` + (lim === 1 ? 'Akaun ibu bapa boleh ada hingga 5 anak.' : ''), `${roleName(ROLE())} account limit: ${lim} student profile(s). ` + (lim === 1 ? 'Parent accounts can have up to 5 children.' : ''))); return; } const p = newProfile(d.name.trim(), ROLE() === 'teacher' ? (+d.form || 4) : pickForm(d)); if (d.dob) p.dob = d.dob; p.owner = Sync.user.uid; try { await Sync.saveNow(p); } catch (err) { toast('⚠️ ' + esc(err.message)); } S.p = p; Store.put(p); S.cloud = null; toast(L(`Selamat datang, ${esc(p.name)}! 🎉`, `Welcome, ${esc(p.name)}! 🎉`)); go('#/'); render(); return; }
+    if (f.id === 'loginForm') { const p = newProfile(d.name.trim(), pickForm(d)); if (d.dob) p.dob = d.dob; S.p = p; Store.put(p); toast(L(`Selamat datang, ${esc(p.name)}! 🎉`, `Welcome, ${esc(p.name)}! 🎉`)); go('#/'); render(); return; }
     if (f.id === 'subjForm') { const s = S.session, v = f.ans.value.trim(); if (!v) return; s.picks[s.i] = v; const ok = isRight(s.qs[s.i], v); if (ok) s.correct++; beep(ok); rerender(); return; }
     if (f.id === 'testSubj') { const t = S.test; t.picks[t.i] = f.ans.value.trim(); if (t.i < t.qs.length - 1) t.i++; rerender(); return; }
     if (f.id === 'testForm') { const ids = [...f.querySelectorAll('[name=ch]:checked')].map((x) => x.value); if (!ids.length) { toast(L('Pilih sekurang-kurangnya satu bab', 'Pick at least one chapter')); return; } const code = makeCode(+d.f, +d.n, !!d.kbat, d.kind); if (startTest(code, !!d.timer, ids)) go('#/ujian/jalan'); return; }
@@ -910,6 +939,18 @@
     if (f.id === 'k2Form') { startK2(d.scope); go('#/spm/k2'); return; }
     if (f.id === 'printForm') { const ids = [...f.querySelectorAll('[name=ch]:checked')].map((x) => x.value); if (!ids.length) return; const code = makeCode(+d.f, +d.n, !!d.kbat, d.kind); const g = genTest(code, ids); printQuestions(L('Lembaran Kerja Matematik', 'Mathematics Worksheet'), T(+d.f), g.qs, { code }); return; }
     if (f.id === 'profileForm') { S.p.name = d.name.trim(); S.p.form = +d.form; if (window.SFX) { SFX.enabled = !!d.sound; SFX.music = !!d.music; } if (d.lang && d.lang !== window.LANG()) { window.setLang(d.lang); S.navFresh = true; } Store.put(S.p); toast('✅ ' + L('Disimpan', 'Saved')); render(); }
+  });
+  // birth-date dropdowns → hidden yyyy-mm-dd value + Tingkatan hint
+  document.addEventListener('change', (e) => {
+    const sel = e.target.closest && e.target.closest('[data-dob]'); if (!sel) return;
+    const fs = sel.closest('.dob'), g = (k) => +fs.querySelector(`[data-dob="${k}"]`).value;
+    const y = g('y'), m = g('m'); let d = g('d'); if (!(y && m && d)) return;
+    const maxD = new Date(y, m, 0).getDate(); if (d > maxD) { d = maxD; fs.querySelector('[data-dob="d"]').value = String(d); }
+    const hid = fs.querySelector('input[name=dob]'); hid.value = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+    const box = $('#formDetect'); if (!box) return; const age = ageThisYear(hid.value), t = formFromDob(hid.value);
+    box.innerHTML = age < 13 ? L(`🧒 Umur ${age} tahun ini — masih sekolah rendah. Akan guna <b>Tingkatan 1</b> (persediaan). Untuk Tahun 1–6, buka MateMagik Tahun 1–6.`, `🧒 Age ${age} this year — still primary. Will use <b>Form 1</b> (preparation). For Year 1–6, open MateMagik Year 1–6.`)
+      : age > 17 ? L(`🎓 Umur ${age} tahun ini — akan guna <b>Tingkatan 5</b> (ulang kaji SPM).`, `🎓 Age ${age} this year — will use <b>Form 5</b> (SPM revision).`)
+      : L(`✅ Umur ${age} tahun ini → <b>Tingkatan ${t}</b>`, `✅ Age ${age} this year → <b>Form ${t}</b>`);
   });
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-act], [data-sym]'); if (!b) return;

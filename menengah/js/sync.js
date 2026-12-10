@@ -99,7 +99,25 @@
     },
     flush(pid, p) {
       const t = timers[pid]; p = p || (t && t._p); clearTimeout(t); delete timers[pid];
-      if (p) this.saveNow(p).catch((e) => console.warn('sync', e));
+      if (p) { this.saveNow(p).catch((e) => console.warn('sync', e)); this.pushSummary(p); }
+    },
+    /** Seconds in the app: last 7 days (oldest → today) and in total. */
+    timeOf(p) {
+      const t = (p && p.time) || {}, d = new Date(), w = [];
+      for (let i = 6; i >= 0; i--) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() - i); w.push(t[`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`] || 0); }
+      return { w, all: Object.values(t).reduce((a, b) => a + b, 0) };
+    },
+    /** Short Menengah summary for the parent / teacher dashboard (kept beside the Tahun 1–6 summary as "mm"). */
+    summaryOf(p) {
+      const tm = this.timeOf(p), ch = Object.entries(p.ch || {}).filter(([, u]) => u && u.n);
+      const best = ch.map(([, u]) => u.best || 0), avg = best.length ? Math.round(best.reduce((a, b) => a + b, 0) / best.length) : null;
+      return { name: p.name, form: p.form, xp: p.xp || 0, tw: tm.w, tt: tm.all, qn: p.qTotal || 0, ch: ch.length, avg, tests: (p.tests || []).slice(0, 6).map((t) => ({ d: t.date, s: t.n ? Math.round(((t.marks ?? t.score) / (t.maxMarks || t.n)) * 100) : 0 })), at: Date.now() };
+    },
+    pushSummary(p) {
+      if (!this.user || !p || p.kind === 'parent' || (!this.classes.length && !(this.families || []).length)) return;
+      const mm = this.summaryOf(p), uid = this.user.uid;
+      (this.families || []).forEach((f) => this.db.collection('families').doc(f.id).collection('members').doc(uid).set({ mm }, { merge: true }).catch(() => {}));
+      this.classes.forEach((c) => this.db.collection('classes').doc(c.id).collection('members').doc(uid).set({ mm }, { merge: true }).catch(() => {}));
     },
     /** Permanently delete the account: all children's progress in the cloud, then the login itself. */
     async deleteAccount(pw) {
@@ -160,7 +178,7 @@
             const pr = await tx.get(this.pilotRef());
             const pd = pr.exists ? pr.data() : { count: 0, max: 10, open: true };
             const pilot = !noPilot && pd.open !== false && (pd.count || 0) < (pd.max || 10);
-            const doc = { email, role: info.role || 'student', name: info.name || '', school: info.school || '', profiles: [], plan: 'free', planUntil: null, pilot, createdAt: Date.now(), consentAt: info.consent ? Date.now() : null };
+            const doc = { email, role: info.role || 'student', name: info.name || '', school: info.school || '', ...(info.ptype ? { ptype: info.ptype } : {}), profiles: [], plan: 'free', planUntil: null, pilot, createdAt: Date.now(), consentAt: info.consent ? Date.now() : null };
             tx.set(ref, doc);
             if (pilot) tx.set(this.pilotRef(), { count: (pd.count || 0) + 1, max: pd.max || 10, open: pd.open !== false });
             this._new = doc;
@@ -176,7 +194,8 @@
       return this.acct;
     },
     async loadClasses() {
-      this.classes = []; if (!this.user) return;
+      this.classes = []; this.families = []; if (!this.user) return;
+      try { const f = await this.db.collection('families').where('students', 'array-contains', this.user.uid).get(); this.families = f.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { /* rules not updated yet */ }
       try { const q = await this.db.collection('classes').where('students', 'array-contains', this.user.uid).get(); this.classes = q.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { /* rules not updated yet */ }
     },
     computePlan() {
@@ -191,6 +210,7 @@
       return this.plan;
     },
     profileLimit() { const r = (this.acct && this.acct.role) || 'student'; return r === 'parent' ? 5 : 1; },
+    isIdEmail,
     merge(local, remote) {
       if (!remote) return local;
       if (!local) return remote;
@@ -203,6 +223,7 @@
       base.ch = ch;
       const maxMap = (a, b) => { const o = { ...(a || {}) }; Object.entries(b || {}).forEach(([k, v]) => { o[k] = typeof v === 'number' ? Math.max(o[k] || 0, v) : (o[k] ?? v); }); return o; };
       base.games = maxMap(local.games, remote.games);
+      base.time = maxMap(local.time, remote.time); // seconds used per day
       base.stickers = maxMap(local.stickers, remote.stickers);
       base.badges = maxMap(local.badges, remote.badges);
       base.daily = maxMap(local.daily, remote.daily);

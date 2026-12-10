@@ -979,3 +979,18 @@ table{max-width:100%}
 .kid .av-ring{font-size:inherit}.kid .av-in{color:#fff;font-size:calc(var(--s)*.42)}
 
 .apk-steps{text-align:left;margin:4px 0 8px 18px;line-height:1.6}.apk-url code{display:block;word-break:break-all;background:#f3f4f8;border-radius:10px;padding:8px 10px;font-size:13px}
+/* Ayah / Ibu · family & teacher shortcuts (same as MateMagik Tahun 1–6) */
+.whopick{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:10px 0}
+.whopick>span{font-weight:700}.whopick.left{justify-content:flex-start}
+.whopick label{cursor:pointer}.whopick label input{position:absolute;opacity:0;pointer-events:none}
+.whopick label span,.whopick button{display:inline-block;padding:8px 16px;border-radius:999px;border:2px solid var(--line);background:#fff;font-weight:700;font-family:inherit;font-size:15px;cursor:pointer;color:var(--ink)}
+.whopick label input:checked+span,.whopick button.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.famacts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.famacts.two{grid-template-columns:1fr 1fr}
+.famact{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px;border-radius:18px;color:#fff;text-decoration:none;font-size:22px;text-align:center}
+.famact b{font-size:14px}.famact small{font-size:11px;opacity:.9;font-weight:500}
+.famact.a1{background:linear-gradient(135deg,#12b886,#4f7cff)}.famact.a2{background:linear-gradient(135deg,#7c5cff,#b45cff)}.famact.a4{background:linear-gradient(135deg,#0ea5e9,#22c55e)}
+.playas{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 12px}
+.playasbtn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 8px;border-radius:18px;border:2px solid var(--line);background:#fff;font-family:inherit;cursor:pointer;color:var(--ink)}
+.playasbtn.me{border-color:var(--pri)}.playasbtn .pa-i{font-size:30px}.playasbtn b{font-size:14px}.playasbtn small{font-size:11px;opacity:.75}
+.agebox{background:rgba(124,92,255,.08);border-radius:12px;padding:10px 14px;margin:4px 0 10px}
+@media (max-width:480px){.famact small{display:none}}

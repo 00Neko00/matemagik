@@ -733,7 +733,11 @@
     }
     const dev = (S.kids || []).filter((k) => k.kind !== 'parent').map((k) => ({ id: k.id, av: k, device: true, ...Sync.summaryOf(k), streak: (k.streak && k.streak.count) || 0 }));
     const linked = ((S.fam && S.fam.students) || []).map((id) => { const m = (S.famMem || {})[id]; return m ? { id, av: { id, avatar: m.av, frameShow: m.fr }, ...m } : null; }).filter(Boolean);
-    return [...dev, ...linked];
+    // Menengah (Form 1–5) profiles kept in this same family account
+    const mmDev = (S.mmKids || []).map((k) => { const tm = Sync.timeOf(k), ch = Object.values(k.ch || {}).filter((u) => u && u.n), b = ch.map((u) => u.best || 0);
+      return { id: 'mm:' + k.id, av: k, name: k.name, mmOnly: true, form: k.form, xp: k.xp || 0, tw: tm.w, tt: tm.all, qn: k.qTotal || 0, mmAvg: b.length ? Math.round(b.reduce((x, y) => x + y, 0) / b.length) : null, mmCh: ch.length, updatedAt: k.updatedAt,
+        tests: (k.tests || []).slice(0, 8).map((t) => ({ s: t.n ? Math.round(((t.marks ?? t.score) / (t.maxMarks || t.n)) * 100) : 0 })) }; });
+    return [...dev, ...linked, ...mmDev];
   }
   function pantauTasks() { return ROLE() === 'teacher' ? ((S.cls && S.cls.tasks) || []) : ((S.fam && S.fam.tasks) || []); }
   function rowStats(r) {
@@ -742,16 +746,17 @@
     const mine = best.filter((x) => !t || x.k.startsWith(t + '-'));
     const avg = mine.length ? Math.round(mine.reduce((a, x) => a + x.b, 0) / mine.length) : null;
     const tw = r.tw || [0, 0, 0, 0, 0, 0, 0], week = tw.reduce((a, b) => a + b, 0);
+    const days = r.updatedAt ? Math.floor((Date.now() - r.updatedAt) / 864e5) : null;
     const tasks = pantauTasks().filter((k) => !k.to || !k.to.length || k.to.includes(r.id));
     const done = tasks.filter((k) => taskDone(r, k.code) != null);
-    const days = r.updatedAt ? Math.floor((Date.now() - r.updatedAt) / 864e5) : null;
+    if (r.mmOnly) return { avg: r.mmAvg, tried: r.mmCh, weak: [], strong: [], tw, week, today: tw[6], tasks: [], done: [], days };
     return { avg, tried: mine.length, weak: mine.filter((x) => x.b < 60).sort((a, b) => a.b - b.b).slice(0, 2), strong: mine.filter((x) => x.b >= 80).sort((a, b) => b.b - a.b).slice(0, 2), tw, week, today: tw[6], tasks, done, days };
   }
   async function loadPantau() {
     if (S.pantauBusy) return; S.pantauBusy = true;
     try {
       if (ROLE() === 'teacher') await loadClass();
-      else { S.kids = await loadChildren(); await loadFamily(); }
+      else { S.kids = await loadChildren(); await loadFamily(); S.mmKids = await Sync.listMenengah().catch(() => []); }
     } catch (e) { S.pantauErr = e.message; }
     S.pantauBusy = false; S.pantauAt = Date.now(); if (/^(#\/(pantau|anak|kelas)?)?$/.test(location.hash.split('?')[0])) rerenderKeepScroll();
   }
@@ -766,9 +771,10 @@
     const title = teacher ? `${L('Pemantauan kelas', 'Class monitor')} · ${esc((S.cls && S.cls.name) || '')}` : L('Pemantauan anak', 'Children monitor');
     const card = ([r, x]) => {
       const mx = Math.max(600, ...x.tw);
-      return `<div class="pcard"><div class="pc-h">${avHtml(r.av || r, 'md', true)}<div><b>${esc(r.name || '-')}</b><small>${r.tahun ? T(r.tahun) : ''}${r.lid ? ' · 🆔 ' + esc(r.lid) : r.device ? ' · 📱 ' + L('peranti ini', 'this device') : ''}</small></div><span class="pc-last ${x.days == null || x.days >= 3 ? 'warn' : ''}">🕒 ${agoTxt(r.updatedAt)}</span></div>
+      return `<div class="pcard"><div class="pc-h">${avHtml(r.av || r, 'md', true)}<div><b>${esc(r.name || '-')}</b><small>${r.mmOnly ? `🎓 Menengah · ${L('Tingkatan', 'Form')} ${r.form}` : r.tahun ? T(r.tahun) : ''}${r.lid ? ' · 🆔 ' + esc(r.lid) : r.device ? ' · 📱 ' + L('peranti ini', 'this device') : ''}</small></div><span class="pc-last ${x.days == null || x.days >= 3 ? 'warn' : ''}">🕒 ${agoTxt(r.updatedAt)}</span></div>
         <div class="pc-stats"><span>⏱ <b>${fmtT(x.today)}</b><small>${L('hari ini', 'today')}</small></span><span>📅 <b>${fmtT(x.week)}</b><small>${L('7 hari', '7 days')}</small></span><span>⭐ <b>${r.xp || 0}</b><small>${L('bintang', 'stars')}</small></span><span>🎯 <b>${x.avg == null ? '–' : x.avg + '%'}</b><small>${L('purata', 'average')}</small></span><span>📚 <b>${x.tried}</b><small>${L('topik', 'topics')}</small></span><span>✍️ <b>${r.qn || 0}</b><small>${L('soalan', 'questions')}</small></span></div>
         <div class="pc-week">${x.tw.map((v, i) => `<i style="height:${Math.max(3, Math.round((v / mx) * 100))}%" title="${fmtT(v)}"><em>${dayN(i)}</em></i>`).join('')}</div>
+        ${r.mm ? `<div class="bline mmline">🎓 Menengah · ${L('Tingkatan', 'Form')} ${r.mm.form}: ⏱ <b>${fmtT((r.mm.tw || []).reduce((a, b) => a + b, 0))}</b> ${L('7 hari', '7 days')} · ⭐ <b>${r.mm.xp || 0}</b>${r.mm.avg != null ? ` · 🎯 <b>${r.mm.avg}%</b>` : ''} · 📚 ${r.mm.ch || 0} ${L('bab', 'chapters')}</div>` : ''}
         ${x.strong.length ? `<div class="bline">💪 ${x.strong.map((y) => `${y.un.icon} ${esc(y.un.title)} <b>${y.b}%</b>`).join(' · ')}</div>` : ''}
         ${x.weak.length ? `<div class="bline warn">⚠️ ${L('Perlu latih', 'Needs practice')}: ${x.weak.map((y) => `${y.un.icon} ${esc(y.un.title)} <b>${y.b}%</b>`).join(' · ')}</div>` : ''}
         ${(r.tests || []).length ? `<div class="btests">${r.tests.slice(0, 8).map((t) => `<i style="height:${Math.max(8, t.s)}%" class="${t.s >= 80 ? 'hi' : t.s >= 50 ? 'mid' : 'lo'}" title="${t.s}%"></i>`).join('')}<small>${L('Ujian terkini', 'Recent tests')}</small></div>` : ''}
@@ -809,8 +815,8 @@
   }
   function pantauCsv() {
     const rows = pantauRows(), q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
-    const head = [L('Nama', 'Name'), L('Tahun', 'Year'), 'ID', L('Minit hari ini', 'Minutes today'), L('Minit 7 hari', 'Minutes 7 days'), L('Jumlah minit', 'Total minutes'), L('Bintang', 'Stars'), L('Purata %', 'Average %'), L('Topik dicuba', 'Topics tried'), L('Soalan dijawab', 'Questions answered'), L('Kerja rumah siap', 'Homework done'), L('Ujian terkini %', 'Recent tests %'), L('Topik lemah', 'Weak topics'), L('Aktif terakhir', 'Last active')];
-    const lines = rows.map((r) => { const x = rowStats(r); return [r.name, r.tahun, r.lid || '', Math.round(x.today / 60), Math.round(x.week / 60), Math.round((r.tt || 0) / 60), r.xp || 0, x.avg ?? '', x.tried, r.qn || 0, `${x.done.length}/${x.tasks.length}`, (r.tests || []).slice(0, 5).map((t) => t.s).join(' '), x.weak.map((y) => `${y.un.title} ${y.b}%`).join('; '), r.updatedAt ? new Date(r.updatedAt).toISOString().slice(0, 10) : ''].map(q).join(','); });
+    const head = [L('Nama', 'Name'), L('Tahun', 'Year'), 'ID', L('Minit hari ini', 'Minutes today'), L('Minit 7 hari', 'Minutes 7 days'), L('Jumlah minit', 'Total minutes'), L('Bintang', 'Stars'), L('Purata %', 'Average %'), L('Topik dicuba', 'Topics tried'), L('Soalan dijawab', 'Questions answered'), L('Kerja rumah siap', 'Homework done'), L('Ujian terkini %', 'Recent tests %'), L('Topik lemah', 'Weak topics'), L('Aktif terakhir', 'Last active'), L('Menengah: tingkatan', 'Menengah: form'), L('Menengah: minit 7 hari', 'Menengah: minutes 7 days'), L('Menengah: bintang', 'Menengah: stars')];
+    const lines = rows.map((r) => { const x = rowStats(r); return [r.name, r.tahun, r.lid || '', Math.round(x.today / 60), Math.round(x.week / 60), Math.round((r.tt || 0) / 60), r.xp || 0, x.avg ?? '', x.tried, r.qn || 0, `${x.done.length}/${x.tasks.length}`, (r.tests || []).slice(0, 5).map((t) => t.s).join(' '), x.weak.map((y) => `${y.un.title} ${y.b}%`).join('; '), r.updatedAt ? new Date(r.updatedAt).toISOString().slice(0, 10) : '', r.mmOnly ? r.form : r.mm ? r.mm.form : '', r.mmOnly ? Math.round(x.week / 60) : r.mm ? Math.round((r.mm.tw || []).reduce((a, b) => a + b, 0) / 60) : '', r.mmOnly ? r.xp : r.mm ? r.mm.xp : ''].map(q).join(','); });
     const blob = new Blob(['\ufeff' + [head.map(q).join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `MateMagik-${ROLE() === 'teacher' ? 'kelas' : 'keluarga'}-${today()}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }

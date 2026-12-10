@@ -203,8 +203,8 @@
 
   // ---------------- layout ----------------
   function shell(inner, active = '') {
-    const p = S.p, en = window.LANG() === 'en';
-    const nav = [['#/', '🏠', L('Utama', 'Home')], ['#/spm', '🎓', 'SPM'], ['#/ujian', '📝', L('Ujian', 'Tests')], ['#/makmal', '🧪', L('Makmal', 'Labs')], ['#/main', '🎮', L('Main', 'Games')], ['#/album', '🃏', L('Album', 'Album')], ['#/laporan', '📈', L('Laporan', 'Report')], ['#/cetak', '🖨️', L('Cetak', 'Print')], ['#/profil', '👤', L('Profil', 'Profile')]];
+    const p = S.p, en = window.LANG() === 'en', mon = HAS_SYNC() && (ROLE() === 'teacher' || (p && p.kind === 'parent')) ? [[(CFG.primaryUrl || '../rendah/') + '#/pantau', '📊', L('Pantau', 'Monitor')]] : [];
+    const nav = [['#/', '🏠', L('Utama', 'Home')], ['#/spm', '🎓', 'SPM'], ['#/ujian', '📝', L('Ujian', 'Tests')], ['#/makmal', '🧪', L('Makmal', 'Labs')], ['#/main', '🎮', L('Main', 'Games')], ['#/album', '🃏', L('Album', 'Album')], ['#/laporan', '📈', L('Laporan', 'Report')], ['#/cetak', '🖨️', L('Cetak', 'Print')], ['#/profil', '👤', L('Profil', 'Profile')], ...mon];
     const navB = nav.filter((n) => !['#/cetak', '#/makmal', '#/album'].includes(n[0]));
     return `<header class="top"><a class="brand" href="#/"><span class="logo">∑</span><span>${esc(APP)}</span></a>
       <nav class="topnav">${nav.map(([h, i, l]) => `<a href="${h}" class="${active === h ? 'on' : ''}">${i} <span>${l}</span></a>`).join('')}</nav>
@@ -288,6 +288,22 @@
     if (!HAS_SYNC() || !S.p || !S.p.owner) return;
     try { await Sync.init(); if (!Sync.user || Sync.user.uid !== S.p.owner) return; const r = await Sync.pull(S.p.id); if (!r) { Sync.saveNow(S.p).catch(() => {}); return; } const m = Sync.merge(S.p, r); if (JSON.stringify(m) !== JSON.stringify(S.p)) { S.p = m; Store.put(m); if (!S.session && !S.test && !S.paper) rerender(); } } catch (e) { /* offline */ }
   }
+  // ⏱ time in the app: counted only while the page is visible and someone touched it in the last 2 minutes
+  let lastAct = Date.now(), tickN = 0;
+  ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((ev) => document.addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true, capture: true }));
+  setInterval(() => {
+    if (!S.p || document.visibilityState !== 'visible' || Date.now() - lastAct > 120000) return;
+    const k = today(); S.p.time = S.p.time || {}; S.p.time[k] = (S.p.time[k] || 0) + 20;
+    if (++tickN % 3 === 0) { const keys = Object.keys(S.p.time).sort(); keys.slice(0, Math.max(0, keys.length - 60)).forEach((x) => delete S.p.time[x]); Store.put(S.p); if (window.Sync && Sync.push) Sync.push(S.p); }
+  }, 20000);
+  document.addEventListener('change', (e) => {
+    const sel = e.target.closest && e.target.closest('[data-adob]'); if (!sel) return;
+    const fs = sel.closest('.dob'), g = (k) => +fs.querySelector(`[data-adob="${k}"]`).value, y = g('y'), m = g('m'); let d = g('d');
+    if (!(y && m && d)) return;
+    d = Math.min(d, new Date(y, m, 0).getDate());
+    const v = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`; fs.querySelector('input[name=dob]').value = v;
+    const ao = document.getElementById('ageOut'); if (ao) ao.textContent = ageText(v);
+  });
   async function loadCloudList() {
     S.cloud = { loading: true, list: [] }; render();
     try { await Sync.init(); S.cloud = { loading: false, list: Sync.user ? await Sync.listProfiles() : [] }; } catch (e) { S.cloud = { loading: false, list: [], err: e.message }; }
@@ -315,7 +331,19 @@
   // ---------------- plan · frames ----------------
   const PREM = () => !!((window.Sync && Sync.enabled && Sync.user && Sync.plan && Sync.plan.premium) || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && localStorage.getItem('mmm_dev_prem') === '1'));
   const ROLE = () => (window.Sync && Sync.acct && Sync.acct.role) || (S.p && S.p.owner ? 'student' : 'guest');
-  const roleName = (r) => ({ parent: L('Ibu bapa', 'Parent'), student: L('Pelajar', 'Student'), teacher: L('Guru', 'Teacher'), guest: L('Tetamu', 'Guest') })[r] || r;
+  const whoKey = () => 'mm_who_' + ((window.Sync && Sync.user && Sync.user.uid) || '');
+  function WHO() { try { return localStorage.getItem(whoKey()) || (Sync.acct && Sync.acct.ptype) || ''; } catch (e) { return ''; } }
+  function setWho(v) { try { localStorage.setItem(whoKey(), v); } catch (e) { /* */ } }
+  const whoName = (w) => ({ ayah: L('Ayah', 'Dad'), ibu: L('Ibu', 'Mum') }[w] || '');
+  function ageText(dob) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dob || '')) return '—';
+    const [y, m, d] = dob.split('-').map(Number), now = new Date();
+    let Y = now.getFullYear() - y, M = now.getMonth() + 1 - m, D = now.getDate() - d;
+    if (D < 0) { M--; D += new Date(now.getFullYear(), now.getMonth(), 0).getDate(); }
+    if (M < 0) { Y--; M += 12; }
+    return Y < 0 ? '—' : `${Y} ${L('tahun', 'years')} ${M} ${L('bulan', 'months')} ${D} ${L('hari', 'days')}`;
+  }
+  const roleName = (r) => ({ parent: whoName(WHO()) || L('Ibu bapa', 'Parent'), student: L('Pelajar', 'Student'), teacher: L('Guru', 'Teacher'), guest: L('Tetamu', 'Guest') })[r] || r;
   const planLabel = () => { const pl = (window.Sync && Sync.plan) || {}; if (!pl.premium) return L('Percuma', 'Free'); return ({ admin: 'Admin', pilot: L('Perintis (Premium)', 'Pilot (Premium)'), premium: 'Premium', temp: L('Premium sementara', 'Temporary Premium'), class: L('Premium melalui kelas', 'Premium via class') })[pl.source] || 'Premium'; };
   const FRAMES = [
     { id: 'biasa', ms: 'Biasa', en: 'Common', need: 0, c: '#9aa3b5' },
@@ -363,12 +391,17 @@
     let body;
     if (user) {
       const c = S.cloud || { loading: true, list: [] }; if (!S.cloud) setTimeout(loadCloudList, 0);
-      const kids = c.list || [], lim = Sync.profileLimit(), r = ROLE();
+      const kids0 = c.list || [], kids = kids0.filter((k) => k.kind !== 'parent'), lim = Sync.profileLimit(), r = ROLE();
       if (!S.linking) return `<div class="login"><div class="login-card wide">
         <div class="hero-mark">👨‍👩‍👧</div>
         <h1>${r === 'teacher' ? L('Profil Guru', 'Teacher Profile') : r === 'student' ? L('Profil Saya', 'My Profile') : L('Pilih Anak', 'Choose a Child')}</h1>
         <p class="sub">☁️ ${esc(Sync.shownLogin(user.email))} · ${roleName(r)} · <span class="planchip ${PREM() ? 'on' : ''}">${planLabel()}</span></p>
-        ${r === 'parent' ? `<p class="fine">${kids.length}/5 ${L('anak', 'children')}</p>` : ''}
+        ${r === 'parent' ? `<div class="whopick"><span>${L('Siapa guna telefon ini?', 'Who is using this phone?')}</span>${[['ayah', '👨', L('Ayah', 'Dad')], ['ibu', '👩', L('Ibu', 'Mum')]].map(([k, i, l]) => `<button type="button" data-act="who" data-w="${k}" class="${WHO() === k ? 'on' : ''}">${i} ${l}</button>`).join('')}</div>
+        <p class="fine">👨‍👩 ${L('Ayah dan ibu boleh log masuk dengan <b>akaun yang sama</b> di telefon masing-masing.', 'Dad and mum can log in with <b>the same account</b> on their own phones.')}</p>
+        <div class="famacts"><a class="famact a4" href="${(CFG.primaryUrl || '../rendah/')}#/pantau">📊<b>${L('Pantau anak', 'Monitor children')}</b><small>${L('Masa, kemajuan & kerja rumah', 'Time, progress & homework')}</small></a><a class="famact a2" href="${(CFG.primaryUrl || '../rendah/')}#/anak">🆔<b>${L('Buat ID anak', 'Make a child ID')}</b><small>${L('Anak log masuk tanpa e-mel', 'Child logs in without e-mail')}</small></a><a class="famact a1" href="${(CFG.primaryUrl || '../rendah/')}#/duel2">📲<b>${L('Main bersama anak', 'Play with your child')}</b><small>${L('Duel 2 peranti', '2-device duel')}</small></a></div>
+        <div class="playas">${[['ayah', '👨', L('Main sebagai Ayah', 'Play as Dad')], ['ibu', '👩', L('Main sebagai Ibu', 'Play as Mum')]].map(([k, i, l]) => { const pp = (kids0 || []).find((x) => x.kind === 'parent' && x.who === k); return `<button class="playasbtn ${WHO() === k ? 'me' : ''}" data-act="playas" data-w="${k}">${pp ? avatarHtml(pp, 40) : `<span class="pa-i">${i}</span>`}<b>${l}</b><small>${pp ? `⭐ ${pp.xp || 0} · ${T(pp.form)}` : L('Latihan Menengah untuk anda', 'Menengah practice for you')}</small></button>`; }).join('')}</div>
+        <p class="fine">${kids.length}/5 ${L('anak', 'children')}</p>` : ''}
+        ${r === 'teacher' ? `<div class="famacts two"><a class="famact a4" href="${(CFG.primaryUrl || '../rendah/')}#/pantau">📊<b>${L('Pemantauan & laporan', 'Monitor & report')}</b><small>${L('Setiap murid: masa & kemajuan', 'Every student: time & progress')}</small></a><a class="famact a2" href="${(CFG.primaryUrl || '../rendah/')}#/kelas">🏫<b>${L('Kelas Saya', 'My Class')}</b><small>${L('ID murid & kerja rumah', 'Student IDs & homework')}</small></a></div>` : ''}
         ${c.loading ? `<div class="spin-sm"></div>` : c.err ? `<p class="fine bad-note">${esc(c.err)}</p>` : kids.length ? `<div class="kids">${kids.map((k) => `<button class="kid" data-act="cloud-pick" data-id="${esc(k.id)}">${avatarHtml(k, 52)}<b>${esc(k.name)}</b><span>${T(k.form)} · ⭐ ${k.xp || 0}</span></button>`).join('')}</div>` : `<p class="fine">${r === 'parent' ? L('Belum ada murid dalam akaun ini. Tambah anak anda di bawah.', 'No pupils in this account yet. Add your child below.') : L('Belum ada profil. Buat profil di bawah.', 'No profile yet. Create one below.')}</p>`}
         ${kids.length >= lim ? '' : `<details class="linkbox" ${kids.length ? '' : 'open'}><summary>➕ ${r === 'parent' ? L('Tambah anak', 'Add a child') : L('Buat profil', 'Create profile')}</summary>
           <form id="cloudNewForm" autocomplete="off">
@@ -396,6 +429,7 @@
           ${P && P.open && P.count < P.max ? `<div class="pilotbar">🎉 ${L(`<b>Program Perintis:</b> ${P.max - P.count} daripada ${P.max} tempat lagi — Premium percuma!`, `<b>Pilot programme:</b> ${P.max - P.count} of ${P.max} places left — free Premium!`)}</div>` : ''}
           ${S.linking ? '' : `<div class="formsec">1 · ${L('Saya seorang…', 'I am a…')}</div>
           <div class="rolepick">${[['parent', '👨‍👩‍👧', L('Ibu bapa', 'Parent'), L('hingga 5 anak', 'up to 5 children')], ['student', '🎒', L('Murid', 'Student'), L('akaun sendiri', 'own account')], ['teacher', '👩‍🏫', L('Guru', 'Teacher'), L('kelas 30 murid', 'class of 30')]].map(([k, i, l, d]) => `<label class="${r === k ? 'on' : ''}"><input type="radio" name="role" value="${k}" data-act="signrole" ${r === k ? 'checked' : ''}><span class="rp-i">${i}</span><b>${l}</b><small>${d}</small></label>`).join('')}</div>`}
+          ${!S.linking && r === 'parent' ? `<div class="whopick"><span>${L('Saya:', 'I am:')}</span>${[['ayah', '👨', L('Ayah', 'Dad')], ['ibu', '👩', L('Ibu', 'Mum')]].map(([k, i, l]) => `<label><input type="radio" name="ptype" value="${k}"><span>${i} ${l}</span></label>`).join('')}</div>` : ''}
           <div class="formsec">${S.linking ? '1' : '2'} · ${L('Akaun', 'Account')}</div>
           <label>${L('E-mel', 'Email')}<input name="email" type="email" required autocomplete="email" inputmode="email" placeholder="nama@gmail.com"></label>
           <label>${L('Kata laluan (sekurang-kurangnya 6 aksara)', 'Password (at least 6 characters)')}${pwBox('pw', 'new-password')}</label>
@@ -798,10 +832,27 @@
   }
 
   // ----- profile -----
+  function adultDob(val) { // date of birth for Ayah / Ibu / teachers (no school-form labels)
+    const [y, m, d] = (val || '').split('-').map(Number), Y = new Date().getFullYear(), years = [];
+    for (let yy = Y - 16; yy >= Y - 90; yy--) years.push(yy);
+    return `<fieldset class="dob"><legend>🎂 ${L('Tarikh lahir', 'Date of birth')}</legend><div class="dob-row">
+      <label><span>${L('Hari', 'Day')}</span><select data-adob="d"><option value="">--</option>${Array.from({ length: 31 }, (_, i) => `<option ${d === i + 1 ? 'selected' : ''}>${i + 1}</option>`).join('')}</select></label>
+      <label><span>${L('Bulan', 'Month')}</span><select data-adob="m"><option value="">--</option>${MONTHS().map((mn, i) => `<option value="${i + 1}" ${m === i + 1 ? 'selected' : ''}>${mn}</option>`).join('')}</select></label>
+      <label><span>${L('Tahun lahir', 'Birth year')}</span><select data-adob="y"><option value="">--</option>${years.map((yy) => `<option ${y === yy ? 'selected' : ''}>${yy}</option>`).join('')}</select></label>
+      </div><input type="hidden" name="dob" value="${esc(val || '')}"></fieldset>`;
+  }
   function viewProfile() {
-    const p = S.p; const others = Store.list().filter((id) => id !== p.id).map((id) => Store.get(id)).filter(Boolean);
+    const p = S.p, adult = p.kind === 'parent' || ROLE() === 'teacher'; const others = Store.list().filter((id) => id !== p.id).map((id) => Store.get(id)).filter(Boolean);
     return shell(`<h2 class="page-t">👤 ${L('Profil', 'Profile')}</h2><div class="prof-hero">${avatarHtml(S.p, 72)}<div><b>${esc(S.p.name)}</b><small>${roleName(ROLE())} · ${T(S.p.form)}</small></div></div>${accountCard()}${planCard()}${framesCard()}<div class="grid2">
-      <form class="card" id="profileForm"><label>${L('Nama', 'Name')}<input name="name" value="${esc(p.name)}" required maxlength="40"></label><label>${L('Tingkatan', 'Form')}<select name="form">${FORMS.map((f) => `<option value="${f}" ${f === p.form ? 'selected' : ''}>${T(f)}</option>`).join('')}</select></label><label>${L('Bahasa', 'Language')}<select name="lang"><option value="ms" ${window.LANG() === 'ms' ? 'selected' : ''}>Bahasa Melayu</option><option value="en" ${window.LANG() === 'en' ? 'selected' : ''}>English (DLP)</option></select></label>
+      ${adult ? `<form class="card" id="profileForm"><h3>${ROLE() === 'teacher' ? L('Maklumat guru', 'Teacher details') : `${L('Maklumat', 'Details:')} ${whoName(p.who) || L('ibu bapa', 'parent')}`}</h3>
+        <label>${L('Nama', 'Name')}<input name="name" value="${esc(p.name)}" required maxlength="40"></label>
+        ${ROLE() !== 'teacher' ? `<div class="whopick left"><span>${L('Saya:', 'I am:')}</span>${[['ayah', '👨', L('Ayah', 'Dad')], ['ibu', '👩', L('Ibu', 'Mum')]].map(([k, ic, l]) => `<label><input type="radio" name="who" value="${k}" ${p.who === k ? 'checked' : ''}><span>${ic} ${l}</span></label>`).join('')}</div>` : ''}
+        ${adultDob(p.dob || '')}
+        <div class="agebox">🎂 ${L('Umur', 'Age')}: <b id="ageOut">${ageText(p.dob)}</b></div>
+        <label>💼 ${L('Pekerjaan (pilihan)', 'Occupation (optional)')}<input name="job" value="${esc(p.job || '')}" maxlength="60" placeholder="${ROLE() === 'teacher' ? L('cth: Guru Matematik, SMK Taman Melawati', 'e.g. Maths teacher, SMK Taman Melawati') : L('cth: Jurutera', 'e.g. Engineer')}"></label>
+        <label>🎯 ${L('Tahap soalan untuk latihan anda', 'Question level for your practice')}<select name="form">${FORMS.map((f) => `<option value="${f}" ${f === p.form ? 'selected' : ''}>${T(f)}</option>`).join('')}</select></label>
+` : `      <form class="card" id="profileForm"><label>${L('Nama', 'Name')}<input name="name" value="${esc(p.name)}" required maxlength="40"></label><label>${L('Tingkatan', 'Form')}<select name="form">${FORMS.map((f) => `<option value="${f}" ${f === p.form ? 'selected' : ''}>${T(f)}</option>`).join('')}</select></label><label>${L('Bahasa', 'Language')}<select name="lang"><option value="ms" ${window.LANG() === 'ms' ? 'selected' : ''}>Bahasa Melayu</option><option value="en" ${window.LANG() === 'en' ? 'selected' : ''}>English (DLP)</option></select></label>
+`}
         <label class="check"><input type="checkbox" name="sound" ${window.SFX && SFX.enabled ? 'checked' : ''}> 🔊 ${L('Bunyi kesan', 'Sound effects')}</label>
         <label class="check"><input type="checkbox" name="music" ${window.SFX && SFX.music ? 'checked' : ''}> 🎵 ${L('Muzik latar permainan', 'Game background music')}</label>
         <button class="btn primary" type="submit">${L('Simpan', 'Save')}</button></form>
@@ -873,7 +924,17 @@
     if (location.hash === '#/' || location.hash === '#') history.replaceState(null, '', location.pathname + location.search); // home / log-in page: clean address, no "#/"
     window.GAMES && window.GAMES.stop(); window.SFX && SFX.stopMusic();
     const app = $('#app'); const [path, qs] = location.hash.slice(1).split('?'); const parts = (path || '/').split('/').filter(Boolean); const params = new URLSearchParams(qs || '');
-    if (!S.p) { app.innerHTML = viewLogin(); return; }
+    if (!S.p) { // log-in / sign-up / child list: a late re-draw (pilot info, cloud list…) must not wipe what was typed
+      const keep = [], act = document.activeElement, key = (S.authTab || '') + '|' + (S.signRole || '') + '|' + !!(window.Sync && Sync.user);
+      if (S._loginKey === key) app.querySelectorAll('form[id] [name], form[id] [data-dob], form[id] [data-adob]').forEach((el) => {
+        if (el.type === 'submit' || el.type === 'hidden' && !el.name) return;
+        keep.push({ f: el.form && el.form.id, n: el.name ? `[name="${el.name}"]` : el.dataset.dob ? `[data-dob="${el.dataset.dob}"]` : `[data-adob="${el.dataset.adob}"]`, r: el.type === 'radio' ? el.value : null, v: el.type === 'checkbox' || el.type === 'radio' ? el.checked : el.value, focus: el === act });
+      });
+      S._loginKey = key; app.innerHTML = viewLogin();
+      keep.forEach((k) => { const form = k.f && document.getElementById(k.f); if (!form) return; const el = [...form.querySelectorAll(k.n)].find((x) => k.r == null || x.value === k.r); if (!el) return;
+        if (el.type === 'checkbox' || el.type === 'radio') el.checked = k.v; else if (el.value !== k.v) el.value = k.v; if (k.focus) el.focus({ preventScroll: true }); });
+      return;
+    }
     let html;
     switch (parts[0]) {
       case undefined: html = viewHome(S.p.form); break;
@@ -921,14 +982,15 @@
       if (mode === 'up' && d.pw !== d.pw2) { err(L('Kata laluan tidak sama.', 'Passwords do not match.')); return; }
       try { if (mode === 'up') {
           const role = S.linking ? 'student' : (d.role || S.signRole || 'parent');
-          await Sync.signUp(d.email.trim(), d.pw); await Sync.ensureAccount({ role, name: (d.dname || '').trim(), school: (d.school || '').trim(), consent: !!d.consent || !!S.linking });
+          await Sync.signUp(d.email.trim(), d.pw); if (role === 'parent' && d.ptype) setWho(d.ptype);
+          await Sync.ensureAccount({ role, name: (d.dname || '').trim(), school: (d.school || '').trim(), consent: !!d.consent || !!S.linking, ...(role === 'parent' && d.ptype ? { ptype: d.ptype } : {}) });
           if (Sync.plan.source === 'pilot') toast('🎉 ' + L('Anda peserta perintis — Premium percuma!', 'You are a pilot tester — free Premium!'));
           if (!S.linking && d.dname) { const p = newProfile(d.dname.trim(), role === 'teacher' ? (+d.form || 4) : pickForm(d)); if (d.dob) p.dob = d.dob; p.owner = Sync.user.uid; try { await Sync.saveNow(p); } catch (e2) { /* saved later */ } S.p = p; Store.put(p); S.cloud = null; S.signRole = null; toast(L(`Selamat datang, ${esc(p.name)}! 🎉`, `Welcome, ${esc(p.name)}! 🎉`)); go(role === 'teacher' ? '#/profil' : '#/'); render(); return; }
         } else { await Sync.signIn(d.email.trim(), d.pw); await Sync.ensureAccount({}); } S.cloud = null; toast('✅ ' + (mode === 'up' ? L('Akaun dicipta!', 'Account created!') : L('Log masuk berjaya', 'Logged in'))); render(); }
       catch (e2) { err(e2.message); }
       return;
     }
-    if (f.id === 'cloudNewForm') { const lim = Sync.profileLimit(); if (((S.cloud && S.cloud.list) || []).length >= lim) { toast(L(`Had akaun ${roleName(ROLE())}: ${lim} profil pelajar. ` + (lim === 1 ? 'Akaun ibu bapa boleh ada hingga 5 anak.' : ''), `${roleName(ROLE())} account limit: ${lim} student profile(s). ` + (lim === 1 ? 'Parent accounts can have up to 5 children.' : ''))); return; } const p = newProfile(d.name.trim(), ROLE() === 'teacher' ? (+d.form || 4) : pickForm(d)); if (d.dob) p.dob = d.dob; p.owner = Sync.user.uid; try { await Sync.saveNow(p); } catch (err) { toast('⚠️ ' + esc(err.message)); } S.p = p; Store.put(p); S.cloud = null; toast(L(`Selamat datang, ${esc(p.name)}! 🎉`, `Welcome, ${esc(p.name)}! 🎉`)); go('#/'); render(); return; }
+    if (f.id === 'cloudNewForm') { const lim = Sync.profileLimit(); if (((S.cloud && S.cloud.list) || []).filter((k) => k.kind !== 'parent').length >= lim) { toast(L(`Had akaun ${roleName(ROLE())}: ${lim} profil pelajar. ` + (lim === 1 ? 'Akaun ibu bapa boleh ada hingga 5 anak.' : ''), `${roleName(ROLE())} account limit: ${lim} student profile(s). ` + (lim === 1 ? 'Parent accounts can have up to 5 children.' : ''))); return; } const p = newProfile(d.name.trim(), ROLE() === 'teacher' ? (+d.form || 4) : pickForm(d)); if (d.dob) p.dob = d.dob; p.owner = Sync.user.uid; try { await Sync.saveNow(p); } catch (err) { toast('⚠️ ' + esc(err.message)); } S.p = p; Store.put(p); S.cloud = null; toast(L(`Selamat datang, ${esc(p.name)}! 🎉`, `Welcome, ${esc(p.name)}! 🎉`)); go('#/'); render(); return; }
     if (f.id === 'loginForm') { const p = newProfile(d.name.trim(), pickForm(d)); if (d.dob) p.dob = d.dob; S.p = p; Store.put(p); toast(L(`Selamat datang, ${esc(p.name)}! 🎉`, `Welcome, ${esc(p.name)}! 🎉`)); go('#/'); render(); return; }
     if (f.id === 'subjForm') { const s = S.session, v = f.ans.value.trim(); if (!v) return; s.picks[s.i] = v; const ok = isRight(s.qs[s.i], v); if (ok) s.correct++; beep(ok); rerender(); return; }
     if (f.id === 'testSubj') { const t = S.test; t.picks[t.i] = f.ans.value.trim(); if (t.i < t.qs.length - 1) t.i++; rerender(); return; }
@@ -938,6 +1000,11 @@
     if (f.id === 'k1Form') { startK1(d.scope, !!d.timer); go('#/spm/k1'); return; }
     if (f.id === 'k2Form') { startK2(d.scope); go('#/spm/k2'); return; }
     if (f.id === 'printForm') { const ids = [...f.querySelectorAll('[name=ch]:checked')].map((x) => x.value); if (!ids.length) return; const code = makeCode(+d.f, +d.n, !!d.kbat, d.kind); const g = genTest(code, ids); printQuestions(L('Lembaran Kerja Matematik', 'Mathematics Worksheet'), T(+d.f), g.qs, { code }); return; }
+    if (f.id === 'profileForm' && (S.p.kind === 'parent' || ROLE() === 'teacher')) {
+      S.p.name = d.name.trim() || S.p.name; S.p.form = +d.form || S.p.form; S.p.dob = d.dob || S.p.dob; S.p.job = (d.job || '').trim();
+      if (d.who) { S.p.who = d.who; setWho(d.who); }
+      if (window.SFX) { SFX.enabled = !!d.sound; SFX.music = !!d.music; } Store.put(S.p); if (window.Sync && Sync.push) Sync.push(S.p); toast('✅ ' + L('Disimpan', 'Saved')); render(); return;
+    }
     if (f.id === 'profileForm') { S.p.name = d.name.trim(); S.p.form = +d.form; if (window.SFX) { SFX.enabled = !!d.sound; SFX.music = !!d.music; } if (d.lang && d.lang !== window.LANG()) { window.setLang(d.lang); S.navFresh = true; } Store.put(S.p); toast('✅ ' + L('Disimpan', 'Saved')); render(); }
   });
   // birth-date dropdowns → hidden yyyy-mm-dd value + Tingkatan hint
@@ -976,6 +1043,17 @@
     if (a === 'eye') { const i = b.parentNode.querySelector('input'); i.type = i.type === 'password' ? 'text' : 'password'; return; }
     if (a === 'forgot') { const em = ($('#authForm [name=email]') || {}).value || ''; if (!em.trim()) { toast(L('Taip e-mel anda dahulu.', 'Type your email first.')); return; } try { const r = await Sync.resetPassword(em.trim()); toast(r === 'id' ? '🔑 ' + L('Permintaan dihantar! Ibu bapa / guru anda akan nampak amaran dan boleh beri kata laluan baharu.', 'Request sent! Your parent / teacher will see an alert and can give you a new password.') : '📧 ' + L('Pautan set semula dihantar ke e-mel.', 'Reset link sent to your email.')); } catch (err) { toast('⚠️ ' + esc(err.message)); } return; }
     if (a === 'signout') { if (S.p && S.p.owner) { Store.clearCurrent(); S.p = null; } await Sync.signOut(); S.cloud = null; S.linking = null; S.authTab = 'in'; go('#/'); render(); return; }
+    if (a === 'who') { setWho(b.dataset.w); render(); toast((b.dataset.w === 'ayah' ? '👨 ' : '👩 ') + whoName(b.dataset.w)); return; }
+    if (a === 'playas') { // Ayah / Ibu get their own Menengah player profile (not one of the 5 children)
+      const w = b.dataset.w; setWho(w); b.disabled = true;
+      try {
+        let pp = ((S.cloud && S.cloud.list) || []).find((x) => x.kind === 'parent' && x.who === w);
+        if (pp) { const r = await Sync.pull(pp.id); pp = Sync.merge(Store.get(pp.id), r) || pp; }
+        else { pp = newProfile(whoName(w), 4); pp.kind = 'parent'; pp.who = w; pp.owner = Sync.user.uid; await Sync.saveNow(pp); }
+        pp.owner = Sync.user.uid; S.p = pp; Store.put(pp); S.cloud = null; go('#/'); render(); toast(`${w === 'ayah' ? '👨' : '👩'} ${L('Selamat belajar', 'Enjoy')}, ${esc(pp.name)}!`);
+      } catch (e2) { b.disabled = false; toast('⚠️ ' + esc(e2.message)); }
+      return;
+    }
     if (a === 'cloud-pick') { b.disabled = true; try { const r = await Sync.pull(b.dataset.id); const local = Store.get(b.dataset.id); const p = Sync.merge(local, r); if (!p) throw new Error('?'); p.owner = Sync.user.uid; S.p = p; Store.put(p); go('#/'); render(); } catch (err) { b.disabled = false; toast('⚠️ ' + esc(err.message)); } return; }
     if (a === 'link-start') { S.linking = S.p; S.authTab = 'up'; S.p = null; go('#/'); render(); return; }
     if (a === 'link-cancel') { S.p = S.linking; S.linking = null; render(); return; }

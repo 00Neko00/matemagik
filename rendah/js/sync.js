@@ -513,6 +513,8 @@
       } catch (e) { throw e.code ? nice(e) : e; }
     },
     /** Students share a short progress summary with each of their teachers. */
+    /** Menengah (Form 1–5) profiles saved in this account (parent's own children / Ayah & Ibu are skipped). */
+    async listMenengah() { await this.init(); if (!this.user) return []; const q = await this.db.collection('users').doc(this.user.uid).collection('menengah').get(); return q.docs.map((d) => d.data().profile).filter((p) => p && p.kind !== 'parent'); },
     /** Seconds in the app for the last 7 days (oldest → today) and in total. */
     timeOf(p) {
       const t = (p && p.time) || {}, d = new Date(), days = [];

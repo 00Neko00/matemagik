@@ -463,6 +463,15 @@
       } catch (e) { return []; }
     },
     async classCreds(uid) { await this.init(); try { const d = await this.clsRef().collection('creds').doc(uid).get(); return d.exists ? d.data() : null; } catch (e) { return null; } },
+    /** Parent homework (optional): kept in the family record so children with their own ID see it too. */
+    async familySaveTasks(tasks) {
+      await this.init();
+      const f = await this.myFamily();
+      try {
+        if (f) await this.famRef().update({ tasks: tasks.slice(-20) });
+        else await this.famRef().set({ parent: this.user.uid, parentEmail: this.user.email, parentName: (this.acct && this.acct.name) || '', premium: false, students: [], invites: [], tasks: tasks.slice(-20), at: Date.now() });
+      } catch (e) { throw nice(e); }
+    },
     async familyCreds(uid, pid) { await this.init(); try { const d = await this.famRef(pid).collection('creds').doc(uid).get(); return d.exists ? d.data() : null; } catch (e) { return null; } },
     async familyCancel(email) { try { await this.famRef().update({ invites: firebase.firestore.FieldValue.arrayRemove(email) }); } catch (e) { throw nice(e); } },
     async familyRemove(uid) { try { await this.famRef().update({ students: firebase.firestore.FieldValue.arrayRemove(uid) }); await this.famRef().collection('members').doc(uid).delete().catch(() => {}); await this.famRef().collection('creds').doc(uid).delete().catch(() => {}); } catch (e) { throw nice(e); } },
@@ -500,9 +509,16 @@
       } catch (e) { throw e.code ? nice(e) : e; }
     },
     /** Students share a short progress summary with each of their teachers. */
+    /** Seconds in the app for the last 7 days (oldest → today) and in total. */
+    timeOf(p) {
+      const t = (p && p.time) || {}, d = new Date(), days = [];
+      for (let i = 6; i >= 0; i--) { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate() - i); days.push(t[`${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`] || 0); }
+      return { w: days, all: Object.values(t).reduce((a, b) => a + b, 0) };
+    },
     summaryOf(p, lid) {
       const units = {}; Object.entries(p.units || {}).forEach(([k, u]) => { units[k] = { b: u.best || 0, n: u.n || 0, a: u.n ? Math.round(((u.c || 0) / u.n) * 100) : 0 }; });
-      return { lid: lid || null, name: p.name, streak: (p.streak && p.streak.count) || 0, av: p.avatar || null, fr: (this.plan && this.plan.premium && p.frame) || '', tahun: p.tahun, xp: p.xp || 0, units, tests: (p.tests || []).slice(0, 8).map((t) => ({ d: t.date, c: t.code, s: Math.round(((t.marks ?? t.score) / (t.maxMarks || t.n)) * 100) })), stickers: Object.keys(p.stickers || {}).length, updatedAt: Date.now() };
+      const tm = this.timeOf(p);
+      return { lid: lid || null, tw: tm.w, tt: tm.all, qn: Object.values(p.units || {}).reduce((a, u) => a + (u.n || 0), 0), name: p.name, streak: (p.streak && p.streak.count) || 0, av: p.avatar || null, fr: (this.plan && this.plan.premium && p.frame) || '', tahun: p.tahun, xp: p.xp || 0, units, tests: (p.tests || []).slice(0, 8).map((t) => ({ d: t.date, c: t.code, s: Math.round(((t.marks ?? t.score) / (t.maxMarks || t.n)) * 100) })), stickers: Object.keys(p.stickers || {}).length, updatedAt: Date.now() };
     },
     pushSummary(p) {
       if (!this.user || (!this.classes.length && !(this.families || []).length) || !p) return;
@@ -549,6 +565,9 @@
       base.certs = { ...(remote.certs || {}), ...(local.certs || {}) };
       base.lessons = { ...(remote.lessons || {}), ...(local.lessons || {}) };
       base.xp = Math.max(local.xp || 0, remote.xp || 0);
+      const tm = { ...(local.time || {}) }; // seconds used per day: keep the larger count from each device
+      Object.entries(remote.time || {}).forEach(([k, v]) => { tm[k] = Math.max(tm[k] || 0, v); });
+      base.time = tm;
       return base;
     },
   };

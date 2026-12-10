@@ -182,6 +182,14 @@
         <label><span>${L('Tahun lahir', 'Birth year')}</span><select data-dob="y" required><option value="">--</option>${years.map((yy) => `<option value="${yy}" ${y === yy ? 'selected' : ''}>${yy} (${tLabel(yy)})</option>`).join('')}</select></label>
       </div><input type="hidden" name="dob" value="${esc(val || '')}" ${detect ? 'id="dobIn"' : ''}></fieldset>`;
   }
+  // ⏱ time in the app: counted only while the page is visible and someone touched it in the last 2 minutes
+  let lastAct = Date.now(), tickN = 0;
+  ['pointerdown', 'keydown', 'touchstart', 'wheel'].forEach((ev) => document.addEventListener(ev, () => { lastAct = Date.now(); }, { passive: true, capture: true }));
+  setInterval(() => {
+    if (!S.p || document.visibilityState !== 'visible' || Date.now() - lastAct > 120000) return;
+    const k = today(); S.p.time = S.p.time || {}; S.p.time[k] = (S.p.time[k] || 0) + 20;
+    if (++tickN % 3 === 0) { const keys = Object.keys(S.p.time).sort(); keys.slice(0, Math.max(0, keys.length - 60)).forEach((x) => delete S.p.time[x]); Store.put(S.p); }
+  }, 20000);
   // pupil ID: tell at once whether it is free
   let idChkT = 0;
   document.addEventListener('input', (e) => {
@@ -197,6 +205,9 @@
       hint.className = 'idhint ' + (taken ? 'bad' : 'good');
       hint.textContent = taken ? '❌ ' + L(`“${v}” sudah digunakan — cuba ${v}${Math.floor(Math.random() * 90 + 10)}`, `“${v}” is taken — try ${v}${Math.floor(Math.random() * 90 + 10)}`) : '✅ ' + L('ID ini tersedia', 'This ID is free');
     }, 450);
+  });
+  document.addEventListener('change', (e) => { // homework: the topic list follows the chosen child's year
+    if (e.target.matches && e.target.matches('#famTaskForm [name=kid]')) { S.hwKid = e.target.value; rerenderKeepScroll(); }
   });
   document.addEventListener('change', async (e) => {
     if (e.target.matches('.admsel') && e.target.value === 'del') {
@@ -702,6 +713,89 @@
       <div class="actions-row center"><button class="btn primary" type="submit">🆔 ${L('Buat ID & pindah kemajuan', 'Make ID & move progress')}</button><button class="btn ghost" type="button" data-act="convclose">${L('Batal', 'Cancel')}</button></div>
       <div id="convErr" class="err"></div></form>`;
   }
+  // ================= 📊 Pantau: dashboard + report =================
+  const fmtT = (sec) => { const m = Math.round((sec || 0) / 60); return m < 60 ? `${m} ${L('min', 'min')}` : `${Math.floor(m / 60)}${L('j', 'h')} ${m % 60}${L('m', 'm')}`; };
+  function pantauRows() {
+    if (ROLE() === 'teacher') {
+      const c = S.cls; if (!c) return [];
+      return c.students.map((sid) => { const m = (S.clsMembers || {})[sid] || {}, inf = (c.info || {})[sid] || {}; return { id: sid, name: m.name || inf.name || '-', lid: inf.lid || m.lid, email: inf.email, av: { id: sid, avatar: m.av, frameShow: m.fr }, ...m, name2: m.name }; });
+    }
+    const dev = (S.kids || []).filter((k) => k.kind !== 'parent').map((k) => ({ id: k.id, av: k, device: true, ...Sync.summaryOf(k), streak: (k.streak && k.streak.count) || 0 }));
+    const linked = ((S.fam && S.fam.students) || []).map((id) => { const m = (S.famMem || {})[id]; return m ? { id, av: { id, avatar: m.av, frameShow: m.fr }, ...m } : null; }).filter(Boolean);
+    return [...dev, ...linked];
+  }
+  function pantauTasks() { return ROLE() === 'teacher' ? ((S.cls && S.cls.tasks) || []) : ((S.fam && S.fam.tasks) || []); }
+  function rowStats(r) {
+    const units = Object.entries(r.units || {}).filter(([, u]) => u.n), t = r.tahun;
+    const best = units.map(([k, u]) => ({ k, b: u.b || u.a || 0, un: unitOf(+k.split('-')[0], k.split('-').slice(1).join('-')) })).filter((x) => x.un);
+    const mine = best.filter((x) => !t || x.k.startsWith(t + '-'));
+    const avg = mine.length ? Math.round(mine.reduce((a, x) => a + x.b, 0) / mine.length) : null;
+    const tw = r.tw || [0, 0, 0, 0, 0, 0, 0], week = tw.reduce((a, b) => a + b, 0);
+    const tasks = pantauTasks().filter((k) => !k.to || !k.to.length || k.to.includes(r.id));
+    const done = tasks.filter((k) => taskDone(r, k.code) != null);
+    const days = r.updatedAt ? Math.floor((Date.now() - r.updatedAt) / 864e5) : null;
+    return { avg, tried: mine.length, weak: mine.filter((x) => x.b < 60).sort((a, b) => a.b - b.b).slice(0, 2), strong: mine.filter((x) => x.b >= 80).sort((a, b) => b.b - a.b).slice(0, 2), tw, week, today: tw[6], tasks, done, days };
+  }
+  async function loadPantau() {
+    if (S.pantauBusy) return; S.pantauBusy = true;
+    try {
+      if (ROLE() === 'teacher') await loadClass();
+      else { S.kids = await loadChildren(); await loadFamily(); }
+    } catch (e) { S.pantauErr = e.message; }
+    S.pantauBusy = false; S.pantauAt = Date.now(); if (location.hash.startsWith('#/pantau')) rerenderKeepScroll();
+  }
+  function viewPantau() {
+    if (!Sync.user || !['parent', 'teacher'].includes(ROLE())) return `<div class="rduel-page"><p>${L('Untuk ibu bapa dan guru sahaja.', 'For parents and teachers only.')}</p></div>`;
+    if (!S.pantauAt || Date.now() - S.pantauAt > 60000) setTimeout(loadPantau, 0);
+    const teacher = ROLE() === 'teacher', rows = pantauRows(), back = S.p ? (teacher ? '#/kelas' : '#/') : '#/anak';
+    const dayN = (i) => { const d = new Date(Date.now() - (6 - i) * 864e5); return d.toLocaleDateString(window.LANG() === 'en' ? 'en-GB' : 'ms-MY', { weekday: 'narrow' }); };
+    const st = rows.map((r) => [r, rowStats(r)]), totW = st.reduce((a, [, x]) => a + x.week, 0);
+    const idle = st.filter(([, x]) => x.days == null || x.days >= 3), low = st.filter(([, x]) => x.avg != null && x.avg < 60);
+    const title = teacher ? `${L('Pemantauan kelas', 'Class monitor')} · ${esc((S.cls && S.cls.name) || '')}` : L('Pemantauan anak', 'Children monitor');
+    const card = ([r, x]) => {
+      const mx = Math.max(600, ...x.tw);
+      return `<div class="pcard"><div class="pc-h">${avHtml(r.av || r, 'md', true)}<div><b>${esc(r.name || '-')}</b><small>${r.tahun ? T(r.tahun) : ''}${r.lid ? ' · 🆔 ' + esc(r.lid) : r.device ? ' · 📱 ' + L('peranti ini', 'this device') : ''}</small></div><span class="pc-last ${x.days == null || x.days >= 3 ? 'warn' : ''}">🕒 ${agoTxt(r.updatedAt)}</span></div>
+        <div class="pc-stats"><span>⏱ <b>${fmtT(x.today)}</b><small>${L('hari ini', 'today')}</small></span><span>📅 <b>${fmtT(x.week)}</b><small>${L('7 hari', '7 days')}</small></span><span>⭐ <b>${r.xp || 0}</b><small>${L('bintang', 'stars')}</small></span><span>🎯 <b>${x.avg == null ? '–' : x.avg + '%'}</b><small>${L('purata', 'average')}</small></span><span>📚 <b>${x.tried}</b><small>${L('topik', 'topics')}</small></span><span>✍️ <b>${r.qn || 0}</b><small>${L('soalan', 'questions')}</small></span></div>
+        <div class="pc-week">${x.tw.map((v, i) => `<i style="height:${Math.max(3, Math.round((v / mx) * 100))}%" title="${fmtT(v)}"><em>${dayN(i)}</em></i>`).join('')}</div>
+        ${x.strong.length ? `<div class="bline">💪 ${x.strong.map((y) => `${y.un.icon} ${esc(y.un.title)} <b>${y.b}%</b>`).join(' · ')}</div>` : ''}
+        ${x.weak.length ? `<div class="bline warn">⚠️ ${L('Perlu latih', 'Needs practice')}: ${x.weak.map((y) => `${y.un.icon} ${esc(y.un.title)} <b>${y.b}%</b>`).join(' · ')}</div>` : ''}
+        ${(r.tests || []).length ? `<div class="btests">${r.tests.slice(0, 8).map((t) => `<i style="height:${Math.max(8, t.s)}%" class="${t.s >= 80 ? 'hi' : t.s >= 50 ? 'mid' : 'lo'}" title="${t.s}%"></i>`).join('')}<small>${L('Ujian terkini', 'Recent tests')}</small></div>` : ''}
+        ${x.tasks.length ? `<div class="bline">📌 ${L('Kerja rumah', 'Homework')}: <b>${x.done.length}/${x.tasks.length}</b> ${L('siap', 'done')}${x.done.length ? ' · ' + x.done.slice(-3).map((k) => `${taskDone(r, k.code)}%`).join(', ') : ''}</div>` : ''}
+      </div>`;
+    };
+    const hw = teacher ? `<p class="fine noprint">📌 ${L('Beri kerja rumah kelas di', 'Set class homework in')} <a href="#/kelas">🏫 ${L('Kelas Saya', 'My Class')}</a>.</p>` : parentHwBox(rows);
+    return `<div class="rduel-page pantau-page">
+      <div class="rduel-top noprint"><a class="btn ghost sm" href="${back}">← ${L('Kembali', 'Back')}</a><b>📊 ${title}</b></div>
+      <h2 class="printonly">📊 ${title} — ${new Date().toLocaleDateString(window.LANG() === 'en' ? 'en-GB' : 'ms-MY')}</h2>
+      ${S.pantauErr ? `<div class="notice">⚠️ ${esc(S.pantauErr)}</div>` : ''}
+      ${!rows.length ? `<p class="fine">${S.pantauBusy ? L('Memuatkan…', 'Loading…') : teacher ? L('Belum ada murid dalam kelas.', 'No students in the class yet.') : L('Belum ada anak. Tambah anak di halaman Pilih Anak.', 'No children yet. Add one on the Choose a Child page.')}</p>` : `
+      <div class="p-sum"><span>👥 <b>${rows.length}</b> ${teacher ? L('murid', 'students') : L('anak', 'children')}</span><span>⏱ <b>${fmtT(totW)}</b> ${L('minggu ini', 'this week')}</span>${idle.length ? `<span class="warn">😴 <b>${idle.length}</b> ${L('tidak aktif ≥3 hari', 'inactive ≥3 days')}</span>` : ''}${low.length ? `<span class="warn">⚠️ <b>${low.length}</b> ${L('purata < 60%', 'average < 60%')}</span>` : ''}</div>
+      <div class="actions-row noprint"><button class="btn sm" data-act="pprint">🖨️ ${L('Cetak / simpan PDF', 'Print / save PDF')}</button><button class="btn sm" data-act="pcsv">⬇️ ${L('Muat turun Excel (CSV)', 'Download Excel (CSV)')}</button><button class="btn sm ghost" data-act="preload">🔄 ${L('Muat semula', 'Refresh')}</button></div>
+      <div class="pgrid">${st.map(card).join('')}</div>
+      <p class="fine">${L('⏱ Masa dikira hanya semasa app dibuka dan digunakan. Data dikemas kini setiap kali anak/murid menggunakan app.', '⏱ Time counts only while the app is open and being used. Data updates whenever the child/student uses the app.')}</p>`}
+      ${hw}</div>`;
+  }
+  function parentHwBox(rows) {
+    if (!rows.length) return '';
+    const kid = rows.find((r) => r.id === S.hwKid) || rows[0], t = +kid.tahun || 3, due = new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+    const tasks = pantauTasks().slice().reverse();
+    return `<div class="card noprint"><h3>📌 ${L('Kerja rumah (pilihan)', 'Homework (optional)')}</h3>
+      <form id="famTaskForm" class="taskform">
+        <label>${L('Untuk', 'For')}<select name="kid" data-act="hwkid">${rows.map((r) => `<option value="${esc(r.id)}" ${r.id === kid.id ? 'selected' : ''}>${esc(r.name)} (${T(r.tahun || 3)})</option>`).join('')}</select></label>
+        <label>${L('Topik', 'Topic')}<select name="u"><option value="">🔀 ${L('Campur semua topik', 'All topics mixed')}</option>${C[t].units.filter((u) => u.id !== 'kbat').map((u) => `<option value="${u.id}">${u.icon} ${esc(u.title)}</option>`).join('')}</select></label>
+        <label>${L('Soalan', 'Questions')}<select name="n">${[5, 10, 15, 20].map((x) => `<option ${x === 10 ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+        <label>${L('Tarikh akhir', 'Due date')}<input type="date" name="due" value="${due}" required></label>
+        <button class="btn primary" type="submit">📌 ${L('Beri', 'Assign')}</button></form>
+      ${tasks.length ? `<div class="tasks">${tasks.map((k) => { const r = rows.find((x) => (k.to || []).includes(x.id)), v = r ? taskDone(r, k.code) : null, un = k.u ? unitOf(k.t, k.u) : null;
+        return `<div class="hw ${v != null ? 'done' : k.due < Date.now() ? 'late' : ''}"><span><b>${esc(r ? r.name : '?')}</b> · ${un ? un.icon + ' ' + esc(un.title) : '🔀 ' + L('Campuran', 'Mixed')} · ${k.n} ${L('soalan', 'qs')}<br><small>📅 ${new Date(k.due).toLocaleDateString(window.LANG() === 'en' ? 'en-GB' : 'ms-MY')}</small></span>${v != null ? `<b class="hwscore">✅ ${v}%</b>` : '⏳'}<button class="btn sm ghost" data-act="famtaskdel" data-id="${esc(k.id)}">🗑️</button></div>`; }).join('')}</div>` : `<p class="fine">${L('Anak akan nampak kerja rumah di halaman Utama dan markahnya muncul di sini.', 'Your child sees the homework on their Home page and the score shows here.')}</p>`}</div>`;
+  }
+  function pantauCsv() {
+    const rows = pantauRows(), q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+    const head = [L('Nama', 'Name'), L('Tahun', 'Year'), 'ID', L('Minit hari ini', 'Minutes today'), L('Minit 7 hari', 'Minutes 7 days'), L('Jumlah minit', 'Total minutes'), L('Bintang', 'Stars'), L('Purata %', 'Average %'), L('Topik dicuba', 'Topics tried'), L('Soalan dijawab', 'Questions answered'), L('Kerja rumah siap', 'Homework done'), L('Ujian terkini %', 'Recent tests %'), L('Topik lemah', 'Weak topics'), L('Aktif terakhir', 'Last active')];
+    const lines = rows.map((r) => { const x = rowStats(r); return [r.name, r.tahun, r.lid || '', Math.round(x.today / 60), Math.round(x.week / 60), Math.round((r.tt || 0) / 60), r.xp || 0, x.avg ?? '', x.tried, r.qn || 0, `${x.done.length}/${x.tasks.length}`, (r.tests || []).slice(0, 5).map((t) => t.s).join(' '), x.weak.map((y) => `${y.un.title} ${y.b}%`).join('; '), r.updatedAt ? new Date(r.updatedAt).toISOString().slice(0, 10) : ''].map(q).join(','); });
+    const blob = new Blob(['\ufeff' + [head.map(q).join(','), ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `MateMagik-${ROLE() === 'teacher' ? 'kelas' : 'keluarga'}-${today()}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  }
   function credCard(c) {
     const site = (CFG.homeUrl && /^https?:/.test(CFG.homeUrl) ? CFG.homeUrl : 'https://00neko00.github.io/matemagik/');
     return `<div class="credcard"><h3>🆔 ${L('Log masuk untuk', 'Login for')} ${esc(c.name || '')}</h3>
@@ -720,7 +814,7 @@
       <div class="playas">${[['ayah', '👨', L('Main sebagai Ayah', 'Play as Dad')], ['ibu', '👩', L('Main sebagai Ibu', 'Play as Mum')]].map(([k, i, l]) => { const pp = (S.kids || []).find((x) => x.kind === 'parent' && x.who === k); return `<button class="playasbtn ${WHO() === k ? 'me' : ''}" data-act="playas" data-w="${k}">${pp ? avHtml(pp, 'sm') : `<span class="pa-i">${i}</span>`}<b>${l}</b><small>${pp ? `⭐ ${pp.xp || 0} · ${T(pp.tahun)}` : L('Latihan & permainan untuk anda sendiri', 'Practice & games for yourself')}</small></button>`; }).join('')}</div>` : ''}
       ${ROLE() === 'parent' ? `<p class="fine">${kids.length + ((S.fam && S.fam.students) || []).length + ((S.fam && S.fam.invites) || []).length}/5 ${L('anak', 'children')}</p>` : ''}
       ${ROLE() === 'student' ? inviteCards() : ''}
-      ${ROLE() === 'parent' ? `<div class="famacts"><a class="famact a1" href="#/duel2">📲<b>${L('Main bersama anak', 'Play with your child')}</b><small>${L('Duel 2 peranti', '2-device duel')}</small></a><button class="famact a2" data-act="famadd">🆔<b>${L('Buat ID anak', 'Make a child ID')}</b><small>${L('Anak log masuk tanpa e-mel', 'Child logs in without e-mail')}</small></button></div>` : ''}
+      ${ROLE() === 'parent' ? `<div class="famacts"><a class="famact a1" href="#/duel2">📲<b>${L('Main bersama anak', 'Play with your child')}</b><small>${L('Duel 2 peranti', '2-device duel')}</small></a><a class="famact a4" href="#/pantau">📊<b>${L('Pantau anak', 'Monitor children')}</b><small>${L('Masa, kemajuan & kerja rumah', 'Time, progress & homework')}</small></a><button class="famact a2" data-act="famadd">🆔<b>${L('Buat ID anak', 'Make a child ID')}</b><small>${L('Anak log masuk tanpa e-mel', 'Child logs in without e-mail')}</small></button></div>` : ''}
       ${ROLE() === 'parent' ? helpCards() + coInviteCards() : ''}
       ${S.conv ? convCard(S.conv) : ''}
       ${S.cred ? credCard(S.cred) : ''}
@@ -778,7 +872,7 @@
     const greet = h < 12 ? L('Selamat pagi', 'Good morning') : h < 19 ? L('Selamat petang', 'Good afternoon') : L('Selamat malam', 'Good evening');
     return shell(`
       ${ROLE() === 'student' && ((S.invites || []).length) ? inviteCards() : ''}
-      ${ROLE() === 'student' ? taskCards() : ''}
+      ${ROLE() === 'student' || (ROLE() === 'parent' && S.p && S.p.kind !== 'parent') ? taskCards() : ''}
       <section class="hello">
         <div><h2><a href="#/profil" class="hello-av" title="${L('Tukar gambar profil', 'Change profile picture')}">${avHtml(S.p, 'md')}</a>${greet}, ${esc(S.p.name || L('kawan', 'friend'))}! 👋</h2>
         <p>${L('Tahap', 'Level')} ${level(S.p.xp)} · ${L(`${done}/${units.length} topik Tahun ${t} sudah dicuba`, `${done}/${units.length} Year ${t} topics tried`)}${lastTest ? ` · ${L('Ujian terakhir', 'Last test')}: <b>${pct(lastTest.score, lastTest.n)}%</b>` : ''}</p></div>
@@ -978,13 +1072,16 @@
   }
   // student side: homework from my classes
   function myTasks() {
-    const out = []; (Sync.classes || []).forEach((c) => (c.tasks || []).forEach((k) => { const mine = (S.p.tests || []).find((x) => x.code === k.code); if (k.due > Date.now() - 7 * 864e5 || mine) out.push({ ...k, cls: c.name, teacher: c.teacherName, score: mine ? pct(mine.marks ?? mine.score, mine.maxMarks || mine.n) : null }); }));
+    const out = [], me = [S.p.id, Sync.user && Sync.user.uid];
+    const fams = ROLE() === 'student' ? (Sync.families || []) : S.fam ? [S.fam] : [];
+    fams.forEach((f) => (f.tasks || []).forEach((k) => { if (k.to && k.to.length && !k.to.some((x) => me.includes(x))) return; const mine = (S.p.tests || []).find((x) => x.code === k.code); if (k.due > Date.now() - 7 * 864e5 || mine) out.push({ ...k, cls: '', teacher: '👨‍👩 ' + (k.by || L('Ibu bapa', 'Parent')), score: mine ? pct(mine.marks ?? mine.score, mine.maxMarks || mine.n) : null }); }));
+    (Sync.classes || []).forEach((c) => (c.tasks || []).forEach((k) => { const mine = (S.p.tests || []).find((x) => x.code === k.code); if (k.due > Date.now() - 7 * 864e5 || mine) out.push({ ...k, cls: c.name, teacher: c.teacherName, score: mine ? pct(mine.marks ?? mine.score, mine.maxMarks || mine.n) : null }); }));
     return out.sort((a, b) => (a.score != null) - (b.score != null) || a.due - b.due).slice(0, 6);
   }
   function taskCards() {
     if (!S.p || !Sync.user) return '';
     const list = myTasks(); if (!list.length) return '';
-    return `<div class="card hwcard"><h3>📌 ${L('Tugasan daripada Cikgu', 'Homework from your teacher')}</h3>${list.map((k) => { const un = k.u ? unitOf(k.t, k.u) : null, late = k.due < Date.now();
+    return `<div class="card hwcard"><h3>📌 ${L('Kerja rumah', 'Homework')}</h3>${list.map((k) => { const un = k.u ? unitOf(k.t, k.u) : null, late = k.due < Date.now();
       return `<div class="hw ${k.score != null ? 'done' : late ? 'late' : ''}"><span><b>${un ? un.icon + ' ' + esc(un.title) : '🔀 ' + L('Campuran', 'Mixed')}</b> · ${k.n} ${L('soalan', 'qs')}<br><small>${esc(k.teacher || k.cls || '')} · ${late ? '⌛ ' + L('lewat', 'late') : '📅 ' + L('hingga', 'until')} ${new Date(k.due).toLocaleDateString(window.LANG() === 'en' ? 'en-GB' : 'ms-MY')}</small></span>
         ${k.score != null ? `<b class="hwscore">✅ ${k.score}%</b>` : `<button class="btn primary sm" data-act="taskgo" data-code="${esc(k.code)}">▶ ${L('Mula', 'Start')}</button>`}</div>`; }).join('')}</div>`;
   }
@@ -999,7 +1096,7 @@
     const avg = (m) => { if (!m || !m.units) return '–'; const v = Object.entries(m.units).filter(([k]) => k.startsWith(m.tahun + '-')).map(([, u]) => u.b); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) + '%' : '–'; };
     const ago = (t) => { if (!t) return '–'; const d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? L('hari ini', 'today') : d === 1 ? L('semalam', 'yesterday') : L(`${d} hari lalu`, `${d} days ago`); };
     return shell(`
-      <div class="page-th"><h2 class="page-t">🏫 ${L('Kelas Saya', 'My Class')}</h2><a class="btn primary live-btn" href="#/live">⚡ ${L('Permainan Kelas Langsung', 'Live Class Games')}</a></div>
+      <div class="page-th"><h2 class="page-t">🏫 ${L('Kelas Saya', 'My Class')}</h2><a class="btn live-btn pantau-btn" href="#/pantau">📊 ${L('Pemantauan & laporan', 'Monitor & report')}</a><a class="btn primary live-btn" href="#/live">⚡ ${L('Permainan Kelas Langsung', 'Live Class Games')}</a></div>
       <div class="grid2">
         <form class="card" id="clsForm"><h3>⚙️ ${L('Tetapan kelas', 'Class settings')}</h3>
           <label>${L('Nama kelas', 'Class name')}<input name="name" value="${esc(c.name)}" maxlength="40" required></label>
@@ -1734,6 +1831,7 @@
       S.signRole = pkg ? pkg.split('-')[0] : S.signRole; S.loginTab = Sync.user ? S.loginTab : (params.get('baru') === '0' ? 'masuk' : 'daftar');
       history.replaceState(null, '', Sync.user ? '#/anak' : '#/'); return render();
     }
+    if (parts[0] === 'pantau' && Sync.user) { app.innerHTML = viewPantau(); enter(); return; }
     if (parts[0] === 'duel2' && window.RDUEL && Sync.user) { app.innerHTML = window.RDUEL.view(parts, params); enter(); return; } // works from the parent page too (no child open)
     if (parts[0] === 'sertai' && window.LIVE) { app.innerHTML = window.LIVE.playerView(params); enter(); return; } // live game: no account needed
     if (!S.p && parts[0] === 'live' && params.get('pin') && window.LIVE && Sync.user && window.LIVE.canHost()) { app.innerHTML = window.LIVE.hostView(params); enter(); return; } // a game made in MateMagik Menengah: the teacher needs no Tahun 1–6 profile
@@ -1861,6 +1959,14 @@
         }
         toast(`☁️ ${esc(Sync.shownLogin())}`); await afterSignIn();
       } catch (e) { err.textContent = e.message; btn.disabled = false; btn.textContent = old; }
+    }
+    if (f.id === 'famTaskForm') {
+      const rows = pantauRows(), r = rows.find((x) => x.id === d.kid) || rows[0]; if (!r) return;
+      if (!(await needPin())) return;
+      const t = +r.tahun || 3, u = d.u && unitOf(t, d.u) ? d.u : '';
+      const k = { id: 'h' + Date.now().toString(36), code: makeCode(t, +d.n, false, 'O', u), t, u, n: +d.n, kind: 'O', due: new Date(d.due + 'T23:59:00').getTime(), at: Date.now(), to: [r.id], by: whoName(WHO()) || L('Ibu bapa', 'Parent') };
+      try { await Sync.familySaveTasks([...pantauTasks(), k]); await loadFamily(); rerenderKeepScroll(); toast('📌 ' + L(`Kerja rumah diberi kepada ${esc(r.name)}`, `Homework set for ${esc(r.name)}`)); } catch (e2) { toast('⚠️ ' + esc(e2.message)); }
+      return;
     }
     if (f.id === 'taskForm') {
       const c = S.cls, t = +c.tahun || 4, u = d.u && unitOf(t, d.u) ? d.u : '';
@@ -2149,6 +2255,10 @@
       S.p = syncTahun(pp); S.navFresh = true; Store.put(pp); go('#/'); render(); toast(`${w === 'ayah' ? '👨' : '👩'} ${L('Selamat bermain', 'Have fun')}, ${esc(pp.name)}!`);
       return;
     }
+    if (a === 'pprint') { window.print(); return; }
+    if (a === 'pcsv') { pantauCsv(); return; }
+    if (a === 'preload') { S.pantauAt = 0; render(); return; }
+    if (a === 'famtaskdel') { if (!(await needPin())) return; if (!(await ask(L('Padam kerja rumah ini?', 'Delete this homework?'), L('Padam', 'Delete')))) return; try { await Sync.familySaveTasks(pantauTasks().filter((k) => k.id !== b.dataset.id)); await loadFamily(); rerenderKeepScroll(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
     if (a === 'credclose') { S.cred = null; rerenderKeepScroll(); return; }
     if (a === 'credcopy') { try { await navigator.clipboard.writeText(b.dataset.t); toast('📋 ' + L('Disalin', 'Copied')); } catch (e2) { toast(L('Tidak dapat salin — sila tulis.', 'Could not copy — please write it down.')); } return; }
     if (a === 'famcred') { if (!(await needPin())) return; const id = b.dataset.id, cf = (S.coFams || []).find((f) => (f.students || []).includes(id)), mine = !cf; const c = await Sync.familyCreds(id, cf && cf.id), m = (cf ? cf.mem : S.famMem || {})[id] || {}; S.cred = c ? { ...c, uid: id, mine, name: c.name || m.name } : { id: m.lid, pw: '', name: m.name }; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }

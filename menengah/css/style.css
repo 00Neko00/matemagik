@@ -1062,3 +1062,4 @@ button.lv-ch{cursor:pointer;font-family:inherit}button.lv-ch:active{transform:tr
 .kadwrap{max-width:540px;margin:10px auto 14px;border-radius:22px;overflow:hidden;box-shadow:0 18px 40px -18px rgba(18,24,41,.6)}.kadwrap svg{display:block;width:100%;height:auto}
 .kadbtn{margin-top:10px}
 .jerseyin{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.jerseyin input{width:100%}.jerseyin small{grid-column:1/-1}
+.playas.one{grid-template-columns:1fr}

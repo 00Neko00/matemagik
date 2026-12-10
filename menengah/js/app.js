@@ -558,7 +558,7 @@
       const c = S.cloud || { loading: true, list: [] }; if (!S.cloud) setTimeout(loadCloudList, 0);
       const kids0 = c.list || [], kids = kids0.filter((k) => k.kind !== 'parent'), lim = Sync.profileLimit(), r = ROLE();
       if (!S.linking) return `<div class="login"><div class="login-card wide">
-        <div class="hero-mark">👨‍👩‍👧</div>
+        <div class="hero-mark">${r === 'teacher' ? '👩‍🏫' : r === 'student' ? '🎒' : '👨‍👩‍👧'}</div>
         <h1>${r === 'teacher' ? L('Profil Guru', 'Teacher Profile') : r === 'student' ? L('Profil Saya', 'My Profile') : L('Pilih Anak', 'Choose a Child')}</h1>
         <p class="sub">☁️ ${esc(Sync.shownLogin(user.email))} · ${roleName(r)} · <span class="planchip ${PREM() ? 'on' : ''}">${planLabel()}</span></p>
         ${r === 'parent' ? `<div class="whopick"><span>${L('Siapa guna telefon ini?', 'Who is using this phone?')}</span>${[['ayah', '👨', L('Ayah', 'Dad')], ['ibu', '👩', L('Ibu', 'Mum')]].map(([k, i, l]) => `<button type="button" data-act="who" data-w="${k}" class="${WHO() === k ? 'on' : ''}">${i} ${l}</button>`).join('')}</div>
@@ -567,8 +567,10 @@
         <div class="playas">${[['ayah', '👨', L('Main sebagai Ayah', 'Play as Dad')], ['ibu', '👩', L('Main sebagai Ibu', 'Play as Mum')]].map(([k, i, l]) => { const pp = (kids0 || []).find((x) => x.kind === 'parent' && x.who === k); return `<button class="playasbtn ${WHO() === k ? 'me' : ''}" data-act="playas" data-w="${k}">${pp ? avatarHtml(pp, 40) : `<span class="pa-i">${i}</span>`}<b>${l}</b><small>${pp ? `⭐ ${pp.xp || 0} · ${T(pp.form)}` : L('Latihan Menengah untuk anda', 'Menengah practice for you')}</small></button>`; }).join('')}</div>
         <p class="fine">${kids.length}/5 ${L('anak', 'children')}</p>` : ''}
         ${r === 'teacher' ? `<div class="famacts two"><a class="famact a4" href="#/pantau">📊<b>${L('Pemantauan & laporan', 'Monitor & report')}</b><small>${L('Setiap murid: masa & kemajuan', 'Every student: time & progress')}</small></a><a class="famact a2" href="${(CFG.primaryUrl || '../rendah/')}#/kelas">🏫<b>${L('Kelas Saya', 'My Class')}</b><small>${L('ID murid & kerja rumah', 'Student IDs & homework')}</small></a></div>` : ''}
-        ${c.loading ? `<div class="spin-sm"></div>` : c.err ? `<p class="fine bad-note">${esc(c.err)}</p>` : kids.length ? `<div class="kids">${kids.map((k) => `<button class="kid" data-act="cloud-pick" data-id="${esc(k.id)}">${avatarHtml(k, 52)}<b>${esc(k.name)}</b><span>${T(k.form)} · ⭐ ${k.xp || 0}</span></button>`).join('')}</div>` : `<p class="fine">${r === 'parent' ? L('Belum ada murid dalam akaun ini. Tambah anak anda di bawah.', 'No pupils in this account yet. Add your child below.') : L('Belum ada profil. Buat profil di bawah.', 'No profile yet. Create one below.')}</p>`}
-        ${kids.length >= lim ? '' : `<details class="linkbox" ${kids.length ? '' : 'open'}><summary>➕ ${r === 'parent' ? L('Tambah anak', 'Add a child') : L('Buat profil', 'Create profile')}</summary>
+        ${r === 'teacher' ? (c.loading ? `<div class="spin-sm"></div>` : (() => { const tp = kids0[0]; return `<div class="playas one"><button class="playasbtn me" ${tp ? `data-act="cloud-pick" data-id="${esc(tp.id)}"` : 'data-act="teachme"'}>${tp ? avatarHtml(tp, 40) : '<span class="pa-i">👩‍🏫</span>'}<b>${L('Masuk sebagai Cikgu', 'Enter as Teacher')}${tp ? ` · ${esc(tp.name)}` : ''}</b><small>${tp ? `⭐ ${tp.xp || 0} · ${T(tp.form)}` : L('Profil anda sendiri: latihan, avatar & Kad Pemain', 'Your own profile: practice, avatar & Player Card')}</small></button></div>
+          <p class="fine">👩‍🎓 ${L('Murid anda log masuk dengan akaun / ID mereka sendiri. Tambah murid dalam <b>Kelas Saya</b>; pantau mereka dalam <b>📊 Pemantauan</b>.', 'Your students log in with their own account / ID. Add students in <b>My Class</b>; monitor them in <b>📊 Monitor</b>.')}</p>`; })()) : ''}
+        ${r === 'teacher' ? '' : c.loading ? `<div class="spin-sm"></div>` : c.err ? `<p class="fine bad-note">${esc(c.err)}</p>` : kids.length ? `<div class="kids">${kids.map((k) => `<button class="kid" data-act="cloud-pick" data-id="${esc(k.id)}">${avatarHtml(k, 52)}<b>${esc(k.name)}</b><span>${T(k.form)} · ⭐ ${k.xp || 0}</span></button>`).join('')}</div>` : `<p class="fine">${r === 'parent' ? L('Belum ada murid dalam akaun ini. Tambah anak anda di bawah.', 'No pupils in this account yet. Add your child below.') : L('Belum ada profil. Buat profil di bawah.', 'No profile yet. Create one below.')}</p>`}
+        ${kids.length >= lim || r === 'teacher' ? '' : `<details class="linkbox" ${kids.length ? '' : 'open'}><summary>➕ ${r === 'parent' ? L('Tambah anak', 'Add a child') : L('Buat profil', 'Create profile')}</summary>
           <form id="cloudNewForm" autocomplete="off">
             <label>${L('Nama murid', 'Pupil\'s name')}<input name="name" required maxlength="40"></label>
             ${r === 'teacher' ? `<label>${L('Tingkatan yang diajar', 'Form you teach')}<select name="form">${FORMS.map((f) => `<option value="${f}" ${f === 4 ? 'selected' : ''}>${T(f)}</option>`).join('')}</select></label>` : dobPicker('')}
@@ -1258,6 +1260,10 @@
         pp.owner = Sync.user.uid; S.p = pp; Store.put(pp); S.cloud = null; go('#/'); render(); toast(`${w === 'ayah' ? '👨' : '👩'} ${L('Selamat belajar', 'Enjoy')}, ${esc(pp.name)}!`);
       } catch (e2) { b.disabled = false; toast('⚠️ ' + esc(e2.message)); }
       return;
+    }
+    if (a === 'teachme') { // the teacher's own player profile (name from the account, adult details in Profil)
+      b.disabled = true; const p = newProfile((Sync.acct && Sync.acct.name) || L('Cikgu', 'Teacher'), 4); p.owner = Sync.user.uid;
+      try { await Sync.saveNow(p); } catch (err) { toast('⚠️ ' + esc(err.message)); b.disabled = false; return; } S.p = p; Store.put(p); S.cloud = null; toast(L(`Selamat datang, ${esc(p.name)}! 🎉`, `Welcome, ${esc(p.name)}! 🎉`)); go('#/profil'); render(); return;
     }
     if (a === 'cloud-pick') { b.disabled = true; try { const r = await Sync.pull(b.dataset.id); const local = Store.get(b.dataset.id); const p = Sync.merge(local, r); if (!p) throw new Error('?'); p.owner = Sync.user.uid; S.p = p; Store.put(p); go('#/'); render(); } catch (err) { b.disabled = false; toast('⚠️ ' + esc(err.message)); } return; }
     if (a === 'link-start') { S.linking = S.p; S.authTab = 'up'; S.p = null; go('#/'); render(); return; }

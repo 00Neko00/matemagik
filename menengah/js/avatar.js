@@ -13,12 +13,26 @@
     hair: [['pendek kemas', 'Short neat'], ['belah tepi', 'Side part'], ['panjang', 'Long'], ['bob', 'Bob'], ['ekor kuda', 'Ponytail'], ['tudung', 'Hijab'], ['topi', 'Cap'], ['songkok', 'Songkok'], ['sanggul', 'Bun'], ['potong pendek', 'Buzz cut']],
     eyes: [['tenang', 'Calm'], ['cerah', 'Bright'], ['senyum', 'Smiling'], ['kenyit', 'Wink'], ['cermin mata', 'Glasses'], ['cermin mata hitam', 'Sunglasses']],
     mouth: [['senyum', 'Smile'], ['sengih', 'Grin'], ['senyum sinis', 'Smirk'], ['tenang', 'Calm'], ['ketawa', 'Laugh']],
-    outfit: [['uniform sekolah', 'School uniform'], ['baju Melayu', 'Baju Melayu'], ['baju kurung', 'Baju kurung'], ['jersi', 'Jersey'], ['hud', 'Hoodie'], ['blazer', 'Blazer']],
+    outfit: [['uniform sekolah', 'School uniform'], ['baju Melayu', 'Baju Melayu'], ['baju kurung', 'Baju kurung'], ['jersi bola sepak', 'Football jersey'], ['hud', 'Hoodie'], ['blazer', 'Blazer'], ['jersi bola keranjang', 'Basketball jersey']],
+    scene: [['warna biasa', 'Plain colour'], ['kelas', 'Classroom'], ['gelanggang', 'Basketball court'], ['padang bola', 'Football field'], ['perpustakaan', 'Library'], ['senja', 'Sunset'], ['dewan SPM', 'SPM hall']],
     acc: [['tiada', 'None'], ['klip rambut', 'Hair clip'], ['fon telinga', 'Earphones'], ['fon kepala', 'Headphones'], ['pingat', 'Medal'], ['tali nama', 'Lanyard'], ['pen di telinga', 'Pen behind ear']],
   };
   // a few parts are earned by levelling up (adds to the collection)
-  const PART_LOCK = { 'acc:4': 8, 'acc:6': 6, 'outfit:5': 5, 'eyes:5': 4, 'hair:8': 3 };
-  const DEF = { skin: 1, hair: 0, hairC: 0, eyes: 0, mouth: 0, outfit: 0, outC: 0, acc: 0, bg: 0, blush: 0 };
+  const PART_LOCK = { 'acc:4': 8, 'acc:6': 6, 'outfit:5': 5, 'eyes:5': 4, 'hair:8': 3, 'scene:5': 3, 'scene:6': 5 };
+  const DEF = { skin: 1, hair: 0, hairC: 0, eyes: 0, mouth: 0, outfit: 0, outC: 0, acc: 0, bg: 0, blush: 0, scene: 0, num: 7, jn: '' };
+  const JERSEY = [3, 6]; // outfits that show a name + number
+  // background scenes inside the circle
+  function sceneSVG(k, bgc) {
+    return [
+      '',
+      `<rect width="120" height="120" fill="#e9ede2"/><rect x="14" y="12" width="92" height="44" rx="3" fill="#fbfcfd" stroke="#9aa3ad" stroke-width="2"/><text x="24" y="30" font-size="9" font-family="Georgia, serif" fill="#3a5a9a" font-style="italic">x² + 2x = 15</text><text x="24" y="46" font-size="8" font-family="Georgia, serif" fill="#b5523b" font-style="italic">y = mx + c</text><rect x="0" y="98" width="120" height="22" fill="#c9b79a"/>`,
+      `<rect width="120" height="120" fill="#24345c"/><rect width="120" height="40" fill="#1b2747"/>${[14, 30, 46, 62].map((x) => `<circle cx="${x}" cy="12" r="2.2" fill="#ffe9a8" opacity=".8"/>`).join('')}<rect x="78" y="14" width="30" height="20" rx="1.5" fill="#f4f6fb" stroke="#b9c1d6"/><rect x="87" y="22" width="12" height="9" fill="none" stroke="#e0553b" stroke-width="1.4"/><ellipse cx="93" cy="35" rx="7" ry="2" fill="none" stroke="#ff7a1a" stroke-width="2"/><path d="M87 36 L90 46 M99 36 L96 46 M93 36 L93 46" stroke="#fff" stroke-width=".7" opacity=".8"/><rect x="0" y="86" width="120" height="34" fill="#c98a4b"/><path d="M0 92 L120 92 M0 100 L120 100 M0 110 L120 110" stroke="rgba(0,0,0,.08)"/>`,
+      `<rect width="120" height="120" fill="#9fd3ef"/><circle cx="20" cy="20" r="8" fill="#fff6c9"/><path d="M0 70 Q60 62 120 70 L120 120 L0 120 Z" fill="#4ea85a"/>${[0, 24, 48, 72, 96].map((x) => `<rect x="${x}" y="70" width="12" height="50" fill="rgba(255,255,255,.07)"/>`).join('')}<path d="M80 70 L80 46 L114 46 L114 70" fill="none" stroke="#fff" stroke-width="2.2"/><path d="M80 46 L84 52 L110 52 L114 46 M84 52 L84 70 M110 52 L110 70" fill="none" stroke="rgba(255,255,255,.5)" stroke-width=".8"/>`,
+      `<rect width="120" height="120" fill="#6b4a35"/>${[10, 38, 66].map((y) => `<rect x="0" y="${y + 22}" width="120" height="4" fill="#4a3123"/>` + Array.from({ length: 16 }, (_, i) => `<rect x="${i * 7.5 + 1}" y="${y + (i % 3) * 2}" width="6" height="${22 - (i % 3) * 2}" rx="1" fill="${['#b5523b', '#2f4f8f', '#1f6f5c', '#c0882b', '#6b4fa3', '#e9e4da'][(i + y) % 6]}"/>`).join('')).join('')}`,
+      `<defs><linearGradient id="mmsun" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b4fbf"/><stop offset=".55" stop-color="#ff8f6b"/><stop offset="1" stop-color="#ffd27a"/></linearGradient></defs><rect width="120" height="120" fill="url(#mmsun)"/><circle cx="60" cy="78" r="20" fill="#fff1b8" opacity=".9"/><path d="M0 88 Q30 80 60 86 Q90 92 120 84 L120 120 L0 120 Z" fill="#3b2f45" opacity=".55"/>`,
+      `<rect width="120" height="120" fill="#ece6d8"/><rect x="30" y="8" width="60" height="14" rx="2" fill="#1f3d6b"/><text x="60" y="18.5" text-anchor="middle" font-size="9" font-weight="700" fill="#fff" font-family="Arial">SPM</text><circle cx="104" cy="16" r="7" fill="#fff" stroke="#55606e" stroke-width="1.5"/><path d="M104 16 L104 12 M104 16 L107 17" stroke="#55606e" stroke-width="1.2"/>${[0, 1, 2].map((r) => Array.from({ length: 5 }, (_, i) => `<rect x="${i * 24 + 2 + r * 4}" y="${60 + r * 18}" width="16" height="6" rx="1" fill="#b48a5a"/>`).join('')).join('')}`,
+    ][k % 7] || '';
+  }
 
   function chibiSVG(c, size) {
     c = { ...DEF, ...(c || {}) };
@@ -33,6 +47,8 @@
       5: `<path d="M33 54 Q31 21 60 19 Q89 21 87 54 L91 96 Q60 106 29 96 Z" fill="${hc}"/>`,
       8: `<circle cx="60" cy="17" r="9.5" fill="${hc}"/>`,
     }[c.hair] || '';
+    const jn = String(c.jn || '').toUpperCase().replace(/[^A-Z0-9 .'-]/g, '').slice(0, 10), num = String(Math.max(0, Math.min(99, parseInt(c.num, 10) || 0)));
+    const jtxt = `${jn ? `<text x="60" y="${c.outfit % 7 === 6 ? 108 : 106}" text-anchor="middle" font-size="${jn.length > 7 ? 4.6 : 5.6}" font-weight="800" fill="rgba(255,255,255,.95)" font-family="Arial" letter-spacing=".4">${esc(jn)}</text>` : ''}<text x="60" y="119" text-anchor="middle" font-size="${jn ? 12 : 14}" font-weight="900" fill="rgba(255,255,255,.95)" font-family="Arial">${num}</text>`;
     const body = `M12 120 Q14 95 38 88.5 Q49 85.5 60 89 Q71 85.5 82 88.5 Q106 95 108 120 Z`;
     const outfit = [
       // school uniform: white shirt, collar, tie
@@ -41,13 +57,15 @@
       `<path d="${body}" fill="${oc}"/><path d="M50 86.5 Q60 91 70 86.5 L70 91 Q60 95.5 50 91 Z" fill="rgba(0,0,0,.18)"/><path d="M60 92 L60 120" stroke="rgba(0,0,0,.15)" stroke-width="1.2"/><circle cx="60" cy="99" r="1.6" fill="#e8c66a"/><circle cx="60" cy="106" r="1.6" fill="#e8c66a"/><circle cx="60" cy="113" r="1.6" fill="#e8c66a"/>`,
       // baju kurung: round neck, soft pattern
       `<path d="${body}" fill="${oc}"/><path d="M49 88 Q60 99 71 88" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2"/>${[[34, 104], [46, 112], [76, 106], [88, 112], [60, 110]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="rgba(255,255,255,.28)"/>`).join('')}`,
-      // jersey: V neck + stripe + number
-      `<path d="${body}" fill="${oc}"/><path d="M50 87 L60 99 L70 87" fill="none" stroke="#fff" stroke-width="3"/><path d="M22 104 L32 96 M98 104 L88 96" stroke="rgba(255,255,255,.7)" stroke-width="3"/><text x="60" y="116" text-anchor="middle" font-size="13" font-weight="800" fill="rgba(255,255,255,.9)" font-family="Arial">17</text>`,
+      // football jersey: V neck + stripe + own name & number
+      `<path d="${body}" fill="${oc}"/><path d="M50 87 L60 99 L70 87" fill="none" stroke="#fff" stroke-width="3"/><path d="M22 104 L32 96 M98 104 L88 96" stroke="rgba(255,255,255,.7)" stroke-width="3"/>${jtxt}`,
       // hoodie: hood behind the neck + strings
       `<path d="M40 88 Q60 78 80 88 Q74 96 60 96 Q46 96 40 88 Z" fill="rgba(0,0,0,.22)"/><path d="${body}" fill="${oc}"/><path d="M44 89 Q60 101 76 89" fill="none" stroke="rgba(0,0,0,.2)" stroke-width="4"/><path d="M54 96 L53 110 M66 96 L67 110" stroke="#f2f2f2" stroke-width="1.8" stroke-linecap="round"/>`,
       // blazer: dark jacket, lapels, white shirt, tie
       `<path d="${body}" fill="#232a3b"/><path d="M50 87 L60 104 L70 87 Z" fill="#f6f7fa"/><path d="M58 90 L62 90 L61.3 94 L64 110 L60 115 L56 110 L58.7 94 Z" fill="${oc}"/><path d="M44 89 L56 104 L50 120 M76 89 L64 104 L70 120" fill="none" stroke="rgba(255,255,255,.18)" stroke-width="2"/><rect x="74" y="104" width="10" height="2.5" rx="1" fill="rgba(255,255,255,.35)"/>`,
-    ][c.outfit % 6];
+      // basketball jersey (sleeveless)
+      `<path d="${body}" fill="${sk}"/><path d="M30 120 Q31 100 38 92 L46 88 Q50 101 60 101 Q70 101 74 88 L82 92 Q89 100 90 120 Z" fill="${oc}"/><path d="M46 88 Q50 101 60 101 Q70 101 74 88" fill="none" stroke="#fff" stroke-width="2.5"/><path d="M38 92 Q33 104 31 120 M82 92 Q87 104 89 120" stroke="rgba(255,255,255,.7)" stroke-width="2" fill="none"/>${jtxt}`,
+    ][c.outfit % 7];
     const neck = hijab ? '' : `<path d="M52 66 L52 86 Q60 91 68 86 L68 66 Z" fill="${sk}"/><path d="M52 72 Q60 80 68 72 L68 76 Q60 83 52 76 Z" fill="rgba(0,0,0,.08)"/>`;
     const ears = hijab ? '' : `<ellipse cx="39" cy="53" rx="3.6" ry="5.8" fill="${sk}"/><ellipse cx="81" cy="53" rx="3.6" ry="5.8" fill="${sk}"/>`;
     const face = `<path d="M39 47 Q39 25 60 25 Q81 25 81 47 Q81 65 71 73.5 Q60 81 49 73.5 Q39 65 39 47 Z" fill="${sk}"/><path d="M73 33 Q81 40 80.5 52 Q78 66 70 73 Q78 60 77 48 Q76.5 39 73 33 Z" fill="rgba(0,0,0,.05)"/>`;
@@ -92,7 +110,8 @@
       `<path d="M51 87 L57 106 M69 87 L63 106" stroke="${oc}" stroke-width="2.5"/><rect x="53" y="105" width="14" height="11" rx="2" fill="#fff" stroke="#c9ced8"/><rect x="55.5" y="108" width="9" height="1.6" rx=".8" fill="#9aa3b5"/><rect x="55.5" y="111" width="6" height="1.6" rx=".8" fill="#c9ced8"/>`,
       `<g transform="rotate(62 84 44)"><rect x="77" y="42.5" width="16" height="3" rx="1.2" fill="#2f4f8f"/><path d="M93 42.5 L96 44 L93 45.5 Z" fill="#e6d3b3"/><rect x="77" y="42.5" width="2.5" height="3" fill="#c9ced8"/></g>`,
     ][c.acc % 7];
-    return `<svg viewBox="0 0 120 120" width="${size || 120}" height="${size || 120}" xmlns="http://www.w3.org/2000/svg" class="chibi">${bg}${hairBack}${outfit}${neck}${ears}${face}${hijabFront}${blush}${hairFront}${brows}${eyes}${nose}${mouth}${acc}</svg>`;
+    const sc = c.scene ? `<g clip-path="url(#mmclip)">${sceneSVG(c.scene)}</g>` : '';
+    return `<svg viewBox="0 0 120 120" width="${size || 120}" height="${size || 120}" xmlns="http://www.w3.org/2000/svg" class="chibi"><clipPath id="mmclip"><circle cx="60" cy="60" r="60"/></clipPath>${bg}${sc}<g clip-path="url(#mmclip)">${hairBack}${outfit}${neck}${ears}${face}${hijabFront}${blush}${hairFront}${brows}${eyes}${nose}${mouth}${acc}</g></svg>`;
   }
 
   // ---- activity frames ----
@@ -106,5 +125,5 @@
   const activity = (p) => Math.round((p.xp || 0) + ((p.streak && p.streak.best) || (p.streak && p.streak.count) || 0) * 25 + (p.tests || []).length * 40 + Object.keys(p.stickers || {}).length * 15);
   const frameUnlocked = (p) => FRAMES.filter((f) => activity(p) >= f.need);
 
-  window.AVATAR = { chibiSVG, PARTS, SKIN, HAIRC, OUTC, BG, DEF, PART_LOCK, FRAMES, activity, frameUnlocked, esc };
+  window.AVATAR = { chibiSVG, sceneSVG, JERSEY, PARTS, SKIN, HAIRC, OUTC, BG, DEF, PART_LOCK, FRAMES, activity, frameUnlocked, esc };
 })();

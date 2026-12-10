@@ -34,18 +34,23 @@
 
   function viewLogin(err) {
     render(`<h2 class="page-t">🛠️ Admin</h2><form class="card" id="admLogin" style="max-width:420px"><p class="fine">${L('Halaman ini untuk admin MateMagik sahaja.', 'This page is for the MateMagik admin only.')}</p>
-      <label>${L('E-mel', 'Email')}<input name="email" type="email" required autocomplete="username"></label>
+      <label>${L('E-mel atau ID admin', 'E-mail or admin ID')}<input name="email" type="text" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="${L('cth: admin', 'e.g. admin')}"></label>
       <label>${L('Kata laluan', 'Password')}<span class="pwwrap"><input name="pw" type="password" required autocomplete="current-password"><button type="button" class="pweye" data-act="pweye" aria-label="${L('Tunjuk kata laluan', 'Show password')}">👁</button></span></label>
       <button class="btn primary" type="submit">🔐 ${L('Log masuk', 'Log in')}</button>
       <p class="fine"><a href="#" data-act="forgot">🔑 ${L('Lupa kata laluan?', 'Forgot password?')}</a></p><div class="err" id="admErr">${esc(err || '')}</div></form>`);
   }
+  // admin ID → e-mail: "admin" (or any ID set in config adminIds) logs in to the first admin e-mail
+  const adminLogin = (v) => { v = String(v || '').trim(); if (v.includes('@')) return v; const ids = Object.assign({ admin: (CFG.adminEmails || [])[0] }, CFG.adminIds || {}); return ids[v.toLowerCase()] || v; };
   const notAdmin = () => render(`<h2 class="page-t">🛠️ Admin</h2><div class="card"><p>⛔ <b>${L('Akses ditolak.', 'Access denied.')}</b> ${L('Akaun ini bukan admin.', 'This account is not an admin.')}</p><div class="actions-row"><button class="btn" data-act="logout">🚪 ${L('Log keluar', 'Log out')}</button><a class="btn" href="./">🏠 ${L('Laman utama', 'Home page')}</a></div></div>`);
 
   async function load() {
     if (S.loading) return; S.loading = true;
     render(`<h2 class="page-t">🛠️ Admin</h2><p class="fine">${L('Memuatkan…', 'Loading…')}</p>`);
     try {
-      const [users, reqs, fb, pilot, cls] = await Promise.all([Sync.adminUsers(), Sync.adminList('upgrades').catch(() => []), Sync.adminList('feedback').catch(() => []), Sync.pilotInfo(), Sync.adminClasses()]);
+      try { await Sync.user.getIdToken(true); } catch (e) { /* offline */ } // fresh log-in token
+      let users;
+      try { users = await Sync.adminUsers(); } catch (e1) { await new Promise((r) => setTimeout(r, 1500)); try { await Sync.user.getIdToken(true); } catch (e) { /* */ } try { users = await Sync.adminUsers(); } catch (e2) { throw new Error(`${e2.message} (${L('senarai pengguna', 'user list')} · ${esc((Sync.user && Sync.user.email) || '?')})`); } }
+      const [reqs, fb, pilot, cls] = await Promise.all([Sync.adminList('upgrades').catch(() => []), Sync.adminList('feedback').catch(() => []), Sync.pilotInfo(), Sync.adminClasses()]);
       const inCls = {}; cls.forEach((c) => (c.students || []).forEach((id) => { inCls[id] = { premium: c.premium !== false, apps: c.papps || 'both', teacher: c.teacherName }; }));
       const orphans = await Sync.adminOrphans(users.map((u) => u.id)).catch(() => []);
       S.A = { users, reqs, fb, pilot, inCls, orphans };
@@ -143,7 +148,7 @@
   });
   document.addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.target, d = Object.fromEntries(new FormData(f));
-    if (f.id === 'admLogin') { try { await Sync.signIn(d.email.trim(), d.pw); S.A = null; view(); } catch (err) { viewLogin(err.message); } return; }
+    if (f.id === 'admLogin') { try { await Sync.signIn(adminLogin(d.email), d.pw); S.A = null; view(); } catch (err) { viewLogin(err.message); } return; }
     if (f.classList.contains('orphfix')) {
       const o = S.A.orphans.find((x) => x.id === f.dataset.uid); if (!o) return;
       try { await Sync.adminRepair(o, { email: d.email, role: d.role, pilot: !!d.pilot }); toast('✅ ' + L('Akaun dilengkapkan', 'Account finished') + (d.pilot ? ' · 🎉 ' + L('Perintis', 'Pilot') : '')); load(); } catch (err) { toast('⚠️ ' + esc(err.message)); }
@@ -162,7 +167,7 @@
     if (a === 'reload') { load(); return; }
     if (a === 'pweye') { const i = b.parentElement.querySelector('input'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.textContent = show ? '🙈' : '👁'; return; }
     if (a === 'forgot') {
-      e.preventDefault(); const em = (($('#admLogin [name=email]') || {}).value || '').trim(), er = $('#admErr');
+      e.preventDefault(); const em = adminLogin(($('#admLogin [name=email]') || {}).value || ''), er = $('#admErr');
       if (!em) { er.textContent = L('Taip e-mel dahulu, kemudian tekan “Lupa kata laluan?”.', 'Type the e-mail first, then press “Forgot password?”.'); return; }
       try { await Sync.resetPassword(em); er.innerHTML = '<span style="color:#18a46b">📧 ' + L('Pautan set semula dihantar ke ', 'A reset link was sent to ') + esc(em) + L('. Semak juga folder Spam.', '. Check the Spam folder too.') + '</span>'; } catch (err) { er.textContent = err.message; }
       return;
@@ -188,7 +193,7 @@
   window.addEventListener('hashchange', () => { if (!/^#\/admin/.test(location.hash)) { location.reload(); return; } route(); });
 
   // load the account code shared with the apps, then start
-  const s = document.createElement('script'); s.src = 'rendah/js/sync.js';
+  const s = document.createElement('script'); s.src = 'rendah/js/sync.js?v=' + Date.now(); // always the newest
   s.onload = async () => {
     window.Sync.onAuth = () => { S.A = null; view(); };
     render(`<h2 class="page-t">🛠️ Admin</h2><p class="fine">${L('Memuatkan…', 'Loading…')}</p>`);

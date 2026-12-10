@@ -172,8 +172,9 @@
       if (this.isAdmin()) { premium = true; source = 'admin'; }
       else if (a.pilot) { premium = true; source = 'pilot'; }
       else if (a.plan === 'premium' && (!a.planUntil || a.planUntil > now)) { premium = true; source = 'premium'; }
+      else if (a.tempUntil && a.tempUntil > now) { premium = true; source = 'temp'; }
       else if (this.classes.some((c) => c.premium)) { premium = true; source = 'class'; }
-      this.plan = { premium, source, role: a.role || 'parent', until: a.planUntil || null };
+      this.plan = { premium, source, role: a.role || 'parent', until: source === 'temp' ? a.tempUntil : (a.planUntil || null) };
       return this.plan;
     },
     profileLimit() { const r = (this.acct && this.acct.role) || 'parent'; return r === 'parent' ? 5 : 1; },
@@ -189,6 +190,65 @@
     async upgradeRequest(note) {
       await this.init(); if (!this.user) throw new Error(L('Sila log masuk dahulu.', 'Please log in first.'));
       try { await this.db.collection('upgrades').doc(this.user.uid).set({ uid: this.user.uid, email: this.user.email, role: (this.acct && this.acct.role) || '', name: (this.acct && this.acct.name) || '', note: note || '', at: Date.now() }); } catch (e) { throw nice(e); }
+    },
+    // ---- subscribe with a payment receipt (bukti) ----
+    async myUpgrade() { await this.init(); if (!this.user) return null; try { const d = await this.db.collection('upgrades').doc(this.user.uid).get(); return d.exists ? d.data() : null; } catch (e) { return null; } },
+    async submitReceipt(x) {
+      await this.init(); if (!this.user) throw new Error(L('Sila log masuk dahulu.', 'Please log in first.'));
+      const now = Date.now(), giveTemp = !(this.acct && this.acct.tempUntil);
+      const req = { uid: this.user.uid, email: this.user.email, role: (this.acct && this.acct.role) || '', name: (this.acct && this.acct.name) || '', pkg: x.pkg, months: x.months, amount: x.amount, ref: x.ref || '', note: x.note || '', receipt: x.receipt, ai: x.ai || null, status: 'menunggu', at: now };
+      const b = this.db.batch();
+      b.set(this.db.collection('upgrades').doc(this.user.uid), req);
+      if (giveTemp) b.update(this.udoc(), { tempUntil: now + 7 * 864e5 });
+      try { await b.commit(); } catch (e) { throw nice(e); }
+      if (giveTemp && this.acct) this.acct.tempUntil = now + 7 * 864e5;
+      this.computePlan();
+      return req;
+    },
+    /** AI reads the receipt (Firebase AI Logic + Gemini). Returns null if AI is not switched on. */
+    async aiReadReceipt(dataUrl, expected) {
+      try {
+        const V2 = '13.5.0', base = `https://www.gstatic.com/firebasejs/${V2}`;
+        if (!this._ai) {
+          const appM = await import(`${base}/firebase-app.js`), aiM = await import(`${base}/firebase-ai.js`);
+          const app = appM.getApps().find((a) => a.name === 'mm-ai') || appM.initializeApp(cfg, 'mm-ai');
+          const ai = aiM.getAI(app, { backend: new aiM.GoogleAIBackend() });
+          this._ai = aiM.getGenerativeModel(ai, { model: 'gemini-2.5-flash', generationConfig: { responseMimeType: 'application/json' } });
+        }
+        const [meta, b64] = dataUrl.split(','), mime = meta.slice(5, meta.indexOf(';'));
+        const prompt = `You check Malaysian payment receipts (bank transfer, DuitNow, FPX, e-wallet). Expected amount: RM${expected.amount}. Expected payee: ${expected.payee || 'unknown'}. Reply as JSON only: {"isReceipt": boolean, "amount": number|null, "date": "YYYY-MM-DD"|null, "reference": string|null, "payee": string|null, "amountMatches": boolean, "payeeMatches": boolean|null, "summary_ms": "one short sentence in Malay"}`;
+        const r = await Promise.race([this._ai.generateContent([prompt, { inlineData: { mimeType: mime, data: b64 } }]), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 45000))]);
+        const t = r.response.text(); const j = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
+        return { ...j, at: Date.now() };
+      } catch (e) { console.warn('AI receipt check unavailable', e); return null; }
+    },
+    async adminApprove(uid, req) {
+      await this.init();
+      try {
+        const u = await this.udoc(uid).get(); const cur = u.exists ? u.data() : {};
+        const start = Math.max(Date.now(), cur.plan === 'premium' && cur.planUntil ? cur.planUntil : 0);
+        const days = (req.months || 1) >= 12 ? 365 : 31 * (req.months || 1);
+        const until = start + days * 864e5;
+        await this.udoc(uid).update({ plan: 'premium', planUntil: until });
+        await this.db.collection('upgrades').doc(uid).update({ status: 'lulus', decidedAt: Date.now(), until });
+        const c = await this.clsRef(uid).get(); if (c.exists) await this.clsRef(uid).update({ premium: true });
+        return until;
+      } catch (e) { throw nice(e); }
+    },
+    async adminReject(uid) {
+      await this.init();
+      try { await this.udoc(uid).update({ tempUntil: Date.now() }); await this.db.collection('upgrades').doc(uid).update({ status: 'ditolak', decidedAt: Date.now() }); } catch (e) { throw nice(e); }
+    },
+    async adminDeleteUser(uid) {
+      await this.init();
+      try {
+        const u = await this.udoc(uid).get(); const d = u.exists ? u.data() : {};
+        const ps = await this.udoc(uid).collection('profiles').get(); for (const x of ps.docs) await x.ref.delete();
+        const c = await this.clsRef(uid).get(); if (c.exists) { const code = c.data().code; if (code) await this.db.collection('classCodes').doc(code).delete().catch(() => {}); await this.clsRef(uid).delete(); }
+        if (d.email) await this.db.collection('emails').doc(d.email).delete().catch(() => {});
+        await this.db.collection('upgrades').doc(uid).delete().catch(() => {});
+        await this.udoc(uid).delete();
+      } catch (e) { throw nice(e); }
     },
     async sendFeedback(f) {
       await this.init();

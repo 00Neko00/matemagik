@@ -9,6 +9,7 @@ service cloud.firestore {
     function userOf(uid) { return get(/databases/$(db)/documents/users/$(uid)).data; }
     function premiumOf(u) {
       return u.get('pilot', false) == true
+        || u.get('tempUntil', 0) > request.time.toMillis()
         || (u.get('plan', 'free') == 'premium' && (u.get('planUntil', null) == null || u.get('planUntil', 0) > request.time.toMillis()));
     }
     function limitFor(role) { return role == 'parent' ? 5 : 1; }
@@ -47,7 +48,15 @@ service cloud.firestore {
         && request.resource.data.profiles.size() <= limitFor(resource.data.role)
         && request.resource.data.get('plan', 'free') == resource.data.get('plan', 'free')
         && request.resource.data.get('planUntil', null) == resource.data.get('planUntil', null)
-        && request.resource.data.get('pilot', false) == resource.data.get('pilot', false));
+        && request.resource.data.get('pilot', false) == resource.data.get('pilot', false)
+        && (request.resource.data.get('tempUntil', null) == resource.data.get('tempUntil', null)
+            // 7-day temporary Premium, once, only together with a new payment receipt
+            || (resource.data.get('tempUntil', null) == null
+                && request.resource.data.tempUntil is int
+                && request.resource.data.tempUntil <= request.time.toMillis() + 8 * 86400000
+                && getAfter(/databases/$(db)/documents/upgrades/$(uid)).data.get('status', '') == 'menunggu'
+                && getAfter(/databases/$(db)/documents/upgrades/$(uid)).data.get('receipt', '') is string
+                && getAfter(/databases/$(db)/documents/upgrades/$(uid)).data.get('receipt', '').size() > 2000)));
       allow delete: if signedIn() && (me() == uid || isAdmin());
 
       // MateMagik Menengah (Form 1–5) saves its own student profiles here
@@ -108,7 +117,10 @@ service cloud.firestore {
 
     // "please give me Premium" requests and tester feedback / bug reports
     match /upgrades/{uid} {
-      allow create, update: if signedIn() && me() == uid;
+      // the payer can only send / resend a request; only the admin can approve or reject
+      allow create, update: if isAdmin() || (signedIn() && me() == uid
+        && request.resource.data.get('status', 'menunggu') == 'menunggu'
+        && request.resource.data.get('receipt', '').size() < 950000);
       allow read, delete: if signedIn() && (me() == uid || isAdmin());
       allow list: if isAdmin();
     }

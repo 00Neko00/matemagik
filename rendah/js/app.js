@@ -619,14 +619,22 @@
       const d = document.createElement('div'); d.className = 'gover modal'; let v = '';
       const paint = (msg) => { d.innerHTML = `<div class="gover-c pinpad"><h3>🔒 ${title}</h3><div class="pindots">${[0, 1, 2, 3].map((i) => `<i class="${i < v.length ? 'on' : ''}"></i>`).join('')}</div>${msg ? `<p class="err">${msg}</p>` : ''}<div class="pinkeys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '✖', 0, '⌫'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div></div>`; };
       paint(); document.body.appendChild(d);
-      d.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) { if (ev.target === d) { d.remove(); res(null); } return; }
-        const k = b.dataset.k; if (k === '✖') { d.remove(); res(null); return; } if (k === '⌫') v = v.slice(0, -1); else if (v.length < 4) v += k;
-        paint(); if (v.length === 4) setTimeout(() => { d.remove(); res(v); }, 150); });
+      let done = false;
+      const close = (out) => { if (done) return; done = true; document.removeEventListener('keydown', onKey, true); d.remove(); res(out); };
+      const press = (k) => { if (done) return; if (k === '✖') { close(null); return; } if (k === '⌫') v = v.slice(0, -1); else if (v.length < 4) v += k;
+        paint(); if (v.length === 4) { const got = v; setTimeout(() => close(got), 150); } };
+      const onKey = (ev) => { // keyboard / number pad: 0–9, Backspace, Esc, Enter
+        if (/^[0-9]$/.test(ev.key)) press(ev.key); else if (ev.key === 'Backspace') press('⌫'); else if (ev.key === 'Escape') press('✖'); else if (ev.key !== 'Enter') return;
+        ev.preventDefault(); ev.stopPropagation(); };
+      document.addEventListener('keydown', onKey, true);
+      d.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) { if (ev.target === d) close(null); return; } press(b.dataset.k); });
     });
   }
-  async function needPin() {
+  // S.parentOk: the parent already unlocked (PIN or password) and no child is open, so the parent's own page doesn't ask again.
+  async function needPin(force) {
     if (!pinOn()) return true;
-    for (let i = 0; i < 3; i++) { const v = await pinPad(i ? L('PIN salah — cuba lagi', 'Wrong PIN — try again') : L('PIN ibu bapa', 'Parent PIN')); if (v == null) return false; if ((await pinHash(v)) === Sync.acct.pinHash) return true; }
+    if (!force && S.parentOk && !S.p) return true;
+    for (let i = 0; i < 3; i++) { const v = await pinPad(i ? L('PIN salah — cuba lagi', 'Wrong PIN — try again') : L('PIN ibu bapa', 'Parent PIN')); if (v == null) return false; if ((await pinHash(v)) === Sync.acct.pinHash) { S.parentOk = true; return true; } }
     toast(L('PIN salah.', 'Wrong PIN.')); return false;
   }
   function viewChildren() {
@@ -1716,6 +1724,7 @@
       btn.disabled = true; const old = btn.textContent; btn.textContent = '…';
       try {
         if (f.id === 'signupForm') await Sync.signUp(email, d.pw); else await Sync.signIn(email, d.pw);
+        S.parentOk = true; // typed the account password: same trust as the PIN
         if (S.upgrade) { // move guest progress into the account
           const g = Store.get(S.upgrade); S.upgrade = null;
           if (g && !g.owner) { g.owner = Sync.user.uid; await Sync.ensureAccount({ role: 'parent', name: g.name, profiles: [g.id], consent: true }); cachePlan(); Store.put(g); await Sync.saveNow(g); S.p = g; S.navFresh = true; go('#/'); render(); toast(L('☁️ Kemajuan dipindahkan ke akaun anda', '☁️ Progress moved into your account')); return; }
@@ -1915,12 +1924,12 @@
     if (a === 'atab') { e.preventDefault(); S.loginTab = b.dataset.t; S.forgotSent = null; render(); return; }
     if (a === 'forgot') { e.preventDefault(); S.forgotEmail = ($('#signinForm') && $('#signinForm').email.value.trim()) || S.forgotEmail || ''; S.forgotSent = null; S.loginTab = 'lupa'; render(); const i = $('#forgotForm input[name=email]'); if (i) i.focus(); return; }
     if (a === 'forgot-resend') { if (S.forgotSent) { b.disabled = true; await sendForgot(S.forgotSent); toast(L('📧 Pautan dihantar semula', '📧 Link sent again')); } return; }
-    if (a === 'pickkid') { const k = (S.kids || []).find((x) => x.id === b.dataset.id); if (k) { S.p = k; S.navFresh = true; Store.put(k); go(takeAfter() || '#/'); render(); } return; }
+    if (a === 'pickkid') { const k = (S.kids || []).find((x) => x.id === b.dataset.id); if (k) { S.parentOk = false; S.p = k; S.navFresh = true; Store.put(k); go(takeAfter() || '#/'); render(); } return; }
     if (a === 'kids') { if (S.p && !(await needPin())) return; openChildren(); return; }
     if (a === 'upgrade') { S.upgrade = S.p.id; S.loginTab = 'daftar'; S.p = null; Store.clearCurrent(); go('#/'); render(); return; }
     if (a === 'copycode') { const c = S.p.id; try { await navigator.clipboard.writeText(c); toast(L('📋 Kod Sync disalin', '📋 Sync Code copied')); } catch { toast(c); } }
     if (a === 'logout' && S.p && S.p.owner && !(await needPin())) return;
-    if (a === 'logout') { if (S.p && S.p.owner || (!S.p && Sync.user)) { try { await Sync.signOut(); } catch { /* */ } } S.kids = null; S.p = null; S.session = null; S.test = null; S.cls = null; S.adm = null; S.clsErr = null; Store.clearCurrent(); go('#/'); render(); if (Sync.enabled) Sync.pilotInfo().then((x) => { S.pilot = x; if (!S.p) render(); }); }
+    if (a === 'logout') { if (S.p && S.p.owner || (!S.p && Sync.user)) { try { await Sync.signOut(); } catch { /* */ } } S.parentOk = false; S.kids = null; S.p = null; S.session = null; S.test = null; S.cls = null; S.adm = null; S.clsErr = null; Store.clearCurrent(); go('#/'); render(); if (Sync.enabled) Sync.pilotInfo().then((x) => { S.pilot = x; if (!S.p) render(); }); }
     if (a === 'reset-data' && !(await needPin())) return;
     if (a === 'reset-data') { if (await ask(L(`Padam semua kemajuan untuk ${esc(S.p.name)}? Tindakan ini tidak boleh dibatalkan.`, `Erase all progress for ${esc(S.p.name)}? This cannot be undone.`), L('Padam', 'Erase'))) { const p = { ...newProfile(S.p.name, S.p.dob, S.p.tahun, S.p.tahunAuto !== false), id: S.p.id, owner: S.p.owner, streak: { last: today(), count: 0 } }; /* keep today so no new daily gift */ S.p = p; Store.put(p); toast(L('Kemajuan dipadam.', 'Progress erased.')); render(); } }
     if (a === 'export' && window.AndroidBridge) { const ok = window.AndroidBridge.saveText(`matemagik-${String(S.p.name).replace(/[^a-z0-9]/gi, '_')}-${S.p.id}.json`, JSON.stringify(S.p, null, 1)); if (!ok) toast(L('⚠️ Gagal menyimpan fail.', '⚠️ Could not save the file.')); return; }
@@ -1955,7 +1964,7 @@
     if (a === 'famno') { try { await Sync.declineInvite(b.dataset.id); S.invites = await Sync.myInvites(); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
     if (a === 'famleave') { if (!(await ask(L('Putuskan sambungan dengan ibu bapa? Mereka tidak lagi melihat kemajuan anda.', 'Unlink from your parent? They will no longer see your progress.'), L('Putuskan', 'Unlink')))) return; try { await Sync.leaveFamily(b.dataset.id); cachePlan(); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
     if (a === 'pinset') {
-      if (pinOn() && !(await needPin())) return;
+      if (pinOn() && !(await needPin(true))) return;
       const v1 = await pinPad(L('PIN baharu (4 digit)', 'New PIN (4 digits)') + (pinOn() ? `<br><small>${L('Tekan ✖ untuk buang PIN', 'Tap ✖ to remove the PIN')}</small>` : '')); 
       if (v1 == null) { if (pinOn() && await ask(L('Buang kunci PIN?', 'Remove the PIN lock?'), L('Buang', 'Remove'))) { await Sync.setPin(null); toast(L('PIN dibuang.', 'PIN removed.')); render(); } return; }
       const v2 = await pinPad(L('Taip sekali lagi', 'Type it again')); if (v2 !== v1) { toast(L('PIN tidak sama. Cuba lagi.', 'PINs do not match. Try again.')); return; }

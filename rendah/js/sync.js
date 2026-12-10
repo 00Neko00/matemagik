@@ -301,7 +301,7 @@
     // ---- family: a parent links a child's own (Murid) account by e-mail; the child accepts on their device ----
     famRef(pid) { return this.db.collection('families').doc(pid || this.user.uid); },
     async myFamily() { await this.init(); try { const d = await this.famRef().get(); return d.exists ? { id: d.id, ...d.data() } : null; } catch (e) { return null; } },
-    async familyMembers() { await this.init(); try { const q = await this.famRef().collection('members').get(); return Object.fromEntries(q.docs.map((d) => [d.id, d.data()])); } catch (e) { return {}; } },
+    async familyMembers(pid) { await this.init(); try { const q = await this.famRef(pid).collection('members').get(); return Object.fromEntries(q.docs.map((d) => [d.id, d.data()])); } catch (e) { return {}; } },
     async familyInvite(email, kidsCount) {
       await this.init(); email = String(email || '').toLowerCase().trim();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error(L('E-mel tidak sah.', 'Invalid e-mail.'));
@@ -314,7 +314,7 @@
       if ((f.invites || []).includes(email)) throw new Error(L('Jemputan sudah dihantar — minta anak terima di app.', 'Invite already sent — ask your child to accept it in the app.'));
       if (kidsCount + (f.students || []).length + (f.invites || []).length >= 5) throw new Error(L('Had 5 anak telah dicapai.', 'The 5-child limit is reached.'));
       const data = { parent: this.user.uid, parentEmail: this.user.email, parentName: (this.acct && this.acct.name) || '', premium: !!(this.plan && this.plan.premium && ['admin', 'pilot', 'premium', 'temp'].includes(this.plan.source)), students: f.students || [], invites: [...(f.invites || []), email], at: Date.now() };
-      try { await this.famRef().set(data); } catch (e) { throw nice(e); }
+      try { await this.famRef().set(data, { merge: true }); } catch (e) { throw nice(e); }
       return who;
     },
     /** Make a pupil account with a login ID (no e-mail). It is created in a separate Firebase app so the
@@ -354,7 +354,7 @@
       const f = (await this.myFamily()) || { students: [], invites: [] };
       if (kidsCount + (f.students || []).length + (f.invites || []).filter((x) => x !== email).length >= 5) throw new Error(L('Had 5 anak telah dicapai.', 'The 5-child limit is reached.'));
       const prem = !!(this.plan && this.plan.premium && ['admin', 'pilot', 'premium', 'temp'].includes(this.plan.source));
-      try { await this.famRef().set({ parent: pUid, parentEmail: this.user.email, parentName: (this.acct && this.acct.name) || '', premium: prem, students: f.students || [], invites: [...new Set([...(f.invites || []), email])], at: Date.now() }); } catch (e) { throw nice(e); }
+      try { await this.famRef().set({ parent: pUid, parentEmail: this.user.email, parentName: (this.acct && this.acct.name) || '', premium: prem, students: f.students || [], invites: [...new Set([...(f.invites || []), email])], at: Date.now() }, { merge: true }); } catch (e) { throw nice(e); }
       let r;
       try {
         r = await this.createIdAccount(id, pw, prof, { parent: pUid }, async (uid, kDb) => {
@@ -377,8 +377,76 @@
       await this.clsRef().collection('creds').doc(r.uid).set({ id: r.id, pw, name: prof.name, at: Date.now() }).catch((e) => console.warn('creds', e));
       return r;
     },
+    // ---- pupil IDs: is it free? / forgot password / new password ----
+    /** true = the ID is already used, false = free, null = could not check */
+    async idTaken(id) {
+      id = String(id || '').trim().toLowerCase(); if (!ID_RE.test(id)) return null;
+      try { const d = await this.db.collection('emails').doc(id + '@' + ID_DOMAIN).get(); return d.exists; } catch (e) { return null; }
+    },
+    /** A pupil who forgot their password asks for help (no login needed): the parent / teacher sees it in the app. */
+    async askIdHelp(id) {
+      await this.init(); id = String(id || '').trim().toLowerCase().replace(/@.*$/, '');
+      if (!ID_RE.test(id)) throw new Error(L('Taip ID anda dahulu.', 'Type your ID first.'));
+      try { await this.db.collection('idHelp').doc(id).set({ at: Date.now() }); } catch (e) { throw nice(e); }
+    },
+    /** Help requests for the IDs in my creds list (family = parent / co-parent, class = teacher). */
+    async idHelpFor(credsCol) {
+      try {
+        const q = await credsCol.get(), out = [];
+        await Promise.all(q.docs.map(async (d) => { const c = d.data(); if (!c.id) return; const h = await this.db.collection('idHelp').doc(c.id).get().catch(() => null); if (h && h.exists) out.push({ uid: d.id, ...c, helpAt: h.data().at }); }));
+        return out;
+      } catch (e) { return []; }
+    },
+    async clearIdHelp(id) { try { await this.db.collection('idHelp').doc(id).delete(); } catch (e) { /* */ } },
+    /** Parent / teacher sets a new password for a pupil ID they made (signs in as the pupil in the side app). */
+    async setKidPassword(credsRef, newPw) {
+      await this.init();
+      if (String(newPw || '').length < 6) throw new Error(L('Kata laluan mesti sekurang-kurangnya 6 aksara.', 'The password must be at least 6 characters.'));
+      const c = (await credsRef.get()).data(); if (!c || !c.id || !c.pw) throw new Error(L('Kata laluan lama tidak disimpan — buat ID baharu.', 'The old password was not saved — make a new ID.'));
+      const app = firebase.apps.find((a) => a.name === 'mm-kid') || firebase.initializeApp(cfg, 'mm-kid'), kAuth = app.auth();
+      if (window.MM_EMU && !app._mmEmu) { kAuth.useEmulator('http://127.0.0.1:9099'); app.firestore().useEmulator('127.0.0.1', 8089); app._mmEmu = true; }
+      try { await kAuth.setPersistence(firebase.auth.Auth.Persistence.NONE); } catch (e) { /* */ }
+      try { const r = await kAuth.signInWithEmailAndPassword(c.id + '@' + ID_DOMAIN, c.pw); await r.user.updatePassword(newPw); }
+      catch (e) { throw nice(e); } finally { await kAuth.signOut().catch(() => {}); }
+      await credsRef.update({ pw: newPw, at: Date.now() });
+      await this.clearIdHelp(c.id);
+    },
+    // ---- the other parent (ayah / ibu): their own Parent account joins the family to see the board ----
+    async coInvite(email) {
+      await this.init(); email = String(email || '').toLowerCase().trim();
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error(L('E-mel tidak sah.', 'Invalid e-mail.'));
+      if (email === (this.user.email || '').toLowerCase()) throw new Error(L('Itu e-mel anda sendiri.', 'That is your own e-mail.'));
+      const who = await this.lookupEmail(email).catch(() => null);
+      if (!who) throw new Error(L('Akaun dengan e-mel ini belum wujud. Minta pasangan anda daftar dahulu sebagai “Ibu bapa”.', 'No account with this e-mail yet. Ask your partner to sign up as “Parent” first.'));
+      if (who.role !== 'parent') throw new Error(L('Akaun ini bukan akaun Ibu bapa.', 'This is not a Parent account.'));
+      const f = (await this.myFamily()) || { students: [], invites: [] };
+      if ((f.coparents || []).includes(who.uid)) throw new Error(L('Sudah disambung.', 'Already linked.'));
+      if ((f.coparents || []).length + (f.coInvites || []).length >= 3) throw new Error(L('Had 3 penjaga tambahan.', 'Limit of 3 extra guardians.'));
+      const prem = !!(this.plan && this.plan.premium && ['admin', 'pilot', 'premium', 'temp'].includes(this.plan.source));
+      try { await this.famRef().set({ parent: this.user.uid, parentEmail: this.user.email, parentName: (this.acct && this.acct.name) || '', premium: f.premium ?? prem, students: f.students || [], invites: f.invites || [], coparents: f.coparents || [], coInvites: [...new Set([...(f.coInvites || []), email])], at: Date.now() }, { merge: true }); } catch (e) { throw nice(e); }
+      return who;
+    },
+    async coCancel(email) { try { await this.famRef().update({ coInvites: firebase.firestore.FieldValue.arrayRemove(email) }); } catch (e) { throw nice(e); } },
+    async coRemove(uid) { try { await this.famRef().update({ coparents: firebase.firestore.FieldValue.arrayRemove(uid) }); } catch (e) { throw nice(e); } },
+    async myCoInvites() { await this.init(); const em = (this.user && this.user.email || '').toLowerCase(); if (!em) return []; try { const q = await this.db.collection('families').where('coInvites', 'array-contains', em).get(); return q.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { return []; } },
+    async coAccept(pid) { const em = this.user.email.toLowerCase(), FV = firebase.firestore.FieldValue; try { await this.famRef(pid).update({ coparents: FV.arrayUnion(this.user.uid), coInvites: FV.arrayRemove(em) }); } catch (e) { throw nice(e); } },
+    async coDecline(pid) { try { await this.famRef(pid).update({ coInvites: firebase.firestore.FieldValue.arrayRemove(this.user.email.toLowerCase()) }); } catch (e) { throw nice(e); } },
+    async coLeave(pid) { try { await this.famRef(pid).update({ coparents: firebase.firestore.FieldValue.arrayRemove(this.user.uid) }); } catch (e) { throw nice(e); } },
+    /** Families where I am the other parent, with their children (the main parent's own profiles + linked accounts). */
+    async coFamilies() {
+      await this.init(); if (!this.user) return [];
+      try {
+        const q = await this.db.collection('families').where('coparents', 'array-contains', this.user.uid).get();
+        return await Promise.all(q.docs.map(async (d) => {
+          const f = { id: d.id, ...d.data() };
+          f.mem = await this.familyMembers(d.id);
+          try { const p = await this.db.collection('users').doc(d.id).collection('profiles').get(); f.kids = p.docs.map((x) => x.data().profile).filter(Boolean); } catch (e) { f.kids = []; }
+          return f;
+        }));
+      } catch (e) { return []; }
+    },
     async classCreds(uid) { await this.init(); try { const d = await this.clsRef().collection('creds').doc(uid).get(); return d.exists ? d.data() : null; } catch (e) { return null; } },
-    async familyCreds(uid) { await this.init(); try { const d = await this.famRef().collection('creds').doc(uid).get(); return d.exists ? d.data() : null; } catch (e) { return null; } },
+    async familyCreds(uid, pid) { await this.init(); try { const d = await this.famRef(pid).collection('creds').doc(uid).get(); return d.exists ? d.data() : null; } catch (e) { return null; } },
     async familyCancel(email) { try { await this.famRef().update({ invites: firebase.firestore.FieldValue.arrayRemove(email) }); } catch (e) { throw nice(e); } },
     async familyRemove(uid) { try { await this.famRef().update({ students: firebase.firestore.FieldValue.arrayRemove(uid) }); await this.famRef().collection('members').doc(uid).delete().catch(() => {}); await this.famRef().collection('creds').doc(uid).delete().catch(() => {}); } catch (e) { throw nice(e); } },
     async familySyncPremium() { try { const f = await this.famRef().get(); if (f.exists) { const prem = !!(this.plan && this.plan.premium && ['admin', 'pilot', 'premium', 'temp'].includes(this.plan.source)); if (f.data().premium !== prem) await this.famRef().update({ premium: prem }); } } catch (e) { /* */ } },

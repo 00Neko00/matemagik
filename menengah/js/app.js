@@ -870,6 +870,7 @@
   let timerH = null;
   function startTimer(getT, onEnd) { clearInterval(timerH); const tick = () => { const t = getT(); const el = $('#timer'); if (!t || t.done || !t.limit) { clearInterval(timerH); return; } const left = t.limit - Math.round((Date.now() - t.start) / 1000); if (el) { el.textContent = `⏱ ${Math.floor(Math.max(0, left) / 60)}:${String(Math.max(0, left) % 60).padStart(2, '0')}`; el.classList.toggle('warn', left < 120); } if (left <= 0) { clearInterval(timerH); onEnd(); } }; tick(); timerH = setInterval(tick, 1000); }
   function render() {
+    if (location.hash === '#/' || location.hash === '#') history.replaceState(null, '', location.pathname + location.search); // home / log-in page: clean address, no "#/"
     window.GAMES && window.GAMES.stop(); window.SFX && SFX.stopMusic();
     const app = $('#app'); const [path, qs] = location.hash.slice(1).split('?'); const parts = (path || '/').split('/').filter(Boolean); const params = new URLSearchParams(qs || '');
     if (!S.p) { app.innerHTML = viewLogin(); return; }
@@ -973,7 +974,7 @@
     if (a === 'signrole') { S.signRole = b.value; setTimeout(render, 0); return; }
     if (a === 'auth-tab') { S.authTab = b.dataset.t; render(); return; }
     if (a === 'eye') { const i = b.parentNode.querySelector('input'); i.type = i.type === 'password' ? 'text' : 'password'; return; }
-    if (a === 'forgot') { const em = ($('#authForm [name=email]') || {}).value || ''; if (!em.trim()) { toast(L('Taip e-mel anda dahulu.', 'Type your email first.')); return; } try { await Sync.resetPassword(em.trim()); toast('📧 ' + L('Pautan set semula dihantar ke e-mel.', 'Reset link sent to your email.')); } catch (err) { toast('⚠️ ' + esc(err.message)); } return; }
+    if (a === 'forgot') { const em = ($('#authForm [name=email]') || {}).value || ''; if (!em.trim()) { toast(L('Taip e-mel anda dahulu.', 'Type your email first.')); return; } try { const r = await Sync.resetPassword(em.trim()); toast(r === 'id' ? '🔑 ' + L('Permintaan dihantar! Ibu bapa / guru anda akan nampak amaran dan boleh beri kata laluan baharu.', 'Request sent! Your parent / teacher will see an alert and can give you a new password.') : '📧 ' + L('Pautan set semula dihantar ke e-mel.', 'Reset link sent to your email.')); } catch (err) { toast('⚠️ ' + esc(err.message)); } return; }
     if (a === 'signout') { if (S.p && S.p.owner) { Store.clearCurrent(); S.p = null; } await Sync.signOut(); S.cloud = null; S.linking = null; S.authTab = 'in'; go('#/'); render(); return; }
     if (a === 'cloud-pick') { b.disabled = true; try { const r = await Sync.pull(b.dataset.id); const local = Store.get(b.dataset.id); const p = Sync.merge(local, r); if (!p) throw new Error('?'); p.owner = Sync.user.uid; S.p = p; Store.put(p); go('#/'); render(); } catch (err) { b.disabled = false; toast('⚠️ ' + esc(err.message)); } return; }
     if (a === 'link-start') { S.linking = S.p; S.authTab = 'up'; S.p = null; go('#/'); render(); return; }

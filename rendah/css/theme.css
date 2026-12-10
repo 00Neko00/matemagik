@@ -623,3 +623,31 @@ label.check.litesw small{flex-basis:100%;padding-left:32px;font-weight:500;color
 .credrow{display:flex;justify-content:space-between;gap:12px;background:#fff;border-radius:12px;padding:10px 14px;margin:6px 0}
 .credrow b{font-family:ui-monospace,Consolas,monospace;font-size:18px;letter-spacing:.5px;user-select:all}
 .idgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 12px;align-items:end}
+/* 📲 Duel 2 Peranti */
+.duelbanner{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.duelbtn.two{background:linear-gradient(135deg,#12b886,#4f7cff)}
+.famduel{margin:14px 0 4px;text-align:left}
+.rduel-page{max-width:760px;margin:0 auto;padding:14px 14px 40px}
+.rduel-top{display:flex;align-items:center;gap:12px;margin-bottom:10px;font-size:1.1em}
+.rdcode-in{font-size:28px;letter-spacing:6px;text-align:center;text-transform:uppercase;font-family:ui-monospace,Consolas,monospace}
+.rd-lobby{text-align:center}.rd-ready{font-size:1.15em;margin:12px 0}.rd-wait{animation:rdpulse 1.4s ease-in-out infinite}
+@keyframes rdpulse{50%{opacity:.45}}
+.rd-bars{display:grid;gap:8px;margin-bottom:12px}
+.rd-bar{display:grid;grid-template-columns:minmax(90px,auto) 1fr auto auto;gap:10px;align-items:center;background:#fff;border-radius:14px;padding:8px 12px;border:1px solid var(--line)}
+.rd-bar.me{border:2px solid #4f7cff}.rd-bar .ubar{height:12px}.rd-s{font-size:1.4em;min-width:1.5em;text-align:right}
+.rd-count{font-size:min(30vw,160px);font-weight:900;text-align:center;color:#7c5cff;animation:rdpulse 1s ease-in-out infinite}
+.rd-q .rd-n{font-weight:700;opacity:.7;margin-bottom:6px}.rd-q .dq{margin-bottom:10px;font-size:clamp(18px,3vw,26px)}
+.rd-q .dch .lv-ch{min-height:72px;font-size:22px}
+.dch .lv-ch.right{outline:4px solid #12b886;opacity:1}.dch .lv-ch.wrong{outline:4px solid #ff4d4f;opacity:1}.dch .lv-ch.dim{opacity:.35}
+.rd-end .dmsg{min-height:180px}
+.rd-bar .ubar i{background:#4f7cff}.rd-bar:not(.me) .ubar i{background:#ff9f43}
+.idhint{display:block;min-height:1.2em;font-size:.85em;font-weight:600;margin-top:3px;opacity:.75}.idhint.good{color:#0c8a5f;opacity:1}.idhint.bad{color:#d63031;opacity:1}
+.famacts{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+.famact{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px;border-radius:18px;border:0;color:#fff;text-decoration:none;font-family:inherit;cursor:pointer;font-size:22px;text-align:center}
+.famact b{font-size:14px}.famact small{font-size:11px;opacity:.9;font-weight:500}
+.famact.a1{background:linear-gradient(135deg,#12b886,#4f7cff)}.famact.a2{background:linear-gradient(135deg,#7c5cff,#b45cff)}.famact.a3{background:linear-gradient(135deg,#ff8a5c,#ffb84d)}
+@media (max-width:420px){.famact small{display:none}}
+.helpcard,.invcard{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;background:#fff4e6;border:2px solid #ffb84d;border-radius:16px;padding:10px 14px;margin:8px 0;text-align:left}
+.helpcard{background:#fff0f0;border-color:#ff7675}.helpcard>span:first-of-type,.invcard>span:first-of-type{flex:1 1 200px}
+.cobox{text-align:left}.corow{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line)}
+.duel2-btn{background:linear-gradient(135deg,#12b886,#4f7cff)!important;color:#fff!important}

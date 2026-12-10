@@ -62,7 +62,11 @@
     async signIn(email, pw) { await this.init(); email = toLogin(email); try { const r = await this.auth.signInWithEmailAndPassword(email, pw); this.user = r.user; return r.user; } catch (e) { throw nice(e); } },
     async signOut() { Object.keys(timers).forEach((k) => this.flush(k)); if (this.auth) await this.auth.signOut(); this.user = null; this.acct = null; this.classes = []; this.plan = { premium: false, source: null }; },
     async resetPassword(email) {
-      if (isIdEmail(toLogin(email))) throw new Error(L('Akaun ID pelajar tiada e-mel. Minta ibu bapa / guru semak kata laluan anda.', 'A student ID account has no e-mail. Ask your parent / teacher to check your password.'));
+      if (isIdEmail(toLogin(email))) { // no e-mail: the parent / teacher who made the ID sees a help alert in MateMagik
+        await this.init(); const id = toLogin(email).split('@')[0];
+        try { await this.db.collection('idHelp').doc(id).set({ at: Date.now() }); } catch (e) { throw nice(e); }
+        return 'id';
+      }
       await this.init();
       this.auth.languageCode = (window.LANG && window.LANG() === 'en') ? 'en' : 'ms';
       const back = ((window.MM_CONFIG && window.MM_CONFIG.siteUrl) || location.href.split('#')[0]);

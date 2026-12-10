@@ -12,6 +12,10 @@ service cloud.firestore {
         || u.get('tempUntil', 0) > request.time.toMillis()
         || (u.get('plan', 'free') == 'premium' && (u.get('planUntil', null) == null || u.get('planUntil', 0) > request.time.toMillis()));
     }
+    function isCoParent(pid) {
+      return signedIn() && exists(/databases/$(db)/documents/families/$(pid))
+        && me() in get(/databases/$(db)/documents/families/$(pid)).data.get('coparents', []);
+    }
     function limitFor(role) { return role == 'parent' ? 5 : 1; }
     function pilotPath() { return /databases/$(db)/documents/meta/pilot; }
     // a new user may mark themselves "pilot" only while taking one free slot in the same transaction
@@ -62,6 +66,28 @@ service cloud.firestore {
       }
     }
 
+    // ---------- 📲 Duel 2 Peranti: two logged-in players, each on their own device ----------
+    match /duels/{code} {
+      function duel() { return get(/databases/$(db)/documents/duels/$(code)).data; }
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && code.matches('^[A-Z0-9]{6}$')
+        && request.resource.data.host == me() && request.resource.data.guest == null
+        && request.resource.data.state == 'lobby' && request.resource.data.qs.size() <= 15;
+      allow update: if signedIn() && (
+          (resource.data.host == me() && request.resource.data.host == me() && request.resource.data.guest == resource.data.guest
+            && request.resource.data.qs.size() <= 15)
+          // the second player takes the free seat (only the seat)
+          || (resource.data.guest == null && request.resource.data.guest == me() && resource.data.host != me()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guest', 'guestName'])));
+      allow delete: if signedIn() && resource.data.host == me();
+      match /p/{uid} {
+        allow read: if signedIn() && (duel().host == me() || duel().guest == me());
+        allow create, update: if signedIn() && me() == uid && (duel().host == me() || duel().guest == me());
+        allow delete: if signedIn() && (me() == uid || duel().host == me());
+      }
+    }
+
     match /meta/pilot {
       allow get: if true;
       allow create: if isAdmin() || (signedIn() && request.resource.data.count == 1 && request.resource.data.max == 10
@@ -104,7 +130,7 @@ service cloud.firestore {
       }
 
       match /profiles/{pid} {
-        allow read: if signedIn() && (me() == uid || isAdmin());
+        allow read: if signedIn() && (me() == uid || isAdmin() || isCoParent(uid));
         allow create, update: if signedIn() && me() == uid
           && (!exists(/databases/$(db)/documents/users/$(uid))
               || pid in getAfter(/databases/$(db)/documents/users/$(uid)).data.profiles);
@@ -159,12 +185,24 @@ service cloud.firestore {
           && d.students.size() + d.invites.size() + userOf(pid).get('profiles', []).size() <= 5
           && (d.premium == false || premiumOf(userOf(pid)) || isAdmin());
       }
-      allow read: if signedIn() && (me() == pid || me() in resource.data.students || myEmail() in resource.data.invites || isAdmin());
+      allow read: if signedIn() && (me() == pid || me() in resource.data.students || myEmail() in resource.data.invites
+                                   || me() in resource.data.get('coparents', []) || myEmail() in resource.data.get('coInvites', []) || isAdmin());
       allow create: if signedIn() && me() == pid && userOf(pid).role == 'parent' && famOk(request.resource.data)
         && request.resource.data.students.size() == 0;
       // parent: may invite / cancel / remove, but can never add a child's account directly
       allow update: if signedIn() && me() == pid && famOk(request.resource.data)
           && request.resource.data.students.toSet().difference(resource.data.students.toSet()).size() == 0
+          && request.resource.data.get('coparents', []).toSet().difference(resource.data.get('coparents', []).toSet()).size() == 0
+          && request.resource.data.get('coInvites', []).size() <= 3
+        // other parent (ayah / ibu): accept or decline my invite, or leave
+        || signedIn() && me() != pid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['coparents', 'coInvites'])
+          && ((myEmail() in resource.data.get('coInvites', [])
+               && request.resource.data.coInvites.toSet() == resource.data.coInvites.toSet().difference([myEmail()].toSet())
+               && (request.resource.data.get('coparents', []).toSet() == resource.data.get('coparents', []).toSet().union([me()].toSet())
+                   || request.resource.data.get('coparents', []).toSet() == resource.data.get('coparents', []).toSet()))
+            || (me() in resource.data.get('coparents', [])
+               && request.resource.data.coparents.toSet() == resource.data.coparents.toSet().difference([me()].toSet())
+               && request.resource.data.get('coInvites', []).toSet() == resource.data.get('coInvites', []).toSet()))
         // child: accept (add only myself, remove my e-mail), decline (remove my e-mail) or leave (remove only myself)
         || signedIn() && me() != pid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['students', 'invites'])
           && ((myEmail() in resource.data.invites
@@ -177,14 +215,23 @@ service cloud.firestore {
         || isAdmin();
       allow delete: if signedIn() && (me() == pid || isAdmin());
       match /members/{sid} {
-        allow read: if signedIn() && (me() == pid || me() == sid || isAdmin());
+        allow read: if signedIn() && (me() == pid || me() == sid || isAdmin() || isCoParent(pid));
         allow create, update: if signedIn() && me() == sid && sid in get(/databases/$(db)/documents/families/$(pid)).data.students;
         allow delete: if signedIn() && (me() == pid || me() == sid || isAdmin());
       }
       // login ID + password of a child account the parent made (parent only, so they can tell the child again)
       match /creds/{sid} {
-        allow read, write: if signedIn() && me() == pid;
+        allow read: if signedIn() && (me() == pid || isCoParent(pid));
+        allow write: if signedIn() && me() == pid;
       }
+    }
+
+    // a pupil with a login ID who forgot the password asks for help (no login needed; only says "help for this ID").
+    // The parent / teacher who made the ID sees it in the app.
+    match /idHelp/{id} {
+      allow create, update: if id.matches('^[a-z0-9][a-z0-9._-]{3,19}$') && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at is int;
+      allow get, delete: if signedIn();
+      allow list: if false;
     }
 
     match /classCodes/{code} {

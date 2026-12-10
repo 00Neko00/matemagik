@@ -700,3 +700,4 @@ label.check.litesw small{flex-basis:100%;padding-left:32px;font-weight:500;color
 .joinapp{max-width:620px;margin:40px auto}
 .admin-page .wrap{max-width:1180px}
 .orph-act{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.orph-act input[type=email]{min-width:220px;padding:8px;border-radius:10px}.orph-act select{padding:8px;border-radius:10px}
+.playas.one{grid-template-columns:1fr}

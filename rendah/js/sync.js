@@ -207,7 +207,7 @@
           try { localStorage.removeItem(pk); } catch (e) { /* */ }
           try { await this.db.collection('emails').doc(email).set({ uid: this.user.uid, role: this.acct.role, name: this.acct.name || '' }); } catch (e) { console.warn('email index', e); }
         }
-      } catch (e) { console.warn('account', e); this.acct = (this.acct && !this.acct.offline ? this.acct : null) || { role: info.role || 'parent', profiles: [], plan: 'free', pilot: false, offline: true }; }
+      } catch (e) { console.warn('account', e); this.acct = (this.acct && !this.acct.offline && !this.acct.cached ? this.acct : null) || { role: info.role || (this.acct && this.acct.role) || 'parent', profiles: [], plan: 'free', pilot: false, offline: true }; }
       await this.loadClasses();
       if (this.acct && this.acct.pilot) await this.pilotInfo();
       this.computePlan();

@@ -485,7 +485,7 @@
   document.addEventListener('submit', async (e) => {
     const f = e.target; if (f.id !== 'lvSetup' && f.id !== 'lvJoin') return;
     e.preventDefault(); const er = $('#lvErr'), btn = f.querySelector('button[type=submit]'); er.textContent = ''; btn.disabled = true;
-    try { if (f.id === 'lvSetup') await createGame(f); else await playerJoin(f); } catch (x) { er.textContent = x.message; } btn.disabled = false;
+    try { if (f.id === 'lvSetup') await createGame(f); else await playerJoin(f); } catch (x) { er.textContent = /permission/i.test(x.message) ? L('Tiada kebenaran: admin perlu tampal peraturan Firestore terkini (firestore-rules.txt) dan Publish. Pastikan juga akaun ini Guru Premium.', 'No permission: the admin must paste the latest Firestore rules (firestore-rules.txt) and Publish. Also make sure this is a Premium Teacher account.') : x.message; } btn.disabled = false;
   }, true);
   document.addEventListener('click', async (e) => {
     const b = e.target.closest('[data-lv]'); if (!b) return;

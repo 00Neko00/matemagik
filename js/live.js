@@ -9,7 +9,7 @@
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const SHAPES = [['▲', 'c0'], ['◆', 'c1'], ['●', 'c2'], ['■', 'c3']];
   const AV = ['🦊', '🐼', '🐯', '🐸', '🐵', '🦁', '🐨', '🐰', '🐻', '🐧', '🦄', '🐙', '🐢', '🦉', '🐳', '🦖'];
-  const avatar = (uid) => AV[[...String(uid)].reduce((a, c) => a + c.charCodeAt(0), 0) % AV.length];
+  const avatar = (uid) => String(uid).startsWith('bot_') ? '🤖' : AV[[...String(uid)].reduce((a, c) => a + c.charCodeAt(0), 0) % AV.length];
   const ROLES = {
     serigala: { i: '🐺', ms: 'Serigala Nombor', en: 'Number Wolf', team: 'serigala', d: ['Setiap malam, jawab betul untuk pilih seorang penduduk untuk ditidurkan. Jangan sampai kamu ditangkap!', 'Each night, answer correctly to choose a villager to put to sleep. Don\'t get caught!'] },
     bomoh: { i: '🔮', ms: 'Tok Nujum', en: 'Seer', team: 'kampung', d: ['Setiap malam, jawab betul untuk mengintai seorang pemain — adakah dia Serigala?', 'Each night, answer correctly to peek at one player — are they a Wolf?'] },
@@ -123,9 +123,9 @@
   function awakeIds() { const h = LV.h; return Object.keys(h.players).filter((id) => (h.players[id].status || 'awake') === 'awake'); }
   function updCount() {
     const h = LV.h; if (!h || !h.g) return;
-    const el = $('#lvAns'); const total = activeIds().length, got = Object.keys(h.answers).length;
-    if (el) el.textContent = `${got}/${total}`;
-    if (['q', 'night', 'vote'].includes(h.g.state) && total && got >= total && !h.resolving) setTimeout(() => hostResolve(), 600);
+    const el = $('#lvAns'); const humans = activeIds().filter((id) => !isBot(id)), got = Object.keys(h.answers).length;
+    if (el) el.textContent = `${got}/${humans.length}`;
+    if (['q', 'night', 'vote'].includes(h.g.state) && humans.length && got >= humans.length && !h.resolving) setTimeout(() => hostResolve(), 600);
   }
   function hostTick() {
     const h = LV.h, g = h.g; clearInterval(h.tick);
@@ -136,6 +136,7 @@
       const left = Math.max(0, Math.ceil(g.dur - (Date.now() - start) / 1000)); const el = $('#lvTime'); if (el) { el.textContent = left; el.classList.toggle('low', left <= 5); }
       if (left <= 0) { clearInterval(h.tick); hostResolve(); }
     }, 250);
+    if (!activeIds().some((id) => !isBot(id))) { clearTimeout(h.botT); h.botT = setTimeout(() => { if (h.g && h.g.i === g.i) hostResolve(); }, 5000); } // demo only: bots answer quickly
   }
 
   async function hostStart() {
@@ -182,8 +183,31 @@
     try {
       // make sure we have every answer the server accepted
       const s = await gref(h.db, h.pin).collection('answers').where('i', '==', g.i).get(); h.answers = {}; s.forEach((d) => (h.answers[d.data().uid] = d.data()));
+      botAnswers();
       if (g.state === 'q') await quizReveal(); else if (g.state === 'night') await nightResolve(); else if (g.state === 'vote') await voteResolve();
     } catch (e) { h.resolving = false; M().toast('⚠️ ' + esc(e.message)); }
+  }
+  const isBot = (id) => String(id).startsWith('bot_');
+  // demo players: ~70% correct, random speed, random sensible targets
+  function botAnswers() {
+    const h = LV.h, g = h.g, R = (h.key && h.key.roles) || {};
+    const ans = g.state === 'q' ? h.key.qs[g.k].ans : h.key.cur && h.key.cur.ans, nCh = (g.q && g.q.choices.length) || 4;
+    const t0 = g.t0 && g.t0.toMillis ? g.t0.toMillis() : Date.now(), awake = awakeIds();
+    activeIds().filter(isBot).forEach((id) => {
+      const ok = Math.random() < 0.7, c = ok ? ans : (ans + 1 + Math.floor(Math.random() * (nCh - 1))) % nCh, ms = t0 + 1500 + Math.random() * g.dur * 700;
+      let pool = awake.filter((x) => x !== id);
+      if (g.state === 'night' && R[id] === 'serigala') pool = pool.filter((x) => R[x] !== 'serigala');
+      if (g.state === 'night' && R[id] === 'penjaga') pool = awake;
+      h.answers[id] = { uid: id, i: g.i, c, at: { toMillis: () => ms }, target: pool.length ? pool[Math.floor(Math.random() * pool.length)] : '' };
+    });
+  }
+  async function addBots() {
+    const h = LV.h, base = gref(h.db, h.pin), b = h.db.batch();
+    const NM = ['Robo', 'Bit', 'Kiko', 'Zuzu', 'Pixel', 'Nano', 'Tobi', 'Miko', 'Bolt', 'Gigi', 'Rara', 'Dodo', 'Lulu', 'Jojo', 'Momo', 'Yuyu'];
+    const have = new Set(Object.values(h.players).map((p) => p.name));
+    let k = 0; for (const n of NM) { if (k >= 5) break; const name = n; if (have.has(name)) continue; b.set(base.collection('players').doc('bot_' + Math.random().toString(36).slice(2, 9)), { name, score: 0, at: Date.now() + k, ok: 0, streak: 0, status: 'awake' }); k++; }
+    if (!k) return M().toast(L('Cukup pemain demo.', 'Enough demo players.'));
+    await b.commit();
   }
   async function quizReveal() {
     const h = LV.h, g = h.g, q = h.key.qs[g.k], dur = g.dur * 1000, t0 = g.t0 && g.t0.toMillis ? g.t0.toMillis() : Date.now() - dur;
@@ -274,7 +298,8 @@
     if (g.state === 'lobby') {
       body = `<div class="lv-lobby"><div class="lv-join"><small>${L('Sertai di', 'Join at')}</small><b>${esc(joinUrl().replace(/^https?:\/\//, ''))}</b><small>${L('PIN permainan', 'Game PIN')}</small><div class="lv-pin">${pin.slice(0, 3)} ${pin.slice(3)}</div><div id="lvQr" class="lv-qr"></div></div>
         <div class="lv-who"><h3>${W ? '🐺 Serigala Nombor' : '⚡ ' + L('Kuiz Langsung', 'Live Quiz')} · ${L('Tahun', 'Year')} ${g.tahun}${W ? '' : ` · ${g.n} ${L('soalan', 'questions')}`}</h3><p><b id="lvPc">${np}</b> ${L('pemain', 'players')}</p><div id="lvPlayers" class="lv-chips">${playerChips(h.players, true)}</div>
-        <button class="btn primary big" data-lv="start">▶ ${L('Mula', 'Start')}</button></div></div>`;
+        <div class="actions-row"><button class="btn primary big" data-lv="start">▶ ${L('Mula', 'Start')}</button><button class="btn" data-lv="bots">🤖 +5 ${L('pemain demo', 'demo players')}</button></div>
+        <p class="fine">🤖 ${L('Pemain demo menjawab sendiri — untuk cikgu mencuba permainan tanpa murid. Buang dengan ✕.', 'Demo players answer by themselves — for teachers to try a game without pupils. Remove with ✕.')}</p></div></div>`;
       setTimeout(qr, 0);
     } else if (g.state === 'q') {
       body = `<div class="lv-qhead"><span>${L('Soalan', 'Question')} ${g.k + 1}/${g.n}</span><span class="lv-time" id="lvTime">${g.dur}</span><span>📨 <b id="lvAns">${Object.keys(h.answers).length}/${np}</b></span></div>
@@ -467,6 +492,7 @@
     const a = b.dataset.lv, h = LV.h, p = LV.p;
     try {
       if (a === 'start') return await hostStart();
+      if (a === 'bots') return await addBots();
       if (a === 'kick') return await gref(h.db, h.pin).collection('players').doc(b.dataset.id).delete();
       if (a === 'skip') return await hostResolve();
       if (a === 'board') return await gref(h.db, h.pin).update({ state: 'board' });

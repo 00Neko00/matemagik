@@ -331,6 +331,7 @@
       } catch (e) { throw nice(e); }
     },
     async adminSetPilot(x) { await this.init(); try { await this.pilotRef().set(x, { merge: true }); } catch (e) { throw nice(e); } },
+    async adminClasses() { await this.init(); try { const q = await this.db.collection('classes').get(); return q.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { return []; } },
     async adminList(col) { await this.init(); try { const q = await this.db.collection(col).orderBy('at', 'desc').limit(200).get(); return q.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { throw nice(e); } },
     async adminDel(col, id) { await this.init(); try { await this.db.collection(col).doc(id).delete(); } catch (e) { throw nice(e); } },
     async adminUpdate(col, id, x) { await this.init(); try { await this.db.collection(col).doc(id).update(x); } catch (e) { throw nice(e); } },

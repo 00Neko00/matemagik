@@ -461,3 +461,25 @@ button.lv-ch{cursor:pointer;font-family:inherit}button.lv-ch:active{transform:tr
 .lvc-t{font-family:'Cinzel',serif;font-size:34px;font-weight:900;color:#4b2fd6}.lvc-n{font-family:'Dancing Script',cursive;font-size:54px;color:#222}
 .lvc-m{font-size:18px;max-width:150mm;margin:0 auto}.lvc-d{color:#555}
 .lvc-f{display:flex;justify-content:space-between;margin-top:10mm;font-size:13px;color:#555}.lvc-sig{border-top:1px solid #888;padding-top:4px;min-width:50mm}
+
+/* admin: senarai pengguna sebagai kad (mesra telefon) */
+.adm-tools{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.adm-tools input{width:100%;padding:12px 14px;border-radius:14px}
+.adm-roles{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}
+.adm-roles button{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;font-weight:700;font-family:inherit}
+.adm-roles button.on{background:#7c5cff;color:#fff;border-color:#7c5cff}
+.adm-users{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}
+.adm-u{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:flex;flex-direction:column;gap:6px;min-width:0}
+.adm-u1{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.adm-u2{font-size:.9em;color:var(--ink2);overflow-wrap:anywhere}
+.adm-u3{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.adm-plan{font-weight:800}
+.adm-badge{font-size:.78em;padding:3px 9px;border-radius:999px;background:#eef;white-space:nowrap}
+.adm-badge.r-teacher{background:#ffe9d6}.adm-badge.r-parent{background:#e3f6ff}.adm-badge.r-student{background:#e9fbef}
+.adm-u .admsel{width:100%;padding:9px;border-radius:12px}
+/* jangan biar halaman melebar di telefon */
+html,body{overflow-x:clip}
+@media (max-width:560px){.top .stats{flex-wrap:nowrap;min-width:0;overflow:hidden}.wrap{overflow-x:clip}}
+.modesw.admtabs{display:grid!important;grid-template-columns:repeat(4,1fr);gap:4px;border-radius:20px}
+.modesw.admtabs a{min-width:0;text-align:center;border-radius:16px;padding:8px 4px}
+@media (max-width:560px){.modesw.admtabs{grid-template-columns:1fr 1fr}}

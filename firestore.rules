@@ -37,7 +37,8 @@ service cloud.firestore {
 
       match /players/{uid} {
         allow read: if signedIn();
-        allow create: if signedIn() && me() == uid && game().state == 'lobby'
+        // demo players ("bot_…") may be added by the host for practice runs
+        allow create: if (isHost() && uid.matches('^bot_[a-z0-9]{4,12}$') && request.resource.data.score == 0) || signedIn() && me() == uid && game().state == 'lobby'
           && request.resource.data.keys().hasOnly(['name', 'score', 'at', 'ok', 'streak', 'status'])
           && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 16
           && request.resource.data.score == 0;

@@ -203,9 +203,8 @@
 
   // ---------------- layout ----------------
   function shell(inner, active = '') {
-    const p = S.p, en = window.LANG() === 'en', mon = HAS_SYNC() && (ROLE() === 'teacher' || (p && p.kind === 'parent')) ? [[(CFG.primaryUrl || '../rendah/') + '#/pantau', '📊', L('Pantau', 'Monitor')]] : [];
-    // admin: the same Admin page as Tahun 1–6 (one account list, one Perintis record for both apps)
-    if (HAS_SYNC() && Sync.isAdmin()) mon.push(['../#/admin', '🛠️', 'Admin']);
+    const p = S.p, en = window.LANG() === 'en', mon = HAS_SYNC() && (ROLE() === 'teacher' || (p && p.kind === 'parent')) ? [['#/pantau', '📊', L('Pantau', 'Monitor')]] : [];
+    // admin has its own page with its own log-in: matemagik/#/admin (not in the app menus)
     const nav = [['#/', '🏠', L('Utama', 'Home')], ['#/spm', '🎓', 'SPM'], ['#/ujian', '📝', L('Ujian', 'Tests')], ['#/makmal', '🧪', L('Makmal', 'Labs')], ['#/main', '🎮', L('Main', 'Games')], ['#/album', '🃏', L('Album', 'Album')], ['#/laporan', '📈', L('Laporan', 'Report')], ['#/cetak', '🖨️', L('Cetak', 'Print')], ['#/profil', '👤', L('Profil', 'Profile')], ...mon];
     const navB = nav.filter((n) => !['#/cetak', '#/makmal', '#/album'].includes(n[0]));
     return `<header class="top"><a class="brand" href="#/"><span class="logo">∑</span><span>${esc(APP)}</span></a>
@@ -364,14 +363,111 @@
   // activity points: XP + streak + tests + SPM papers + album cards (same scale as Tahun 1–6)
   const activity = (p) => Math.round((p.xp || 0) + ((p.streak && (p.streak.best || p.streak.count)) || 0) * 25 + (p.tests || []).length * 40 + (p.papers || []).length * 60 + Object.keys(p.stickers || {}).length * 15);
   const frameOf = (p) => { if (!PREM()) return null; const un = FRAMES.filter((f) => activity(p) >= f.need); return un.find((f) => f.id === p.frame) || un[un.length - 1]; };
-  const avatarHtml = (p, size = 40) => { const f = frameOf(p); const ini = esc(((p.name || '?').trim()[0] || '?').toUpperCase()); return `<span class="av-ring ${f ? 'fr-' + f.id : ''}" style="--s:${size}px${f ? `;--fc:${f.c}` : ''}" title="${f ? L('Bingkai', 'Frame') + ': ' + L(f.ms, f.en) : ''}"><span class="av-in">${ini}</span></span>`; };
+  // profile picture: Chibi or an animal character (no photos), inside the activity-frame ring
+  const AVS = ['🦊', '🐱', '🐶', '🐼', '🐯', '🦁', '🐸', '🐵', '🐨', '🐰', '🐻', '🐧', '🐹', '🦉', '🐢', '🐙', '🦋', '🐳', '🦄', '🐲', '🦅', '🐺', '🦈', '🐝'];
+  const AVS_LOCK = [['🚀', 3], ['🤖', 5], ['🧙', 7], ['🦸', 9], ['🥷', 12], ['👑', 15]];
+  const AVBG = ['#ffd6e0', '#ffe8c2', '#fff3b0', '#d6f5d6', '#cdeffd', '#dcd6ff', '#f3d6ff', '#e8e8ef', '#2b2d5c'];
+  const lvlOf = (p) => Math.floor(Math.sqrt(((p && p.xp) || 0) / 50)) + 1;
+  const avInner = (a, p) => (a && a.chibi && window.AVATAR ? AVATAR.chibiSVG(a.chibi) : a && a.e ? esc(a.e) : esc((((p && p.name) || '?').trim()[0] || '?').toUpperCase()));
+  const avatarHtml = (p, size = 40, frameId) => { const f = frameId !== undefined ? FRAMES.find((x) => x.id === frameId) : frameOf(p), a = p && p.avatar; return `<span class="av-ring ${f ? 'fr-' + f.id : ''}" style="--s:${size}px${f ? `;--fc:${f.c}` : ''}" title="${f ? L('Bingkai', 'Frame') + ': ' + L(f.ms, f.en) : ''}"><span class="av-in ${a && a.chibi ? 'chibi' : a && a.e ? 'emo' : ''}" ${a && (a.e || a.chibi) ? `style="background:${esc(a.chibi ? (window.AVATAR ? AVATAR.BG[a.chibi.bg || 0] : '#cdeffd') : a.bg || '#e8e8ef')}"` : ''}>${avInner(a, p)}</span></span>`; };
   function framesCard() {
     const p = S.p, pts = activity(p), cur = frameOf(p); const next = FRAMES.find((f) => pts < f.need);
     return `<div class="card"><h3>🖼️ ${L('Bingkai keaktifan', 'Activity frames')} ${PREM() ? '' : '<span class="pill">⭐ Premium</span>'}</h3>
       <p class="fine">${L('Kumpul mata keaktifan dengan berlatih, ujian, kertas SPM, cabaran harian dan kad album. Bingkai naik daripada Biasa hingga Legenda.', 'Earn activity points from practice, tests, SPM papers, daily challenges and album cards. Frames rise from Common to Legendary.')}</p>
       <div class="fr-bar"><b>${pts}</b> ${L('mata keaktifan', 'activity points')}${next ? ` · ${next.need - pts} ${L('lagi ke', 'more to')} <b style="color:${next.c}">${L(next.ms, next.en)}</b>` : ' · 👑'}</div>
-      <div class="fr-list">${FRAMES.map((f) => { const ok = pts >= f.need; return `<button class="fr-pick ${cur && cur.id === f.id ? 'on' : ''}" ${ok && PREM() ? `data-act="frame" data-f="${f.id}"` : 'disabled'} style="--fc:${f.c}"><span class="av-ring fr-${f.id}" style="--s:46px;--fc:${f.c}"><span class="av-in">${esc(((p.name || '?')[0] || '?').toUpperCase())}</span></span><small>${L(f.ms, f.en)}</small><em>${ok ? (PREM() ? '' : '🔒') : f.need}</em></button>`; }).join('')}</div>
+      <div class="fr-list">${FRAMES.map((f) => { const ok = pts >= f.need; return `<button class="fr-pick ${cur && cur.id === f.id ? 'on' : ''}" ${ok && PREM() ? `data-act="frame" data-f="${f.id}"` : 'disabled'} style="--fc:${f.c}">${avatarHtml(p, 46, f.id)}<small>${L(f.ms, f.en)}</small><em>${ok ? (PREM() ? '' : '🔒') : f.need}</em></button>`; }).join('')}</div>
       ${PREM() ? '' : `<a class="btn primary" href="#/premium?f=frame">⭐ ${L('Naik taraf untuk pakai bingkai', 'Upgrade to wear frames')}</a>`}</div>`;
+  }
+  function viewAvatarM(params) {
+    const A = window.AVATAR, p = S.p, lv = lvlOf(p), cur = p.avatar || {};
+    if (!S.avD || S.avD.pid !== p.id) S.avD = { pid: p.id, mode: cur.chibi ? 'chibi' : 'emoji', e: cur.e || '🦊', bg: cur.bg || AVBG[4], c: { ...A.DEF, ...(cur.chibi || {}) } };
+    const D = S.avD, tab = params.get('tab') || 'wajah';
+    const draft = { ...p, avatar: D.mode === 'chibi' ? { chibi: D.c } : D.mode === 'emoji' ? { e: D.e, bg: D.bg } : null };
+    const opt = (k, j, label) => { const need = A.PART_LOCK[`${k}:${j}`], locked = need && lv < need; return `<button class="avopt ${D.c[k] === j ? 'on' : ''} ${locked ? 'lock' : ''}" ${locked ? 'disabled' : ''} data-act="avpart" data-k="${k}" data-v="${j}">${esc(label)}${locked ? ` <small>🔒L${need}</small>` : ''}</button>`; };
+    const sw = (k, list) => `<div class="avsw">${list.map((c, j) => `<button data-act="avpart" data-k="${k}" data-v="${j}" class="${D.c[k] === j ? 'on' : ''}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>`;
+    const P = A.PARTS, nm = (k, j) => L(P[k][j][0], P[k][j][1]);
+    const tabs = { wajah: '😊 ' + L('Wajah', 'Face'), rambut: '💇 ' + L('Rambut', 'Hair'), baju: '👕 ' + L('Baju', 'Outfit'), aksesori: '✨ ' + L('Aksesori', 'Extras') };
+    const panel = {
+      wajah: `<h4>${L('Warna kulit', 'Skin tone')}</h4>${sw('skin', A.SKIN)}<h4>${L('Mata', 'Eyes')}</h4><div class="avopts">${P.eyes.map((x, j) => opt('eyes', j, nm('eyes', j))).join('')}</div><h4>${L('Mulut', 'Mouth')}</h4><div class="avopts">${P.mouth.map((x, j) => opt('mouth', j, nm('mouth', j))).join('')}</div><label class="check"><input type="checkbox" data-act="avblush" ${D.c.blush ? 'checked' : ''}> ${L('Pipi merah', 'Rosy cheeks')}</label>`,
+      rambut: `<h4>${L('Gaya', 'Style')}</h4><div class="avopts">${P.hair.map((x, j) => opt('hair', j, nm('hair', j))).join('')}</div><h4>${L('Warna rambut / tudung', 'Hair / hijab colour')}</h4>${sw('hairC', A.HAIRC)}`,
+      baju: `<h4>${L('Pakaian', 'Outfit')}</h4><div class="avopts">${P.outfit.map((x, j) => opt('outfit', j, nm('outfit', j))).join('')}</div><h4>${L('Warna', 'Colour')}</h4>${sw('outC', A.OUTC)}`,
+      aksesori: `<h4>${L('Aksesori', 'Accessory')}</h4><div class="avopts">${P.acc.map((x, j) => opt('acc', j, nm('acc', j))).join('')}</div><h4>${L('Latar', 'Background')}</h4>${sw('bg', A.BG)}`,
+    };
+    return shell(`<h2 class="page-t">🎨 ${L('Gambar Profil Saya', 'My Profile Picture')}</h2>
+      <div class="avmaker"><div class="card avstage"><div class="avbig">${avatarHtml(draft, 200)}</div>
+        <div class="modesw center"><button data-act="avmode" data-m="chibi" class="${D.mode === 'chibi' ? 'on' : ''}">🧑 Chibi</button><button data-act="avmode" data-m="emoji" class="${D.mode === 'emoji' ? 'on' : ''}">🦊 ${L('Watak', 'Character')}</button><button data-act="avmode" data-m="none" class="${D.mode === 'none' ? 'on' : ''}">🔤 ${L('Huruf', 'Letter')}</button></div>
+        <div class="actions-row center"><button class="btn primary big" data-act="avsave">💾 ${L('Simpan', 'Save')}</button>${D.mode === 'chibi' ? `<button class="btn" data-act="avrand">🎲 ${L('Rawak', 'Random')}</button>` : ''}<a class="btn ghost" href="#/profil">${L('Batal', 'Cancel')}</a></div>
+        <p class="fine">🔒 ${L('Tiada gambar sebenar dimuat naik — selamat untuk pelajar.', 'No real photos are uploaded — safe for students.')}</p></div>
+      <div class="card avtools">${D.mode === 'chibi' ? `<div class="modesw avtabs">${Object.entries(tabs).map(([k, l]) => `<a href="#/avatar?tab=${k}" class="${tab === k ? 'on' : ''}">${l}</a>`).join('')}</div><div class="avpanel">${panel[tab] || panel.wajah}</div>`
+        : D.mode === 'emoji' ? `<h4>${L('Pilih watak', 'Choose a character')}</h4><div class="avgrid">${AVS.map((e) => `<button data-act="avemoji" data-e="${e}" class="${D.e === e ? 'on' : ''}">${e}</button>`).join('')}${AVS_LOCK.map(([e, n]) => lv >= n ? `<button data-act="avemoji" data-e="${e}" class="${D.e === e ? 'on' : ''}">${e}</button>` : `<button class="lock" disabled>${e}<small>🔒L${n}</small></button>`).join('')}</div>
+          <h4>${L('Warna latar', 'Background')}</h4><div class="avsw">${AVBG.map((c) => `<button data-act="avbg" data-bg="${c}" style="background:${c}" class="${D.bg === c ? 'on' : ''}" aria-label="${c}"></button>`).join('')}</div>`
+        : `<p>${L('Huruf pertama nama anda dalam bulatan berwarna.', 'The first letter of your name in a coloured circle.')}</p>`}
+        <p class="fine">🖼️ ${L('Bingkai keliling gambar dipilih dalam kad <b>Bingkai keaktifan</b> di Profil.', 'The frame around the picture is chosen in the <b>Activity frames</b> card in Profile.')}</p></div></div>`, '#/profil');
+  }
+
+  // ---------- 📊 Pantau (Menengah): time & progress of every child / student in Tingkatan 1–5 ----------
+  const pmin = (sec) => Math.round((sec || 0) / 60);
+  const agoT = (t) => { if (!t) return '–'; const d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? L('hari ini', 'today') : d === 1 ? L('semalam', 'yesterday') : L(`${d} hari lalu`, `${d} days ago`); };
+  const plainPage = (inner) => `<main class="wrap mm-own"><div class="actions-row noprint"><a class="btn ghost sm" href="${S.p ? '#/' : '#/'}" data-act="${S.p ? '' : 'tokids'}">← ${L('Kembali', 'Back')}</a></div>${inner}</main>`;
+  const ownPage = (inner, active) => (S.p ? shell(inner, active) : plainPage(inner));
+  async function loadPantauM() {
+    S.pm = { loading: true }; rerender();
+    try {
+      await Sync.init(); const r = ROLE(), rows = [];
+      if (r === 'teacher') {
+        const [c, M] = await Promise.all([Sync.myClass(), Sync.classMembers()]);
+        (c && c.students || []).forEach((sid) => { const m = M[sid] || {}, inf = (c.info || {})[sid] || {}; rows.push({ id: sid, name: (m.mm && m.mm.name) || m.name || inf.name || '–', lid: inf.lid || m.lid, sum: m.mm || null, src: 'class' }); });
+      } else {
+        const [list, f, M] = await Promise.all([Sync.listProfiles().catch(() => []), Sync.myFamily(), Sync.familyMembers()]);
+        list.filter((k) => k.kind !== 'parent').forEach((k) => rows.push({ id: k.id, name: k.name, p: k, sum: Sync.summaryOf(k), src: 'device' }));
+        (f && f.students || []).forEach((sid) => { const m = M[sid] || {}; rows.push({ id: sid, name: (m.mm && m.mm.name) || m.name || '–', lid: m.lid, sum: m.mm || null, src: 'id' }); });
+      }
+      S.pm = { rows, at: Date.now() };
+    } catch (e) { S.pm = { err: e.message }; }
+    rerender();
+  }
+  function pmCsv() {
+    const rows = (S.pm && S.pm.rows) || [], H = [L('Nama', 'Name'), 'ID', L('Tingkatan', 'Form'), L('Minit hari ini', 'Minutes today'), L('Minit 7 hari', 'Minutes 7 days'), L('Jumlah minit', 'Total minutes'), 'XP', L('Bab dicuba', 'Chapters tried'), L('Purata terbaik %', 'Average best %'), L('Soalan', 'Questions'), L('Ujian terakhir %', 'Last tests %'), L('Aktif', 'Active')];
+    const q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+    const lines = rows.map((r) => { const s = r.sum || {}, w = s.tw || []; return [r.name, r.lid || '', s.form ? T(s.form) : '', pmin(w[6]), pmin(w.reduce((a, b) => a + b, 0)), pmin(s.tt), s.xp || 0, s.ch || 0, s.avg == null ? '' : s.avg, s.qn || 0, (s.tests || []).map((t) => t.s).join(' / '), agoT(s.at)].map(q).join(','); });
+    const blob = new Blob(['﻿' + [H.map(q).join(','), ...lines].join('\n')], { type: 'text/csv' }); const u = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = u; a.download = `MateMagik-Menengah-Pantau-${today()}.csv`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000);
+  }
+  function viewPantauM() {
+    if (!HAS_SYNC() || !Sync.user) return plainPage(`<div class="card"><p>${L('Log masuk sebagai ibu bapa atau guru dahulu.', 'Log in as a parent or teacher first.')}</p></div>`);
+    if (!S.pm || (!S.pm.loading && Date.now() - (S.pm.at || 0) > 120000 && !S.pm.err)) { if (!S.pm || !S.pm.loading) setTimeout(loadPantauM, 0); }
+    const D = S.pm || { loading: true }, teacher = ROLE() === 'teacher';
+    if (D.loading || !D.rows) return ownPage(`<h2 class="page-t">📊 ${L('Pantau', 'Monitor')} · ${L('Tingkatan 1–5', 'Form 1–5')}</h2>${D.err ? `<div class="notice">⚠️ ${esc(D.err)}</div>` : '<div class="spin-sm"></div>'}`, '#/pantau');
+    const rows = D.rows, tot7 = rows.reduce((a, r) => a + ((r.sum && r.sum.tw) || []).reduce((x, y) => x + y, 0), 0);
+    const card = (r) => { const s = r.sum, w = (s && s.tw) || [0, 0, 0, 0, 0, 0, 0], mx = Math.max(60, ...w);
+      return `<div class="card pmcard"><div class="pm-h">${r.p ? avatarHtml(r.p, 44) : `<span class="av-ring" style="--s:44px"><span class="av-in">${esc((r.name[0] || '?').toUpperCase())}</span></span>`}<div><b>${esc(r.name)}</b><small>${s && s.form ? T(s.form) : ''}${r.lid ? ` · 🆔 ${esc(r.lid)}` : ''} · 🕒 ${agoT(s && s.at)}</small></div></div>
+        ${s ? `<div class="pm-stats"><span>⏱ <b>${pmin(w[6])}</b> ${L('min hari ini', 'min today')}</span><span>📅 <b>${pmin(w.reduce((a, b) => a + b, 0))}</b> ${L('min 7 hari', 'min 7 days')}</span><span>⭐ <b>${s.xp || 0}</b> XP</span><span>📚 <b>${s.ch || 0}</b> ${L('bab', 'chapters')}</span><span>🎯 <b>${s.avg == null ? '–' : s.avg + '%'}</b></span><span>✍️ <b>${s.qn || 0}</b> ${L('soalan', 'questions')}</span></div>
+          <div class="pm-week">${w.map((x) => `<i style="height:${Math.max(4, Math.round((x / mx) * 48))}px" title="${pmin(x)} min"></i>`).join('')}</div>
+          ${(s.tests || []).length ? `<p class="fine">📝 ${L('Ujian terakhir', 'Last tests')}: ${s.tests.map((t) => `<b>${t.s}%</b>`).join(' · ')}</p>` : ''}`
+        : `<p class="fine">${L('Belum guna MateMagik Menengah.', 'Has not used MateMagik Menengah yet.')}</p>`}</div>`; };
+    return ownPage(`<div class="page-th"><h2 class="page-t">📊 ${teacher ? L('Pemantauan kelas', 'Class monitor') : L('Pantau anak', 'Monitor children')} · ${L('Tingkatan 1–5', 'Form 1–5')}</h2>
+        <div class="actions-row noprint"><button class="btn sm" data-act="pmreload">🔄 ${L('Muat semula', 'Refresh')}</button><button class="btn sm" data-act="pmcsv">⬇ CSV / Excel</button><button class="btn sm" data-act="pmprint">🖨️ ${L('Cetak laporan', 'Print report')}</button></div></div>
+      <p class="lead">${rows.length} ${teacher ? L('pelajar', 'students') : L('anak', 'children')} · ${L('jumlah 7 hari', '7-day total')}: <b>${pmin(tot7)} min</b></p>
+      ${rows.length ? `<div class="pm-grid">${rows.map(card).join('')}</div>` : `<div class="card"><p>${teacher ? L('Belum ada pelajar dalam kelas.', 'No students in the class yet.') : L('Belum ada anak. Tambah anak atau buat ID anak.', 'No children yet. Add a child or make a child ID.')}</p></div>`}
+      ${teacher ? '' : `<div class="actions-row noprint"><a class="btn primary" href="#/anak-id">🆔 ${L('Buat ID anak', 'Make a child ID')}</a></div>`}
+      <p class="fine">${L('Masa dikira hanya ketika app dibuka dan digunakan. Data dikemas kini apabila anak / pelajar menggunakan app.', 'Time counts only while the app is open and used. Data updates when the child / student uses the app.')}</p>`, '#/pantau');
+  }
+  // ---------- 🆔 child login IDs (Menengah) ----------
+  const idkList = () => (S.idk.loading ? '<div class="spin-sm"></div>' : S.idk.list.length ? S.idk.list.map((k) => `<div class="reqrow"><span><b>${esc((k.mm && k.mm.name) || k.name || '–')}</b><br><small>🆔 ${esc(k.lid || '')}</small></span><button class="btn sm" data-act="idsee" data-id="${esc(k.id)}">👁 ${L('Lihat ID & kata laluan', 'See ID & password')}</button></div>`).join('') : `<p class="fine">${L('Belum ada.', 'None yet.')}</p>`);
+  async function loadIdKids() { try { const [f, M] = await Promise.all([Sync.myFamily(), Sync.familyMembers()]); S.idk = { list: ((f && f.students) || []).map((id) => ({ id, ...(M[id] || {}) })) }; } catch (e) { S.idk = { list: [], err: e.message }; } const box = $('#idkList'); if (box) box.innerHTML = idkList(); else rerender(); } // only the list is redrawn, so typing in the form is never lost
+  function viewKidsIdM() {
+    if (!HAS_SYNC() || !Sync.user || ROLE() !== 'parent') return plainPage(`<div class="card"><p>${L('Untuk akaun ibu bapa sahaja.', 'For parent accounts only.')}</p></div>`);
+    if (!S.idk) { S.idk = { loading: true, list: [] }; setTimeout(loadIdKids, 0); }
+    const C = S.cred;
+    return ownPage(`<h2 class="page-t">🆔 ${L('ID anak', 'Child IDs')} · ${L('Tingkatan 1–5', 'Form 1–5')}</h2>
+      ${C ? `<div class="card credcard"><h3>✅ ${L('Akaun anak sedia', 'Child account ready')}: ${esc(C.name || '')}</h3><p>${L('Anak log masuk di MateMagik Menengah dengan:', 'The child logs in to MateMagik Menengah with:')}</p><div class="credrow"><span>🆔 ID</span><b>${esc(C.id)}</b></div>${C.pw ? `<div class="credrow"><span>🔑 ${L('Kata laluan', 'Password')}</span><b>${esc(C.pw)}</b></div>` : ''}<div class="actions-row"><button class="btn sm" data-act="credcopy" data-t="${esc(`MateMagik Menengah\nID: ${C.id}${C.pw ? `\n${L('Kata laluan', 'Password')}: ${C.pw}` : ''}\n${location.href.split('#')[0]}`)}">📋 ${L('Salin', 'Copy')}</button><button class="btn sm ghost" data-act="credclose">✖</button></div></div>` : ''}
+      <form class="card" id="idKidFormM" autocomplete="off"><h3>➕ ${L('Buat ID untuk anak (tanpa e-mel)', 'Make an ID for a child (no e-mail)')}</h3>
+        <label>${L('Nama anak', 'Child\'s name')}<input name="name" required maxlength="40"></label>
+        ${dobPicker('')}
+        <label>🆔 ${L('ID log masuk', 'Login ID')}<input name="lid" required maxlength="20" placeholder="${L('cth: aiman.t3', 'e.g. aiman.t3')}" autocapitalize="none" spellcheck="false" data-act="idcheckm"><small class="idhint" id="idHintM">${L('4–20 aksara: huruf kecil, nombor, titik, - atau _', '4–20 characters: small letters, numbers, dot, - or _')}</small></label>
+        <label>🔑 ${L('Kata laluan (min 6)', 'Password (min 6)')}<input name="pw" required minlength="6" maxlength="40" value="magik${Math.floor(1000 + Math.random() * 9000)}"></label>
+        <button class="btn primary" type="submit">🆔 ${L('Buat ID', 'Make ID')}</button><div class="err" id="idErrM"></div></form>
+      <div class="card"><h3>👨‍👩‍👧 ${L('Anak dengan ID', 'Children with an ID')}</h3><div id="idkList">${idkList()}</div></div>
+      <p class="fine">${L('ID yang sama boleh digunakan juga dalam MateMagik Tahun 1–6 selepas anak daftar di sana (percuma).', 'The same ID also works in MateMagik Year 1–6 after the child signs up there (free).')}</p>`, '#/pantau');
   }
   function viewJoinApp() {
     return `<main class="wrap"><div class="card joinapp"><h2>🎓 ${L('Daftar untuk MateMagik Tingkatan 1–5', 'Sign up for MateMagik Form 1–5')}</h2>
@@ -413,10 +509,10 @@
         <p class="sub">☁️ ${esc(Sync.shownLogin(user.email))} · ${roleName(r)} · <span class="planchip ${PREM() ? 'on' : ''}">${planLabel()}</span></p>
         ${r === 'parent' ? `<div class="whopick"><span>${L('Siapa guna telefon ini?', 'Who is using this phone?')}</span>${[['ayah', '👨', L('Ayah', 'Dad')], ['ibu', '👩', L('Ibu', 'Mum')]].map(([k, i, l]) => `<button type="button" data-act="who" data-w="${k}" class="${WHO() === k ? 'on' : ''}">${i} ${l}</button>`).join('')}</div>
         <p class="fine">👨‍👩 ${L('Ayah dan ibu boleh log masuk dengan <b>akaun yang sama</b> di telefon masing-masing.', 'Dad and mum can log in with <b>the same account</b> on their own phones.')}</p>
-        <div class="famacts"><a class="famact a4" href="${(CFG.primaryUrl || '../rendah/')}#/pantau">📊<b>${L('Pantau anak', 'Monitor children')}</b><small>${L('Masa, kemajuan & kerja rumah', 'Time, progress & homework')}</small></a><a class="famact a2" href="${(CFG.primaryUrl || '../rendah/')}#/anak">🆔<b>${L('Buat ID anak', 'Make a child ID')}</b><small>${L('Anak log masuk tanpa e-mel', 'Child logs in without e-mail')}</small></a><a class="famact a1" href="${(CFG.primaryUrl || '../rendah/')}#/duel2">📲<b>${L('Main bersama anak', 'Play with your child')}</b><small>${L('Duel 2 peranti', '2-device duel')}</small></a></div>
+        <div class="famacts"><a class="famact a4" href="#/pantau">📊<b>${L('Pantau anak', 'Monitor children')}</b><small>${L('Masa, kemajuan & kerja rumah', 'Time, progress & homework')}</small></a><a class="famact a2" href="#/anak-id">🆔<b>${L('Buat ID anak', 'Make a child ID')}</b><small>${L('Anak log masuk tanpa e-mel', 'Child logs in without e-mail')}</small></a><a class="famact a1" href="#/duel2">📲<b>${L('Main bersama anak', 'Play with your child')}</b><small>${L('Duel 2 peranti', '2-device duel')}</small></a></div>
         <div class="playas">${[['ayah', '👨', L('Main sebagai Ayah', 'Play as Dad')], ['ibu', '👩', L('Main sebagai Ibu', 'Play as Mum')]].map(([k, i, l]) => { const pp = (kids0 || []).find((x) => x.kind === 'parent' && x.who === k); return `<button class="playasbtn ${WHO() === k ? 'me' : ''}" data-act="playas" data-w="${k}">${pp ? avatarHtml(pp, 40) : `<span class="pa-i">${i}</span>`}<b>${l}</b><small>${pp ? `⭐ ${pp.xp || 0} · ${T(pp.form)}` : L('Latihan Menengah untuk anda', 'Menengah practice for you')}</small></button>`; }).join('')}</div>
         <p class="fine">${kids.length}/5 ${L('anak', 'children')}</p>` : ''}
-        ${r === 'teacher' ? `<div class="famacts two"><a class="famact a4" href="${(CFG.primaryUrl || '../rendah/')}#/pantau">📊<b>${L('Pemantauan & laporan', 'Monitor & report')}</b><small>${L('Setiap murid: masa & kemajuan', 'Every student: time & progress')}</small></a><a class="famact a2" href="${(CFG.primaryUrl || '../rendah/')}#/kelas">🏫<b>${L('Kelas Saya', 'My Class')}</b><small>${L('ID murid & kerja rumah', 'Student IDs & homework')}</small></a></div>` : ''}
+        ${r === 'teacher' ? `<div class="famacts two"><a class="famact a4" href="#/pantau">📊<b>${L('Pemantauan & laporan', 'Monitor & report')}</b><small>${L('Setiap murid: masa & kemajuan', 'Every student: time & progress')}</small></a><a class="famact a2" href="${(CFG.primaryUrl || '../rendah/')}#/kelas">🏫<b>${L('Kelas Saya', 'My Class')}</b><small>${L('ID murid & kerja rumah', 'Student IDs & homework')}</small></a></div>` : ''}
         ${c.loading ? `<div class="spin-sm"></div>` : c.err ? `<p class="fine bad-note">${esc(c.err)}</p>` : kids.length ? `<div class="kids">${kids.map((k) => `<button class="kid" data-act="cloud-pick" data-id="${esc(k.id)}">${avatarHtml(k, 52)}<b>${esc(k.name)}</b><span>${T(k.form)} · ⭐ ${k.xp || 0}</span></button>`).join('')}</div>` : `<p class="fine">${r === 'parent' ? L('Belum ada murid dalam akaun ini. Tambah anak anda di bawah.', 'No pupils in this account yet. Add your child below.') : L('Belum ada profil. Buat profil di bawah.', 'No profile yet. Create one below.')}</p>`}
         ${kids.length >= lim ? '' : `<details class="linkbox" ${kids.length ? '' : 'open'}><summary>➕ ${r === 'parent' ? L('Tambah anak', 'Add a child') : L('Buat profil', 'Create profile')}</summary>
           <form id="cloudNewForm" autocomplete="off">
@@ -858,7 +954,7 @@
   }
   function viewProfile() {
     const p = S.p, adult = p.kind === 'parent' || ROLE() === 'teacher'; const others = Store.list().filter((id) => id !== p.id).map((id) => Store.get(id)).filter(Boolean);
-    return shell(`<h2 class="page-t">👤 ${L('Profil', 'Profile')}</h2><div class="prof-hero">${avatarHtml(S.p, 72)}<div><b>${esc(S.p.name)}</b><small>${adult ? `${ROLE() === 'teacher' ? L('Guru', 'Teacher') : whoName(p.who) || roleName(ROLE())}${p.dob ? ' · ' + ageText(p.dob) : ''}${p.job ? ' · ' + esc(p.job) : ''}` : `${roleName(ROLE())} · ${T(S.p.form)}`}</small></div></div>${accountCard()}${planCard()}${!adult && ROLE() === 'parent' && Sync.user && p.owner ? `<div class="card mineprof"><b>👨‍👩 ${L('Ini profil anda sendiri, bukan anak?', 'Is this your own profile, not a child\'s?')}</b><p class="fine">${L('Tukar kepada profil Ayah / Ibu: dapat maklumat dewasa (umur, pekerjaan), 📊 Pantau dalam menu, dan tidak dikira dalam 5 anak.', 'Make it the Dad / Mum profile: adult details (age, occupation), 📊 Monitor in the menu, and it no longer counts as one of the 5 children.')}</p><div class="actions-row">${[['ayah', '👨', L('Ini profil Ayah', 'This is Dad')], ['ibu', '👩', L('Ini profil Ibu', 'This is Mum')]].map(([k, i, l]) => `<button class="btn sm" data-act="mkparent" data-w="${k}">${i} ${l}</button>`).join('')}</div></div>` : ''}${adult ? '' : framesCard()}<div class="grid2">
+    return shell(`<h2 class="page-t">👤 ${L('Profil', 'Profile')}</h2><div class="prof-hero"><a href="#/avatar" class="avedit" title="${L('Tukar gambar profil', 'Change profile picture')}">${avatarHtml(S.p, 72)}<span>✏️</span></a><div><b>${esc(S.p.name)}</b><small>${adult ? `${ROLE() === 'teacher' ? L('Guru', 'Teacher') : whoName(p.who) || roleName(ROLE())}${p.dob ? ' · ' + ageText(p.dob) : ''}${p.job ? ' · ' + esc(p.job) : ''}` : `${roleName(ROLE())} · ${T(S.p.form)}`}</small></div></div>${accountCard()}${planCard()}${!adult && ROLE() === 'parent' && Sync.user && p.owner ? `<div class="card mineprof"><b>👨‍👩 ${L('Ini profil anda sendiri, bukan anak?', 'Is this your own profile, not a child\'s?')}</b><p class="fine">${L('Tukar kepada profil Ayah / Ibu: dapat maklumat dewasa (umur, pekerjaan), 📊 Pantau dalam menu, dan tidak dikira dalam 5 anak.', 'Make it the Dad / Mum profile: adult details (age, occupation), 📊 Monitor in the menu, and it no longer counts as one of the 5 children.')}</p><div class="actions-row">${[['ayah', '👨', L('Ini profil Ayah', 'This is Dad')], ['ibu', '👩', L('Ini profil Ibu', 'This is Mum')]].map(([k, i, l]) => `<button class="btn sm" data-act="mkparent" data-w="${k}">${i} ${l}</button>`).join('')}</div></div>` : ''}${framesCard()}<div class="grid2">
       ${adult ? `<form class="card" id="profileForm"><h3>${ROLE() === 'teacher' ? L('Maklumat guru', 'Teacher details') : `${L('Maklumat', 'Details:')} ${whoName(p.who) || L('ibu bapa', 'parent')}`}</h3>
         <label>${L('Nama', 'Name')}<input name="name" value="${esc(p.name)}" required maxlength="40"></label>
         ${ROLE() !== 'teacher' ? `<div class="whopick left"><span>${L('Saya:', 'I am:')}</span>${[['ayah', '👨', L('Ayah', 'Dad')], ['ibu', '👩', L('Ibu', 'Mum')]].map(([k, ic, l]) => `<label><input type="radio" name="who" value="${k}" ${p.who === k ? 'checked' : ''}><span>${ic} ${l}</span></label>`).join('')}</div>` : ''}
@@ -884,7 +980,6 @@
     if (!HAS_SYNC() || !S.p.owner || !Sync.user) return '';
     const pl = Sync.plan || {};
     return `<div class="plancard ${pl.premium ? 'on' : ''}"><div><small>${L('Pelan', 'Plan')} · ${roleName(ROLE())}</small><b>${pl.premium ? '⭐ ' : ''}${planLabel()}</b>${pl.until ? `<small>${L('hingga', 'until')} ${fmtDate(pl.until)}</small>` : ''}</div><a class="btn sm ${pl.premium ? '' : 'primary'}" href="#/premium">${pl.premium ? L('Lihat', 'View') : L('Naik taraf', 'Upgrade')}</a></div>
-      ${Sync.isAdmin() ? `<div class="actions-row"><a class="btn primary" href="${'../#/admin?t=pilot'}">🛠️ Admin · ${L('Pengguna & Perintis', 'Users & Pilot')}</a></div>` : ''}
       ${ROLE() === 'teacher' ? `<div class="actions-row"><a class="btn live-btn" href="#/live">⚡ ${L('Kuiz Langsung Kelas', 'Live Class Quiz')}</a><a class="btn" href="${esc((CFG.primaryUrl || '../') + 'index.html#/kelas')}">🏫 ${L('Kelas Saya', 'My Class')}</a></div>` : ''}`;
   }
   // ---------- Live class quiz: questions from Form 1–5 chapters; the shared host screen (Tahun 1–6 app) runs the game ----------
@@ -941,6 +1036,9 @@
     window.GAMES && window.GAMES.stop(); window.SFX && SFX.stopMusic();
     const app = $('#app'); const [path, qs] = location.hash.slice(1).split('?'); const parts = (path || '/').split('/').filter(Boolean); const params = new URLSearchParams(qs || '');
     if (HAS_SYNC() && Sync.user && Sync.acct && Sync.registered && !Sync.registered()) { app.innerHTML = viewJoinApp(); return; } // signed up in Tahun 1–6 only: sign up here first
+    if (HAS_SYNC() && Sync.user && ['pantau', 'anak-id', 'duel2'].includes(parts[0])) { // Menengah's own family pages (work from the parent page too, without a child open)
+      app.innerHTML = parts[0] === 'pantau' ? viewPantauM() : parts[0] === 'anak-id' ? viewKidsIdM() : window.MDUEL ? MDUEL.view(parts, params) : ''; return;
+    }
     if (!S.p) { // log-in / sign-up / child list: a late re-draw (pilot info, cloud list…) must not wipe what was typed
       const keep = [], act = document.activeElement, key = (S.authTab || '') + '|' + (S.signRole || '') + '|' + !!(window.Sync && Sync.user);
       if (S._loginKey === key) app.querySelectorAll('form[id] [name], form[id] [data-dob], form[id] [data-adob]').forEach((el) => {
@@ -976,6 +1074,7 @@
       case 'premium': html = viewPremiumM(params.get('f') || ''); break;
       case 'live': html = viewLiveSetup(params); break;
       case 'profil': html = viewProfile(); break;
+      case 'avatar': html = window.AVATAR ? viewAvatarM(params) : viewProfile(); break;
       default: html = viewHome(S.p.form);
     }
     S.navFresh = false;
@@ -1005,6 +1104,15 @@
           if (!S.linking && d.dname) { const p = newProfile(d.dname.trim(), role === 'teacher' ? (+d.form || 4) : pickForm(d)); if (d.dob) p.dob = d.dob; p.owner = Sync.user.uid; try { await Sync.saveNow(p); } catch (e2) { /* saved later */ } S.p = p; Store.put(p); S.cloud = null; S.signRole = null; toast(L(`Selamat datang, ${esc(p.name)}! 🎉`, `Welcome, ${esc(p.name)}! 🎉`)); go(role === 'teacher' ? '#/profil' : '#/'); render(); return; }
         } else { await Sync.signIn(d.email.trim(), d.pw); await Sync.ensureAccount({}); } S.cloud = null; toast('✅ ' + (mode === 'up' ? L('Akaun dicipta!', 'Account created!') : L('Log masuk berjaya', 'Logged in'))); render(); }
       catch (e2) { err(e2.message); }
+      return;
+    }
+    if (f.id === 'idKidFormM') {
+      const er = $('#idErrM'), btn = f.querySelector('button[type=submit]'); er.textContent = '';
+      const prof = newProfile(d.name.trim(), pickForm(d)); if (d.dob) prof.dob = d.dob;
+      const kidsCount = (((S.cloud && S.cloud.list) || []).filter((k) => k.kind !== 'parent')).length;
+      btn.disabled = true; btn.textContent = L('Membuat…', 'Making…');
+      try { const r = await Sync.familyCreateKid(d.lid, d.pw, prof, kidsCount); S.cred = { id: r.id, pw: d.pw, name: prof.name }; S.idk = null; S.pm = null; confetti(); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+      catch (e2) { er.textContent = e2.message; btn.disabled = false; btn.textContent = '🆔 ' + L('Buat ID', 'Make ID'); }
       return;
     }
     if (f.id === 'cloudNewForm') { const lim = Sync.profileLimit(); if (((S.cloud && S.cloud.list) || []).filter((k) => k.kind !== 'parent').length >= lim) { toast(L(`Had akaun ${roleName(ROLE())}: ${lim} profil pelajar. ` + (lim === 1 ? 'Akaun ibu bapa boleh ada hingga 5 anak.' : ''), `${roleName(ROLE())} account limit: ${lim} student profile(s). ` + (lim === 1 ? 'Parent accounts can have up to 5 children.' : ''))); return; } const p = newProfile(d.name.trim(), ROLE() === 'teacher' ? (+d.form || 4) : pickForm(d)); if (d.dob) p.dob = d.dob; p.owner = Sync.user.uid; try { await Sync.saveNow(p); } catch (err) { toast('⚠️ ' + esc(err.message)); } S.p = p; Store.put(p); S.cloud = null; toast(L(`Selamat datang, ${esc(p.name)}! 🎉`, `Welcome, ${esc(p.name)}! 🎉`)); go('#/'); render(); return; }
@@ -1059,6 +1167,20 @@
     if (a === 'auth-tab') { S.authTab = b.dataset.t; render(); return; }
     if (a === 'eye') { const i = b.parentNode.querySelector('input'); i.type = i.type === 'password' ? 'text' : 'password'; return; }
     if (a === 'forgot') { const em = ($('#authForm [name=email]') || {}).value || ''; if (!em.trim()) { toast(L('Taip e-mel anda dahulu.', 'Type your email first.')); return; } try { const r = await Sync.resetPassword(em.trim()); toast(r === 'id' ? '🔑 ' + L('Permintaan dihantar! Ibu bapa / guru anda akan nampak amaran dan boleh beri kata laluan baharu.', 'Request sent! Your parent / teacher will see an alert and can give you a new password.') : '📧 ' + L('Pautan set semula dihantar ke e-mel.', 'Reset link sent to your email.')); } catch (err) { toast('⚠️ ' + esc(err.message)); } return; }
+    if (a === 'avmode') { S.avD.mode = b.dataset.m; rerender(); return; }
+    if (a === 'avpart') { S.avD.c[b.dataset.k] = +b.dataset.v; rerender(); return; }
+    if (a === 'avblush') { S.avD.c.blush = b.checked ? 1 : 0; rerender(); return; }
+    if (a === 'avemoji') { S.avD.e = b.dataset.e; rerender(); return; }
+    if (a === 'avbg') { S.avD.bg = b.dataset.bg; rerender(); return; }
+    if (a === 'avrand') { const A = AVATAR, lv = lvlOf(S.p), r = (n) => Math.floor(Math.random() * n), pick = (k, n) => { let v; do { v = r(n); } while (A.PART_LOCK[`${k}:${v}`] > lv); return v; };
+      S.avD.c = { skin: r(A.SKIN.length), hair: pick('hair', A.PARTS.hair.length), hairC: r(A.HAIRC.length), eyes: pick('eyes', A.PARTS.eyes.length), mouth: r(A.PARTS.mouth.length), outfit: pick('outfit', A.PARTS.outfit.length), outC: r(A.OUTC.length), acc: pick('acc', A.PARTS.acc.length), bg: r(A.BG.length), blush: r(2) }; rerender(); return; }
+    if (a === 'avsave') { const D = S.avD; S.p.avatar = D.mode === 'chibi' ? { chibi: { ...D.c } } : D.mode === 'emoji' ? { e: D.e, bg: D.bg } : null; Store.put(S.p); if (window.Sync && Sync.push) Sync.push(S.p); confetti(); toast('✨ ' + L('Gambar profil disimpan!', 'Profile picture saved!')); go('#/profil'); return; }
+    if (a === 'pmreload') { S.pm = null; render(); return; }
+    if (a === 'pmcsv') { pmCsv(); return; }
+    if (a === 'pmprint') { window.print(); return; }
+    if (a === 'credclose') { S.cred = null; render(); return; }
+    if (a === 'credcopy') { try { await navigator.clipboard.writeText(b.dataset.t); toast('📋 ' + L('Disalin', 'Copied')); } catch (e2) { toast(L('Tidak dapat salin — sila tulis.', 'Could not copy — please write it down.')); } return; }
+    if (a === 'idsee') { const c = await Sync.familyCreds(b.dataset.id), k = ((S.idk && S.idk.list) || []).find((x) => x.id === b.dataset.id) || {}; S.cred = c ? { ...c, name: c.name || k.name } : { id: k.lid, pw: '', name: k.name }; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (a === 'joinapp') { try { await Sync.registerApp(); toast('✅ ' + L('Didaftarkan untuk MateMagik Tingkatan 1–5', 'Signed up for MateMagik Form 1–5')); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
     if (a === 'signout') { if (S.p && S.p.owner) { Store.clearCurrent(); S.p = null; } await Sync.signOut(); S.cloud = null; S.linking = null; S.authTab = 'in'; go('#/'); render(); return; }
     if (a === 'mkparent') { S.p.kind = 'parent'; S.p.who = b.dataset.w; setWho(b.dataset.w); Store.put(S.p); if (window.Sync && Sync.push) Sync.push(S.p); toast((b.dataset.w === 'ayah' ? '👨 ' : '👩 ') + L('Kini profil ' + whoName(b.dataset.w), 'Now the ' + whoName(b.dataset.w) + ' profile')); render(); return; }
@@ -1126,6 +1248,13 @@
     const inp = e.target.closest('[data-act=import]'); if (!inp || !inp.files[0]) return;
     const r = new FileReader(); r.onload = () => { try { const j = JSON.parse(r.result); const p = j.profile; if (!p || !p.id || !p.name || !p.ch) throw new Error('bad'); S.p = p; Store.put(p); toast('✅ ' + L('Sandaran dipulihkan', 'Backup restored')); go('#/'); render(); } catch (err) { toast('⚠️ ' + L('Fail sandaran tidak sah', 'Invalid backup file')); } }; r.readAsText(inp.files[0]);
   });
+  document.addEventListener('input', (e) => {
+    if (!e.target.matches || !e.target.matches('[data-act=idcheckm]')) return;
+    const v = e.target.value.trim().toLowerCase(), h = $('#idHintM'); clearTimeout(S.idT);
+    if (!h) return; if (!Sync.idRe.test(v)) { h.className = 'idhint bad'; h.textContent = L('4–20 aksara: huruf kecil, nombor, titik, - atau _', '4–20 characters: small letters, numbers, dot, - or _'); return; }
+    h.className = 'idhint'; h.textContent = '…';
+    S.idT = setTimeout(async () => { const t = await Sync.idTaken(v); if (e.target.value.trim().toLowerCase() !== v) return; h.className = 'idhint ' + (t ? 'bad' : t === false ? 'good' : ''); h.textContent = t ? '❌ ' + L('ID ini sudah digunakan', 'This ID is taken') : t === false ? '✅ ' + L('ID ini tersedia', 'This ID is free') : ''; }, 450);
+  });
   window.addEventListener('hashchange', () => { S.navFresh = true; render(); });
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); S.deferredInstall = e; });
 
@@ -1146,4 +1275,5 @@
     navigator.serviceWorker.register('sw.js').then(() => watchWebUpdate()).catch(() => {}); setTimeout(checkWebApk, 3000);
   }
   window.__MM = { S, checkAns, genTest, parseCode, Store }; // for testing
+  window.MMAPP = { S, genOne, math, esc, toast, confetti, FORMS, T, render: () => render(), save: (p) => { Store.put(p); if (window.Sync && Sync.push) Sync.push(p); } };
 })();

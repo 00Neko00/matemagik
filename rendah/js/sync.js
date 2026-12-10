@@ -580,10 +580,19 @@
       for (const g of ['profiles', 'menengah']) {
         try {
           const q = await this.db.collectionGroup(g).limit(800).get();
-          q.docs.forEach((d) => { const u = d.ref.parent.parent; if (!u || u.parent.id !== 'users' || known.has(u.id)) return; const x = out[u.id] = out[u.id] || { id: u.id, names: [], apps: new Set(), at: 0 }; const p = (d.data() || {}).profile || {}; if (p.name) x.names.push(p.name); x.apps.add(g === 'profiles' ? 'rendah' : 'menengah'); x.at = Math.max(x.at, (d.data() || {}).updatedAt || 0); });
+          q.docs.forEach((d) => { const u = d.ref.parent.parent; if (!u || u.parent.id !== 'users' || known.has(u.id)) return; const x = out[u.id] = out[u.id] || { id: u.id, names: [], pids: [], apps: new Set(), at: 0 }; const p = (d.data() || {}).profile || {}; if (p.name) x.names.push(p.name); if (g === 'profiles') x.pids.push(d.id); x.apps.add(g === 'profiles' ? 'rendah' : 'menengah'); x.at = Math.max(x.at, (d.data() || {}).updatedAt || 0); });
         } catch (e) { console.warn('orphans', g, e); }
       }
       return Object.values(out).map((x) => ({ ...x, apps: [...x.apps] })).sort((a, b) => b.at - a.at);
+    },
+    /** Admin rebuilds a missing account record (optionally as a Perintis for both apps). */
+    async adminRepair(o, x) {
+      await this.init();
+      const role = x.role || 'parent', doc = { email: (x.email || '').trim().toLowerCase(), role, name: o.names[0] || '', school: '', profiles: (o.pids || []).slice(0, role === 'parent' ? 5 : 1), apps: ['rendah', 'menengah'], plan: 'free', planUntil: null, pilot: !!x.pilot, createdAt: o.at || Date.now(), repairedAt: Date.now() };
+      try {
+        await this.udoc(o.id).set(doc);
+        if (x.pilot) { const P = (await this.pilotRef().get()).data() || {}, rr = (P.roles || {})[role] || { n: 0, max: 30 }; await this.pilotRef().set({ count: (P.count || 0) + 1, roles: { ...(P.roles || {}), [role]: { n: (rr.n || 0) + 1, max: rr.max == null ? 30 : rr.max } } }, { merge: true }); }
+      } catch (e) { throw nice(e); }
     },
     async adminSetPilot(x) { await this.init(); try { await this.pilotRef().set(x, { merge: true }); } catch (e) { throw nice(e); } },
     async adminClasses() { await this.init(); try { const q = await this.db.collection('classes').get(); return q.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { return []; } },

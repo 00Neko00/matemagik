@@ -14,6 +14,7 @@
   const ID_DOMAIN = 'murid.matemagik.app';
   const toLogin = (s) => { s = String(s || '').trim().toLowerCase(); return s.includes('@') ? s : s.replace(/\s+/g, '') + '@' + ID_DOMAIN; };
   const isIdEmail = (em) => String(em || '').toLowerCase().endsWith('@' + ID_DOMAIN);
+  const ID_RE = /^[a-z0-9][a-z0-9._-]{3,19}$/;
 
   const ERR = {
     'auth/invalid-email': ['E-mel tidak sah.', 'Invalid email address.'],
@@ -237,6 +238,67 @@
       else if ((this.families || []).some((f) => f.premium && this.covers(f.papps))) { premium = true; source = 'family'; }
       this.plan = { premium, source, role: a.role || 'student', until: source === 'temp' ? a.tempUntil : source === 'pilot' ? ((this.pilotMeta && this.pilotMeta.until) || null) : (a.planUntil || null), pilotEnded: !!(a.pilot && this.pilotMeta && this.pilotMeta.until && this.pilotMeta.until < now), apps: source === 'premium' ? (a.planApps || 'both') : source === 'temp' ? (a.tempApps || 'both') : premium ? 'both' : null, own: this.ownApps(a), registered: this.registered(a) };
       return this.plan;
+    },
+    // ---------- family / class (Menengah's own Pantau + child IDs) ----------
+    famRef(pid) { return this.db.collection('families').doc(pid || this.user.uid); },
+    clsRef(tid) { return this.db.collection('classes').doc(tid || this.user.uid); },
+    async myFamily() { await this.init(); try { const d = await this.famRef().get(); return d.exists ? { id: d.id, ...d.data() } : null; } catch (e) { return null; } },
+    async familyMembers(pid) { await this.init(); try { const q = await this.famRef(pid).collection('members').get(); return Object.fromEntries(q.docs.map((d) => [d.id, d.data()])); } catch (e) { return {}; } },
+    async familyCreds(uid, pid) { await this.init(); try { const d = await this.famRef(pid).collection('creds').doc(uid).get(); return d.exists ? d.data() : null; } catch (e) { return null; } },
+    async familyCancel(email) { try { await this.famRef().update({ invites: firebase.firestore.FieldValue.arrayRemove(email) }); } catch (e) { /* */ } },
+    async myClass() { await this.init(); try { const d = await this.clsRef().get(); return d.exists ? { id: d.id, ...d.data() } : null; } catch (e) { return null; } },
+    async classMembers() { await this.init(); try { const q = await this.clsRef().collection('members').get(); return Object.fromEntries(q.docs.map((d) => [d.id, d.data()])); } catch (e) { return {}; } },
+    idRe: ID_RE,
+    async idTaken(id) {
+      id = String(id || '').trim().toLowerCase(); if (!ID_RE.test(id)) return null;
+      await this.init();
+      try { const d = await this.db.collection('ids').doc(id).get(); if (d.exists) return true; } catch (e) { /* */ }
+      try { const d = await this.db.collection('emails').doc(id + '@' + ID_DOMAIN).get(); return d.exists; } catch (e) { return this.user ? null : false; }
+    },
+    /** A pupil account with a login ID (no e-mail), made by the parent without signing the parent out. Progress lives in Menengah. */
+    async createIdAccount(loginId, pw, prof, extra, link) {
+      await this.init(); const id = String(loginId || '').trim().toLowerCase();
+      if (!ID_RE.test(id)) throw new Error(L('ID mesti 4–20 aksara: huruf kecil, nombor, titik, - atau _ (contoh: aiman.t3).', 'The ID must be 4–20 characters: small letters, numbers, dot, - or _ (e.g. aiman.t3).'));
+      if (String(pw || '').length < 6) throw new Error(L('Kata laluan mesti sekurang-kurangnya 6 aksara.', 'The password must be at least 6 characters.'));
+      const email = id + '@' + ID_DOMAIN;
+      const app = firebase.apps.find((a) => a.name === 'mm-kid') || firebase.initializeApp(cfg, 'mm-kid');
+      const kAuth = app.auth(), kDb = app.firestore();
+      if (window.MM_EMU && !app._mmEmu) { kAuth.useEmulator('http://127.0.0.1:9099'); kDb.useEmulator('127.0.0.1', 8089); app._mmEmu = true; }
+      try { await kAuth.setPersistence(firebase.auth.Auth.Persistence.NONE); } catch (e) { /* */ }
+      let r;
+      try { r = await kAuth.createUserWithEmailAndPassword(email, pw); }
+      catch (e) { if (e && e.code === 'auth/email-already-in-use') throw new Error(L('ID ini sudah digunakan. Pilih ID lain.', 'This ID is already taken. Choose another one.')); throw nice(e); }
+      const uid = r.user.uid;
+      try {
+        prof.owner = uid;
+        const ud = kDb.collection('users').doc(uid);
+        await ud.set({ email, role: 'student', name: prof.name, school: '', apps: ['menengah'], profiles: [], plan: 'free', planUntil: null, pilot: false, createdAt: Date.now(), consentAt: Date.now(), loginId: id, ...extra });
+        await ud.collection(COL).doc(prof.id).set({ profile: JSON.parse(JSON.stringify(prof)), updatedAt: Date.now() });
+        await kDb.collection('emails').doc(email).set({ uid, role: 'student', name: prof.name });
+        await kDb.collection('ids').doc(id).set({ at: Date.now() });
+        await link(uid, kDb, email, id);
+      } catch (e) {
+        try { await r.user.delete(); } catch (e2) { /* */ }
+        throw nice(e);
+      } finally { await kAuth.signOut().catch(() => {}); }
+      return { uid, id, email };
+    },
+    async familyCreateKid(loginId, pw, prof, kidsCount) {
+      await this.init(); const id = String(loginId || '').trim().toLowerCase(), email = id + '@' + ID_DOMAIN, pUid = this.user.uid, FV = firebase.firestore.FieldValue;
+      if (!ID_RE.test(id)) return this.createIdAccount(id, pw, prof);
+      const f = (await this.myFamily()) || { students: [], invites: [] };
+      if (kidsCount + (f.students || []).length + (f.invites || []).filter((x) => x !== email).length >= 5) throw new Error(L('Had 5 anak telah dicapai.', 'The 5-child limit is reached.'));
+      try { await this.famRef().set({ parent: pUid, parentEmail: this.user.email, parentName: (this.acct && this.acct.name) || '', ...this.famPrem(), students: f.students || [], invites: [...new Set([...(f.invites || []), email])], at: Date.now() }, { merge: true }); } catch (e) { throw nice(e); }
+      let r;
+      try {
+        r = await this.createIdAccount(id, pw, prof, { parent: pUid }, async (uid, kDb) => {
+          await kDb.collection('families').doc(pUid).update({ students: FV.arrayUnion(uid), invites: FV.arrayRemove(email) });
+          await kDb.collection('families').doc(pUid).collection('members').doc(uid).set({ name: prof.name, lid: id, mm: this.summaryOf(prof), at: Date.now() }).catch(() => {});
+        });
+      } catch (e) { await this.familyCancel(email); throw e; }
+      await this.famRef().collection('creds').doc(r.uid).set({ id, pw, name: prof.name, at: Date.now() }).catch((e) => console.warn('creds', e));
+      await this.loadClasses();
+      return r;
     },
     profileLimit() { const r = (this.acct && this.acct.role) || 'student'; return r === 'parent' ? 5 : 1; },
     isIdEmail,

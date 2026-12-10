@@ -466,7 +466,7 @@
   function shell(inner, active = '') {
     const p = S.p;
     const teacher = ROLE() === 'teacher';
-    const nav = [['#/', '🏠', L('Utama', 'Home')], ...(teacher ? [['#/kelas', '🏫', L('Kelas', 'Class')]] : []), ['#/main', '🎮', L('Main', 'Games')], ['#/album', '🐾', L('Album', 'Album')], ['#/ujian', '📝', L('Ujian', 'Tests')], ['#/cetak', '🖨️', L('Cetak', 'Print')], ['#/laporan', '📈', L('Laporan', 'Report')], ...(teacher || (p && p.kind === 'parent') ? [['#/pantau', '📊', L('Pantau', 'Monitor')]] : []), ['#/profil', '👤', L('Profil', 'Profile')], ...(Sync.isAdmin() ? [['../#/admin', '🛠️', 'Admin']] : [])];
+    const nav = [['#/', '🏠', L('Utama', 'Home')], ...(teacher ? [['#/kelas', '🏫', L('Kelas', 'Class')]] : []), ['#/main', '🎮', L('Main', 'Games')], ['#/album', '🐾', L('Album', 'Album')], ['#/ujian', '📝', L('Ujian', 'Tests')], ['#/cetak', '🖨️', L('Cetak', 'Print')], ['#/laporan', '📈', L('Laporan', 'Report')], ...(teacher || (p && p.kind === 'parent') ? [['#/pantau', '📊', L('Pantau', 'Monitor')]] : []), ['#/profil', '👤', L('Profil', 'Profile')]];
     const navB = nav.filter((n) => n[0] !== '#/cetak' && n[0] !== '../#/admin' && !(teacher && n[0] === '#/album'));
     const en = window.LANG() === 'en';
     return `
@@ -1743,7 +1743,6 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
           <label class="check litesw"><input type="checkbox" data-act="lite" ${document.documentElement.classList.contains('lite') ? 'checked' : ''}> ⚡ <b>${L('Mod Lancar', 'Smooth mode')}</b> <small>${L('— kurang animasi & bayang, untuk telefon/komputer perlahan', '— fewer animations & shadows, for slower phones/computers')}</small></label>
           ${p.owner && Sync.enabled ? `<div class="plancard ${PREM() ? 'on' : ''}"><div><small>${L('Pelan', 'Plan')} · ${roleName(ROLE())}</small><b>${PREM() ? '⭐ ' : ''}${planLabel()}</b>${Sync.plan && Sync.plan.until ? `<small>${L('hingga', 'until')} ${fmtDate(Sync.plan.until)}</small>` : ''}</div><a class="btn sm ${PREM() ? '' : 'primary'}" href="#/premium">${PREM() ? L('Lihat', 'View') : L('Naik taraf', 'Upgrade')}</a></div>` : ''}
           ${ROLE() === 'teacher' ? `<a class="btn primary" href="#/kelas">🏫 ${L('Urus Kelas Saya', 'Manage My Class')}</a>` : ''}
-          ${Sync.isAdmin() ? `<a class="btn dark" href="../#/admin" style="margin-left:6px">🛠️ Admin</a>` : ''}
           ${ROLE() === 'student' ? `<div class="stucls"><h3 style="margin-top:16px">🏫 ${L('Kelas saya', 'My class')}</h3>${(Sync.classes || []).length ? Sync.classes.map((c) => `<div class="reqrow"><span><b>${esc(c.name)}</b><br><small>${esc(c.teacherName || '')}</small></span><span>${c.premium ? '⭐ Premium' : ''}</span></div>`).join('') : `<p class="fine">${L('Belum menyertai kelas.', 'Not in a class yet.')}</p>`}
             <form id="joinForm" class="subj-row"><input name="code" required maxlength="8" placeholder="${L('Kod kelas', 'Class code')}" style="text-transform:uppercase"><button class="btn" type="submit">${L('Sertai', 'Join')}</button></form></div>` : ''}
           <h3 style="margin-top:20px">${L('Akaun', 'Account')}</h3>

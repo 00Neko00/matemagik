@@ -35,8 +35,9 @@
   function viewLogin(err) {
     render(`<h2 class="page-t">🛠️ Admin</h2><form class="card" id="admLogin" style="max-width:420px"><p class="fine">${L('Halaman ini untuk admin MateMagik sahaja.', 'This page is for the MateMagik admin only.')}</p>
       <label>${L('E-mel', 'Email')}<input name="email" type="email" required autocomplete="username"></label>
-      <label>${L('Kata laluan', 'Password')}<input name="pw" type="password" required autocomplete="current-password"></label>
-      <button class="btn primary" type="submit">🔐 ${L('Log masuk', 'Log in')}</button><div class="err">${esc(err || '')}</div></form>`);
+      <label>${L('Kata laluan', 'Password')}<span class="pwwrap"><input name="pw" type="password" required autocomplete="current-password"><button type="button" class="pweye" data-act="pweye" aria-label="${L('Tunjuk kata laluan', 'Show password')}">👁</button></span></label>
+      <button class="btn primary" type="submit">🔐 ${L('Log masuk', 'Log in')}</button>
+      <p class="fine"><a href="#" data-act="forgot">🔑 ${L('Lupa kata laluan?', 'Forgot password?')}</a></p><div class="err" id="admErr">${esc(err || '')}</div></form>`);
   }
   const notAdmin = () => render(`<h2 class="page-t">🛠️ Admin</h2><div class="card"><p>⛔ <b>${L('Akses ditolak.', 'Access denied.')}</b> ${L('Akaun ini bukan admin.', 'This account is not an admin.')}</p><div class="actions-row"><button class="btn" data-act="logout">🚪 ${L('Log keluar', 'Log out')}</button><a class="btn" href="./">🏠 ${L('Laman utama', 'Home page')}</a></div></div>`);
 
@@ -77,7 +78,9 @@
       const q = S.q.toLowerCase(), list = A.users.filter((u) => (!S.role || u.role === S.role) && (!S.app || appsOf(u).includes(S.app)) && (!q || `${u.email} ${u.name}`.toLowerCase().includes(q)));
       const cnt = (r) => A.users.filter((u) => u.role === r).length, cntA = (a) => A.users.filter((u) => appsOf(u).includes(a)).length;
       body = `${A.orphans.length ? `<div class="notice">⚠️ <b>${L('Akaun belum lengkap', 'Unfinished accounts')}: ${A.orphans.length}</b> — ${L('orang ini sudah log masuk dan ada kemajuan, tetapi rekod akaun tidak tersimpan (biasanya kerana Rules lama). Rekod akan dibina semula secara automatik apabila mereka membuka app sekali lagi.', 'these people signed in and have progress, but the account record was not saved (usually because of old Rules). It is rebuilt automatically when they open the app again.')}
-          ${A.orphans.map((o) => `<div class="reqrow"><span><b>${esc(o.names.join(', ') || '—')}</b><br><small>UID <code>${esc(o.id)}</code> · ${o.apps.map(appName).join(', ')} · ${fmtDate(o.at)}</small></span></div>`).join('')}
+          ${A.orphans.map((o) => `<form class="reqrow orphfix" data-uid="${esc(o.id)}"><span><b>${esc(o.names.join(', ') || '—')}</b><br><small>UID <code>${esc(o.id)}</code> · ${o.apps.map(appName).join(', ')} · ${fmtDate(o.at)}</small></span>
+            <span class="orph-act"><input name="email" type="email" placeholder="${L('E-mel (dari Authentication)', 'E-mail (from Authentication)')}"><select name="role"><option value="parent">${L('Ibu bapa', 'Parent')}</option><option value="teacher">${L('Guru', 'Teacher')}</option><option value="student">${L('Murid', 'Student')}</option></select>
+            <label class="check"><input type="checkbox" name="pilot" checked> 🎉 ${L('Perintis (kedua-dua app)', 'Pilot (both apps)')}</label><button class="btn sm primary" type="submit">✅ ${L('Lengkapkan akaun', 'Finish the account')}</button></span></form>`).join('')}
           <small>${L('E-mel boleh dilihat di Firebase → Authentication (cari UID).', 'The e-mail is in Firebase → Authentication (search the UID).')}</small></div>` : ''}
         <div class="adm-tools"><input type="search" id="admQ" placeholder="🔎 ${L('Cari e-mel atau nama', 'Search email or name')}" value="${esc(S.q)}">
         <div class="adm-roles">${[['', L('Semua', 'All'), A.users.length], ['teacher', '👩‍🏫 ' + L('Guru', 'Teachers'), cnt('teacher')], ['parent', '👪 ' + L('Ibu bapa', 'Parents'), cnt('parent')], ['student', '🎒 ' + L('Murid', 'Students'), cnt('student')]].map(([k, l, n]) => `<button data-act="role" data-r="${k}" class="${S.role === k ? 'on' : ''}">${l} <small>${n}</small></button>`).join('')}</div>
@@ -103,9 +106,10 @@
       const mismatch = realAll !== P.count || roles.some(([k]) => (R[k] ? R[k].n || 0 : 0) !== real(k));
       const sumMax = roles.reduce((s, [k]) => s + (R[k] && R[k].max != null ? +R[k].max : 30), 0);
       body = `<p>${L('Tempat perintis digunakan', 'Pilot places used')}: <b>${P.count}/${P.max}</b> · ${!P.open ? L('🔴 Ditutup', '🔴 Closed') : ended ? L('⏰ Tamat', '⏰ Ended') : L('🟢 Dibuka', '🟢 Open')}${P.until ? ` · ${L('hingga', 'until')} <b>${fmtDate(P.until)}</b>` : ''} · ${L('Perintis mendapat Premium untuk <b>kedua-dua app</b>.', 'Pilots get Premium in <b>both apps</b>.')}</p>
-        ${!fresh && P.max < sumMax ? `<div class="notice">💡 ${L(`Jumlah maksimum (${P.max}) lebih kecil daripada jumlah had peranan (${sumMax}). Naikkan jumlah maksimum kepada <b>${sumMax}</b> supaya semua tempat peranan boleh digunakan.`, `The overall maximum (${P.max}) is smaller than the role limits added up (${sumMax}). Raise it to <b>${sumMax}</b> so every role place can be used.`)}</div>` : ''}
+        ${P.max !== sumMax ? `<div class="notice">💡 ${L(`Jumlah maksimum kini dikira automatik = jumlah had peranan (<b>${sumMax}</b>). Tekan <b>Simpan</b> sekali untuk kemas kini (sekarang ${P.max}).`, `The overall maximum is now worked out automatically = the role limits added up (<b>${sumMax}</b>). Press <b>Save</b> once to update it (now ${P.max}).`)}</div>` : ''}
+        <p class="fine">🔄 ${L('<b>Kiraan automatik:</b> setiap kali orang baharu mendaftar dan mendapat Perintis, “Digunakan” naik sendiri untuk perananya. “Sebenar” ialah bilangan perintis dalam senarai pengguna — sepatutnya sama.', '<b>Counts automatically:</b> each new sign-up that gets Pilot raises “Used” for its role by itself. “Actual” is the number of pilots in the user list — they should match.')}</p>
         <form id="admPilot" class="admpilot">
-          <div class="subj-row"><label>${L('Jumlah maksimum', 'Overall maximum')}<input type="number" name="max" min="0" max="5000" value="${fresh ? Math.max(P.max, 90) : P.max}"></label>
+          <div class="subj-row"><label>${L('Jumlah maksimum (automatik)', 'Overall maximum (automatic)')}<input type="number" name="max" value="${sumMax}" readonly title="${L('= jumlah had peranan', '= role limits added up')}"></label>
           <label>${L('Digunakan', 'Used')}<input type="number" name="count" min="0" max="5000" value="${P.count}"></label>
           <label>📅 ${L('Tarikh tamat Perintis (pilihan)', 'Pilot end date (optional)')}<input type="date" name="until" value="${dIso}"></label>
           <label class="check"><input type="checkbox" name="open" ${P.open ? 'checked' : ''}> ${L('Dibuka', 'Open')}</label></div>
@@ -140,9 +144,15 @@
   document.addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.target, d = Object.fromEntries(new FormData(f));
     if (f.id === 'admLogin') { try { await Sync.signIn(d.email.trim(), d.pw); S.A = null; view(); } catch (err) { viewLogin(err.message); } return; }
+    if (f.classList.contains('orphfix')) {
+      const o = S.A.orphans.find((x) => x.id === f.dataset.uid); if (!o) return;
+      try { await Sync.adminRepair(o, { email: d.email, role: d.role, pilot: !!d.pilot }); toast('✅ ' + L('Akaun dilengkapkan', 'Account finished') + (d.pilot ? ' · 🎉 ' + L('Perintis', 'Pilot') : '')); load(); } catch (err) { toast('⚠️ ' + esc(err.message)); }
+      return;
+    }
     if (f.id === 'admPilot') {
       const roles = {}; ['teacher', 'parent', 'student'].forEach((k) => { roles[k] = { n: Math.max(0, +d['n_' + k] || 0), max: d['max_' + k] === '' ? 30 : Math.max(0, +d['max_' + k]) }; });
-      try { await Sync.adminSetPilot({ max: +d.max || 0, open: !!d.open, count: Math.max(0, +d.count || 0), until: d.until ? new Date(d.until + 'T23:59:59').getTime() : null, roles }); toast('✅ ' + L('Disimpan', 'Saved')); load(); } catch (err) { toast('⚠️ ' + esc(err.message)); }
+      const sumMax = Object.values(roles).reduce((a, r) => a + r.max, 0);
+      try { await Sync.adminSetPilot({ max: sumMax, open: !!d.open, count: Math.max(0, +d.count || 0), until: d.until ? new Date(d.until + 'T23:59:59').getTime() : null, roles }); toast('✅ ' + L('Disimpan', 'Saved')); load(); } catch (err) { toast('⚠️ ' + esc(err.message)); }
     }
   });
   document.addEventListener('click', async (e) => {
@@ -150,6 +160,13 @@
     if (a === 'lang') { lang = b.dataset.l; try { localStorage.setItem('mm_lang', lang); } catch (x) { /* */ } view(); return; }
     if (a === 'logout') { await Sync.signOut(); S.A = null; view(); return; }
     if (a === 'reload') { load(); return; }
+    if (a === 'pweye') { const i = b.parentElement.querySelector('input'); const show = i.type === 'password'; i.type = show ? 'text' : 'password'; b.textContent = show ? '🙈' : '👁'; return; }
+    if (a === 'forgot') {
+      e.preventDefault(); const em = (($('#admLogin [name=email]') || {}).value || '').trim(), er = $('#admErr');
+      if (!em) { er.textContent = L('Taip e-mel dahulu, kemudian tekan “Lupa kata laluan?”.', 'Type the e-mail first, then press “Forgot password?”.'); return; }
+      try { await Sync.resetPassword(em); er.innerHTML = '<span style="color:#18a46b">📧 ' + L('Pautan set semula dihantar ke ', 'A reset link was sent to ') + esc(em) + L('. Semak juga folder Spam.', '. Check the Spam folder too.') + '</span>'; } catch (err) { er.textContent = err.message; }
+      return;
+    }
     if (a === 'role') { S.role = b.dataset.r; view(); return; }
     if (a === 'appf') { S.app = b.dataset.a; view(); return; }
     if (a === 'ok') {

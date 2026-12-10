@@ -159,6 +159,9 @@
     const hadController = !!navigator.serviceWorker.controller;
     navigator.serviceWorker.addEventListener('controllerchange', () => {
       if (!hadController) return;
+      // safe moments (login page, home, notes…) → refresh by itself; during a quiz/test/game → ask first
+      const busy = /^#\/(latihan|ujian|kbat|main\/|live|sertai|kanak)/.test(location.hash) || !!document.querySelector('.gover.modal');
+      if (!busy && !S.reloading) { S.reloading = true; try { window.Sync && Sync.flush && Sync.flush(); } catch (e) { /* */ } setTimeout(() => location.reload(), 300); return; }
       banner('webBanner', `🆕 ${L('Versi baharu MateMagik sudah sedia!', 'A new version of MateMagik is ready!')}`, `🔄 ${L('Muat semula', 'Refresh')}`, () => { if (window.Sync && Sync.flush) { try { Sync.flush(); } catch (e) {} } location.reload(); });
     });
     navigator.serviceWorker.ready.then((reg) => {

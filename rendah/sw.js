@@ -1,5 +1,5 @@
 /* Service worker: app shell offline cache */
-const CACHE = 'mmr-v46';
+const CACHE = 'mmr-v47';
 const SHELL = ['./', './index.html', './config.js', './js/i18n.js', './manifest.json', './css/style.css', './css/theme.css', './js/visuals.js', './js/engine.js', './js/curriculum.js', './js/stepvis.js', './js/tips.js', './js/kids.js', './js/sound.js', './js/stickers.js', './js/games.js', './js/games2.js', './js/sync.js', './js/avatar.js', './js/app.js', './js/live.js', './js/duel.js', './js/rduel.js', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting())); });
@@ -18,5 +18,5 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   // page + version.json: network-first, fallback to cache offline
-  e.respondWith(fetch(e.request).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return res; }).catch(() => caches.match(e.request).then((r) => r || caches.match('./index.html'))));
+  e.respondWith(fetch(e.request.mode === 'navigate' ? e.request : new Request(e.request, { cache: 'no-cache' })).then((res) => { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return res; }).catch(() => caches.match(e.request).then((r) => r || caches.match('./index.html'))));
 });

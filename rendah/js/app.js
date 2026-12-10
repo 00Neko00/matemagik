@@ -166,7 +166,7 @@
     });
     navigator.serviceWorker.ready.then((reg) => {
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { reg.update().catch(() => {}); checkWebApk(); } });
-      setInterval(() => reg.update().catch(() => {}), 30 * 60e3);
+      setInterval(() => reg.update().catch(() => {}), 10 * 60e3);
     }).catch(() => {});
   }
     // friendly date-of-birth picker: Day / Month / Year dropdowns (year shows the school Year)

@@ -282,8 +282,15 @@
   }
   function watchWebUpdate() {
     const c0 = navigator.serviceWorker.controller; const had = !!(c0 && /\/sw\.js$/.test(c0.scriptURL) && new URL(c0.scriptURL).pathname === new URL('sw.js', location.href).pathname); // ignore the parent Tahun 1–6 worker handing over
-    navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) banner('webBanner', `🆕 ${L('Versi baharu sudah sedia!', 'A new version is ready!')}`, `🔄 ${L('Muat semula', 'Refresh')}`, () => location.reload()); });
-    navigator.serviceWorker.ready.then((reg) => { document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); }); setInterval(() => reg.update().catch(() => {}), 30 * 60e3); }).catch(() => {});
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!had) return;
+      // safe moments (log-in page, home, notes, profile…) → refresh by itself; during practice / a test / an SPM paper / a game → ask first
+      const busy = /^#\/(latihan|kbat|ujian\/jalan|spm\/k[12]|main\/|live)/.test(location.hash) || !!(S.session || S.test || (S.paper && S.paper.begun)) || !!document.querySelector('.gover.modal, .modal');
+      const go2 = () => { try { if (S.p && window.Sync && Sync.flush) Sync.flush(S.p.id, S.p); } catch (e) { /* */ } setTimeout(() => location.reload(), 300); };
+      if (!busy && !S.reloading) { S.reloading = true; go2(); return; }
+      banner('webBanner', `🆕 ${L('Versi baharu sudah sedia!', 'A new version is ready!')}`, `🔄 ${L('Muat semula', 'Refresh')}`, go2);
+    });
+    navigator.serviceWorker.ready.then((reg) => { document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); }); setInterval(() => reg.update().catch(() => {}), 10 * 60e3); }).catch(() => {});
   }
   // cloud: refresh current profile from the account (progress made on another device appears)
   async function pullLatest() {

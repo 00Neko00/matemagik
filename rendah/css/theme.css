@@ -651,3 +651,10 @@ label.check.litesw small{flex-basis:100%;padding-left:32px;font-weight:500;color
 .helpcard{background:#fff0f0;border-color:#ff7675}.helpcard>span:first-of-type,.invcard>span:first-of-type{flex:1 1 200px}
 .cobox{text-align:left}.corow{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line)}
 .duel2-btn{background:linear-gradient(135deg,#12b886,#4f7cff)!important;color:#fff!important}
+/* Ayah / Ibu toggle (one family account, each phone remembers who) */
+.whopick{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:10px 0}
+.whopick>span{font-weight:700}
+.whopick label{cursor:pointer}.whopick label input{position:absolute;opacity:0;pointer-events:none}
+.whopick label span,.whopick button{display:inline-block;padding:8px 16px;border-radius:999px;border:2px solid var(--line);background:#fff;font-weight:700;font-family:inherit;font-size:15px;cursor:pointer}
+.whopick label input:checked+span,.whopick button.on{background:#7c5cff;border-color:#7c5cff;color:#fff}
+.famacts{grid-template-columns:repeat(2,1fr)}

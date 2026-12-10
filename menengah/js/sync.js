@@ -132,16 +132,27 @@
     pilotRef() { return this.db.collection('meta').doc('pilot'); },
     async pilotInfo() { await this.init(); try { const d = await this.pilotRef().get(); const x = d.exists ? d.data() : {}; return { count: x.count || 0, max: x.max || 10, open: x.open !== false }; } catch (e) { return null; } },
     /** Load (or, for a brand-new sign-up, create) the account document. Same shape and pilot logic as the Tahun 1–6 app. */
-    async ensureAccount(info = {}) {
+    // one at a time (sign-up and the log-in listener can call it together; parallel runs could lose the e-mail entry)
+    ensureAccount(info = {}) {
+      // keep the sign-up choices first, so whichever call runs first creates the account with the right role / child
+      if (info.role && this.user && this.user.email) { try { localStorage.setItem('mm_pending_' + this.user.email.toLowerCase(), JSON.stringify(info)); } catch (e) { /* */ } }
+      const run = () => this._ensureAccount(info);
+      this._acctQ = (this._acctQ || Promise.resolve()).then(run, run);
+      return this._acctQ;
+    },
+    async _ensureAccount(info = {}) {
       await this.init(); if (!this.user) return null;
       const ref = this.udoc(), email = (this.user.email || '').toLowerCase();
       const pk = 'mm_pending_' + email;
-      if (info.role && info.name) { try { localStorage.setItem(pk, JSON.stringify(info)); } catch (e) { /* */ } }
+      if (info.role) { try { localStorage.setItem(pk, JSON.stringify(info)); } catch (e) { /* */ } }
       else { try { const pend = JSON.parse(localStorage.getItem(pk) || 'null'); if (pend) info = pend; } catch (e) { /* */ } }
       try {
         const cur = await ref.get();
-        if (cur.exists) this.acct = cur.data();
-        else {
+        if (cur.exists) {
+          this.acct = cur.data();
+          const er = this.db.collection('emails').doc(email); // repair a missing e-mail directory entry
+          er.get().then((d) => { if (!d.exists && email) return er.set({ uid: this.user.uid, role: this.acct.role, name: this.acct.name || '' }); }).catch(() => {});
+        } else {
           await this.db.runTransaction(async (tx) => {
             const pr = await tx.get(this.pilotRef());
             const pd = pr.exists ? pr.data() : { count: 0, max: 10, open: true };

@@ -228,6 +228,13 @@ service cloud.firestore {
 
     // a pupil with a login ID who forgot the password asks for help (no login needed; only says "help for this ID").
     // The parent / teacher who made the ID sees it in the app.
+    // pupil login IDs in use (no data inside) so anyone — also on the sign-up page — can see if an ID is free
+    match /ids/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if signedIn() && request.auth.token.email == id + '@murid.matemagik.app' && request.resource.data.keys().hasOnly(['at']);
+      allow delete: if signedIn() && (request.auth.token.email == id + '@murid.matemagik.app' || isAdmin());
+    }
     match /idHelp/{id} {
       allow create, update: if id.matches('^[a-z0-9][a-z0-9._-]{3,19}$') && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at is int;
       allow get, delete: if signedIn();

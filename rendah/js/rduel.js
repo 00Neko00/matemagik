@@ -14,7 +14,11 @@
   let R = null, offs = [];
   const sync = () => window.Sync;
   const myUid = () => sync() && sync().user && sync().user.uid;
-  const myName = () => { const S = M().S; return (S.p && S.p.name) || (sync().acct && sync().acct.name) || L('Pemain', 'Player'); };
+  const myName = () => {
+    const S = M().S, a = sync().acct || {}; if (S.p && S.p.name) return S.p.name;
+    let w = ''; try { w = localStorage.getItem('mm_who_' + myUid()) || a.ptype || ''; } catch (e) { /* */ }
+    return w === 'ayah' ? L('Ayah', 'Dad') : w === 'ibu' ? L('Ibu', 'Mum') : a.name || L('Pemain', 'Player');
+  };
   const room = (c) => sync().db.collection('duels').doc(c);
   const redraw = () => { if (/^#\/duel2/.test(location.hash)) M().render(); };
 

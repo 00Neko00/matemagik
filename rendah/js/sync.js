@@ -141,22 +141,36 @@
     pilotRef() { return this.db.collection('meta').doc('pilot'); },
     async pilotInfo() { await this.init(); try { const d = await this.pilotRef().get(); const x = d.exists ? d.data() : {}; return { count: x.count || 0, max: x.max || 10, open: x.open !== false }; } catch (e) { return null; } },
     /** Create the account document (first sign-up, or older accounts), claiming a pilot slot if one is free. */
-    async ensureAccount(info = {}) {
+    /** Runs one at a time: sign-up and the log-in listener both call this at the same moment, and two parallel
+        runs could lose the e-mail directory entry (then nobody can invite / add that person by e-mail). */
+    ensureAccount(info = {}) {
+      // keep the sign-up choices first, so whichever call runs first creates the account with the right role / child
+      if (info.role && this.user && this.user.email) { try { localStorage.setItem('mm_pending_' + this.user.email.toLowerCase(), JSON.stringify(info)); } catch (e) { /* */ } }
+      const run = () => this._ensureAccount(info);
+      this._acctQ = (this._acctQ || Promise.resolve()).then(run, run);
+      return this._acctQ;
+    },
+    async _ensureAccount(info = {}) {
       await this.init(); if (!this.user) return null;
       const ref = this.udoc(), email = (this.user.email || '').toLowerCase();
       // remember what the person chose at sign-up, in case the app was closed before the account was saved
       const pk = 'mm_pending_' + email;
-      if (info.role && info.name) { try { localStorage.setItem(pk, JSON.stringify(info)); } catch (e) { /* */ } }
+      if (info.role) { try { localStorage.setItem(pk, JSON.stringify(info)); } catch (e) { /* */ } }
       else { try { const pend = JSON.parse(localStorage.getItem(pk) || 'null'); if (pend) info = { ...pend, profiles: [...new Set([...(pend.profiles || []), ...(info.profiles || [])])].slice(0, pend.role === 'parent' ? 5 : 1) }; } catch (e) { /* */ } }
       try {
         const cur = await ref.get();
-        if (cur.exists) { this.acct = cur.data(); }
+        if (cur.exists) {
+          this.acct = cur.data();
+          // repair: make sure the e-mail directory entry exists (it could be missing for accounts made before this fix)
+          const er = this.db.collection('emails').doc(email);
+          er.get().then((d) => { if (!d.exists && email) return er.set({ uid: this.user.uid, role: this.acct.role, name: this.acct.name || '' }); }).catch(() => {});
+        }
         else {
           await this.db.runTransaction(async (tx) => {
             const pr = await tx.get(this.pilotRef());
             const pd = pr.exists ? pr.data() : { count: 0, max: 10, open: true };
             const pilot = pd.open !== false && (pd.count || 0) < (pd.max || 10);
-            const doc = { email, role: info.role || 'parent', name: info.name || '', school: info.school || '', profiles: info.profiles || [], plan: 'free', planUntil: null, pilot, createdAt: Date.now(), consentAt: info.consent ? Date.now() : null };
+            const doc = { email, role: info.role || 'parent', name: info.name || '', school: info.school || '', ...(info.ptype ? { ptype: info.ptype } : {}), profiles: info.profiles || [], plan: 'free', planUntil: null, pilot, createdAt: Date.now(), consentAt: info.consent ? Date.now() : null };
             tx.set(ref, doc);
             if (pilot) tx.set(this.pilotRef(), { count: (pd.count || 0) + 1, max: pd.max || 10, open: pd.open !== false });
             this._new = doc;
@@ -339,6 +353,7 @@
         await ud.set({ email, role: 'student', name: prof.name, school: '', profiles: [prof.id], plan: 'free', planUntil: null, pilot: false, createdAt: Date.now(), consentAt: Date.now(), loginId: id, ...extra });
         await ud.collection('profiles').doc(prof.id).set({ profile: JSON.parse(JSON.stringify(prof)), updatedAt: Date.now() });
         await kDb.collection('emails').doc(email).set({ uid, role: 'student', name: prof.name });
+        await kDb.collection('ids').doc(id).set({ at: Date.now() }); // public "this ID is used" marker — no name, nothing else
         await link(uid, kDb, email, id);
       } catch (e) {
         try { await r.user.delete(); } catch (e2) { /* */ }
@@ -381,7 +396,9 @@
     /** true = the ID is already used, false = free, null = could not check */
     async idTaken(id) {
       id = String(id || '').trim().toLowerCase(); if (!ID_RE.test(id)) return null;
-      try { const d = await this.db.collection('emails').doc(id + '@' + ID_DOMAIN).get(); return d.exists; } catch (e) { return null; }
+      await this.init();
+      try { const d = await this.db.collection('ids').doc(id).get(); if (d.exists) return true; } catch (e) { /* rules not updated yet */ }
+      try { const d = await this.db.collection('emails').doc(id + '@' + ID_DOMAIN).get(); return d.exists; } catch (e) { return this.user ? null : false; }
     },
     /** A pupil who forgot their password asks for help (no login needed): the parent / teacher sees it in the app. */
     async askIdHelp(id) {

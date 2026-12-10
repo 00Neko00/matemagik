@@ -549,7 +549,8 @@
           <div id="authErr" class="err"></div></form>`
         : tab === 'daftar' ? `${offline}${S.pilot && S.pilot.open && S.pilot.count < S.pilot.max ? `<div class="pilotbar">🎉 ${L(`<b>Program Perintis:</b> ${S.pilot.max - S.pilot.count} daripada ${S.pilot.max} tempat <b>Premium percuma</b> masih ada!`, `<b>Pilot programme:</b> ${S.pilot.max - S.pilot.count} of ${S.pilot.max} <b>free Premium</b> places left!`)}</div>` : ''}<form id="signupForm" autocomplete="on">
           ${S.upgrade ? `<div class="tahun-detect">☁️ ${L('Kemajuan tetamu anda akan dipindahkan ke akaun baharu.', 'Your guest progress will be moved into the new account.')}</div>` : `<div class="formsec">1 · ${L('Saya seorang…', 'I am a…')}</div>
-          <div class="rolepick">${[['parent', '👨‍👩‍👧', L('Ibu bapa', 'Parent'), L('hingga 5 anak', 'up to 5 children')], ['student', '🎒', L('Murid', 'Student'), L('akaun sendiri', 'own account')], ['teacher', '👩‍🏫', L('Guru', 'Teacher'), L('kelas 30 murid', 'class of 30')]].map(([k, i, l, d]) => `<label class="${(S.signRole || 'parent') === k ? 'on' : ''}"><input type="radio" name="role" value="${k}" data-act="signrole" ${(S.signRole || 'parent') === k ? 'checked' : ''}><span class="rp-i">${i}</span><b>${l}</b><small>${d}</small></label>`).join('')}</div>`}
+          <div class="rolepick">${[['parent', '👨‍👩‍👧', L('Ibu bapa', 'Parent'), L('hingga 5 anak', 'up to 5 children')], ['student', '🎒', L('Murid', 'Student'), L('akaun sendiri', 'own account')], ['teacher', '👩‍🏫', L('Guru', 'Teacher'), L('kelas 30 murid', 'class of 30')]].map(([k, i, l, d]) => `<label class="${(S.signRole || 'parent') === k ? 'on' : ''}"><input type="radio" name="role" value="${k}" data-act="signrole" ${(S.signRole || 'parent') === k ? 'checked' : ''}><span class="rp-i">${i}</span><b>${l}</b><small>${d}</small></label>`).join('')}</div>
+          ${(S.signRole || 'parent') === 'parent' ? `<div class="whopick"><span>${L('Saya:', 'I am:')}</span>${[['ayah', '👨', L('Ayah', 'Dad')], ['ibu', '👩', L('Ibu', 'Mum')]].map(([k, i, l]) => `<label><input type="radio" name="ptype" value="${k}"><span>${i} ${l}</span></label>`).join('')}</div>` : ''}`}
           <div class="formsec">${S.upgrade ? '1' : '2'} · ${L('Akaun', 'Account')}</div>
           <label>${L('E-mel', 'Email')}<input type="email" name="email" required autocomplete="email" placeholder="nama@gmail.com"></label>
           <label>${L('Kata laluan (sekurang-kurangnya 6 aksara)', 'Password (at least 6 characters)')}<input type="password" name="pw" required minlength="6" autocomplete="new-password"></label>
@@ -704,12 +705,13 @@
       <div class="hero-mark">👨‍👩‍👧</div>
       <h1>${ROLE() === 'teacher' ? L('Profil Guru', 'Teacher Profile') : ROLE() === 'student' ? L('Profil Saya', 'My Profile') : L('Pilih Anak', 'Choose a Child')}</h1>
       <p class="sub">☁️ ${esc(Sync.user ? Sync.shownLogin() : '')} · ${roleName(ROLE())} · <span class="planchip ${PREM() ? 'on' : ''}">${planLabel()}</span></p>
+      ${ROLE() === 'parent' ? `<div class="whopick who-here"><span>${L('Siapa guna telefon ini?', 'Who is using this phone?')}</span>${[['ayah', '👨', L('Ayah', 'Dad')], ['ibu', '👩', L('Ibu', 'Mum')]].map(([k, i, l]) => `<button type="button" data-act="who" data-w="${k}" class="${WHO() === k ? 'on' : ''}">${i} ${l}</button>`).join('')}</div>
+      <p class="fine">👨‍👩 ${L('Ayah dan ibu boleh log masuk dengan <b>akaun yang sama</b> di telefon masing-masing.', 'Dad and mum can log in with <b>the same account</b> on their own phones.')}</p>` : ''}
       ${ROLE() === 'parent' ? `<p class="fine">${kids.length + ((S.fam && S.fam.students) || []).length + ((S.fam && S.fam.invites) || []).length}/5 ${L('anak', 'children')}</p>` : ''}
       ${ROLE() === 'student' ? inviteCards() : ''}
-      ${ROLE() === 'parent' ? `<div class="famacts"><a class="famact a1" href="#/duel2">📲<b>${L('Main bersama anak', 'Play with your child')}</b><small>${L('Duel 2 peranti', '2-device duel')}</small></a><button class="famact a2" data-act="famadd">🆔<b>${L('Buat ID anak', 'Make a child ID')}</b><small>${L('Anak log masuk tanpa e-mel', 'Child logs in without e-mail')}</small></button><button class="famact a3" data-act="famco">👨‍👩<b>${L('Tambah ayah / ibu', 'Add dad / mum')}</b><small>${L('Pasangan lihat kemajuan juga', 'Your partner sees progress too')}</small></button></div>` : ''}
+      ${ROLE() === 'parent' ? `<div class="famacts"><a class="famact a1" href="#/duel2">📲<b>${L('Main bersama anak', 'Play with your child')}</b><small>${L('Duel 2 peranti', '2-device duel')}</small></a><button class="famact a2" data-act="famadd">🆔<b>${L('Buat ID anak', 'Make a child ID')}</b><small>${L('Anak log masuk tanpa e-mel', 'Child logs in without e-mail')}</small></button></div>` : ''}
       ${ROLE() === 'parent' ? helpCards() + coInviteCards() : ''}
       ${S.cred ? credCard(S.cred) : ''}
-      ${ROLE() === 'parent' && S.coOpen ? coBox() : ''}
       ${ROLE() === 'parent' && !S.kidsLoading ? familyBoard(kids) : ''}
       ${ROLE() === 'parent' ? (S.coFams || []).map((f) => familyBoard(f.kids || [], f, f.mem, `👨‍👩 ${L('Keluarga', 'Family of')} ${esc(f.parentName || f.parentEmail || '')}`) + `<p class="fine">${L('Anda penjaga kedua dalam keluarga ini.', 'You are the second guardian in this family.')} <a href="#" data-act="coleave" data-id="${esc(f.id)}">${L('Keluar', 'Leave')}</a></p>`).join('') : ''}
       ${S.kidsLoading ? `<p class="fine">${L('Memuatkan…', 'Loading…')}</p>` : kids.length ? `<div class="kids">${kids.map((k) => `<div class="kidwrap"><button class="kid" data-act="pickkid" data-id="${esc(k.id)}">${avHtml(k, 'md')}<b>${esc(k.name)}</b><span>${T(k.tahun)} · ⭐ ${k.xp || 0}</span></button><button class="kiddel" data-act="delkid" data-id="${esc(k.id)}" title="${L('Padam murid', 'Delete pupil')}" aria-label="${L('Padam', 'Delete')} ${esc(k.name)}">🗑️</button></div>`).join('')}</div>` : `${(S.fam && (S.fam.students || []).length) ? '' : `<p class="fine">${L('Belum ada murid dalam akaun ini. Tambah anak anda di bawah.', 'No pupils in this account yet. Add your child below.')}</p>`}`}
@@ -820,7 +822,12 @@
   const PREM = () => !Sync.enabled || !!(Sync.plan && Sync.plan.premium);
   const ROLE = () => (Sync.acct && Sync.acct.role) || (S.p && S.p.owner ? 'parent' : 'guest');
   const lockTag = (on) => (on ? '' : ' <span class="lk" title="Premium">🔒</span>');
-  const roleName = (r) => ({ parent: L('Ibu bapa', 'Parent'), student: L('Murid', 'Student'), teacher: L('Guru', 'Teacher'), guest: L('Tetamu', 'Guest') }[r] || r);
+  // Ayah or Ibu: both parents share ONE family account; each phone remembers who is using it
+  const whoKey = () => 'mm_who_' + ((Sync.user && Sync.user.uid) || '');
+  function WHO() { try { return localStorage.getItem(whoKey()) || (Sync.acct && Sync.acct.ptype) || ''; } catch (e) { return ''; } }
+  function setWho(v) { try { localStorage.setItem(whoKey(), v); } catch (e) { /* */ } }
+  const whoName = (w) => ({ ayah: L('Ayah', 'Dad'), ibu: L('Ibu', 'Mum') }[w] || '');
+  const roleName = (r) => ({ parent: whoName(WHO()) || L('Ibu bapa', 'Parent'), student: L('Murid', 'Student'), teacher: L('Guru', 'Teacher'), guest: L('Tetamu', 'Guest') }[r] || r);
   const planLabel = () => { const pl = Sync.plan || {}; if (!Sync.enabled) return L('Penuh', 'Full'); if (!pl.premium) return L('Percuma', 'Free'); return { temp: L('Premium sementara ⏳', 'Temporary Premium ⏳'), pilot: L('Premium · Perintis 🎉', 'Premium · Pilot 🎉'), class: L('Premium · melalui kelas guru', 'Premium · via teacher\'s class'), admin: 'Admin', premium: 'Premium' }[pl.source] || 'Premium'; };
   // which screens need Premium (returns a reason key or '')
   function gate(parts, params) {
@@ -1832,7 +1839,8 @@
         if (f.id === 'signupForm') { // first profile created together with the account
           const teacher = role === 'teacher', auto = !teacher && d.tahun === 'auto', nm = d.name.trim();
           const kid = newProfile(nm, teacher ? '' : d.dob, teacher ? +d.tahun : auto ? tahunFromDob(d.dob) : +d.tahun, auto); kid.owner = Sync.user.uid;
-          await Sync.ensureAccount({ role, name: nm, school: (d.school || '').trim(), profiles: [kid.id], consent: !!d.consent }); cachePlan();
+          if (role === 'parent' && d.ptype) setWho(d.ptype);
+          await Sync.ensureAccount({ role, name: nm, school: (d.school || '').trim(), profiles: [kid.id], consent: !!d.consent, ...(role === 'parent' && d.ptype ? { ptype: d.ptype } : {}) }); cachePlan();
           try { await Sync.saveNow(kid); } catch (e2) { console.warn(e2); }
           S.p = syncTahun(kid); S.navFresh = true; Store.put(kid);
           if (role === 'student' && (d.code || '').trim()) { try { const r = await Sync.joinByCode(d.code); toast(L(`📨 Permintaan dihantar ke kelas ${esc(r.name)}`, `📨 Request sent to class ${esc(r.name)}`)); } catch (e3) { toast('⚠️ ' + esc(e3.message)); } }
@@ -2082,6 +2090,7 @@
     if (a === 'avsave') { const D = S.avD; S.p.avatar = D.mode === 'chibi' ? { chibi: { ...D.c }, bg: 'transparent' } : { e: D.e, bg: D.bg }; S.p.frame = PREM() ? D.frame : (S.p.frame || ''); Store.put(S.p); confetti(); toast('✨ ' + L('Gambar profil disimpan!', 'Profile picture saved!')); go('#/profil'); return; }
     if (a === 'clscred') { e.preventDefault(); const c = await Sync.classCreds(b.dataset.id), inf = ((S.cls && S.cls.info) || {})[b.dataset.id] || {}; S.cred = c ? { ...c, uid: b.dataset.id, mine: true, name: c.name || inf.name } : { id: inf.lid, pw: '', name: inf.name }; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (a === 'famadd') { S.addHow = 'id'; S.addOpen = true; render(); const x = $('#idKidForm'); if (x) { x.scrollIntoView({ behavior: 'smooth', block: 'start' }); setTimeout(() => x.name.focus(), 400); } return; }
+    if (a === 'who') { setWho(b.dataset.w); rerenderKeepScroll(); toast((b.dataset.w === 'ayah' ? '👨 ' : '👩 ') + whoName(b.dataset.w)); return; }
     if (a === 'famco') { S.coOpen = !S.coOpen; render(); const x = $('.cobox'); if (x) x.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     if (a === 'coaccept' || a === 'codecline') { try { if (a === 'coaccept') await Sync.coAccept(b.dataset.id); else await Sync.coDecline(b.dataset.id); toast(a === 'coaccept' ? '👨‍👩 ' + L('Disambung! Papan keluarga kini kelihatan.', 'Linked! The family board is now shown.') : L('Ditolak.', 'Declined.')); await loadFamily(); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
     if (a === 'coleave') { e.preventDefault(); if (!(await ask(L('Keluar daripada keluarga ini?', 'Leave this family?'), L('Keluar', 'Leave')))) return; await Sync.coLeave(b.dataset.id).catch((x) => toast('⚠️ ' + esc(x.message))); await loadFamily(); render(); return; }

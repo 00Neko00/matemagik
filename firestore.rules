@@ -140,6 +140,10 @@ service cloud.firestore {
           && sid in get(/databases/$(db)/documents/classes/$(tid)).data.students;
         allow delete: if signedIn() && (me() == tid || me() == sid || isAdmin());
       }
+      // login ID + password of student accounts the teacher made (teacher only)
+      match /creds/{sid} {
+        allow read, write: if signedIn() && me() == tid;
+      }
       match /requests/{sid} {
         allow read: if signedIn() && (me() == tid || me() == sid || isAdmin());
         allow create, update: if signedIn() && me() == sid && request.resource.data.uid == sid;
@@ -176,6 +180,10 @@ service cloud.firestore {
         allow read: if signedIn() && (me() == pid || me() == sid || isAdmin());
         allow create, update: if signedIn() && me() == sid && sid in get(/databases/$(db)/documents/families/$(pid)).data.students;
         allow delete: if signedIn() && (me() == pid || me() == sid || isAdmin());
+      }
+      // login ID + password of a child account the parent made (parent only, so they can tell the child again)
+      match /creds/{sid} {
+        allow read, write: if signedIn() && me() == pid;
       }
     }
 

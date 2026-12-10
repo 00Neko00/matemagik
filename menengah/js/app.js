@@ -367,7 +367,7 @@
       if (!S.linking) return `<div class="login"><div class="login-card wide">
         <div class="hero-mark">👨‍👩‍👧</div>
         <h1>${r === 'teacher' ? L('Profil Guru', 'Teacher Profile') : r === 'student' ? L('Profil Saya', 'My Profile') : L('Pilih Anak', 'Choose a Child')}</h1>
-        <p class="sub">☁️ ${esc(user.email)} · ${roleName(r)} · <span class="planchip ${PREM() ? 'on' : ''}">${planLabel()}</span></p>
+        <p class="sub">☁️ ${esc(Sync.shownLogin(user.email))} · ${roleName(r)} · <span class="planchip ${PREM() ? 'on' : ''}">${planLabel()}</span></p>
         ${r === 'parent' ? `<p class="fine">${kids.length}/5 ${L('anak', 'children')}</p>` : ''}
         ${c.loading ? `<div class="spin-sm"></div>` : c.err ? `<p class="fine bad-note">${esc(c.err)}</p>` : kids.length ? `<div class="kids">${kids.map((k) => `<button class="kid" data-act="cloud-pick" data-id="${esc(k.id)}">${avatarHtml(k, 52)}<b>${esc(k.name)}</b><span>${T(k.form)} · ⭐ ${k.xp || 0}</span></button>`).join('')}</div>` : `<p class="fine">${r === 'parent' ? L('Belum ada murid dalam akaun ini. Tambah anak anda di bawah.', 'No pupils in this account yet. Add your child below.') : L('Belum ada profil. Buat profil di bawah.', 'No profile yet. Create one below.')}</p>`}
         ${kids.length >= lim ? '' : `<details class="linkbox" ${kids.length ? '' : 'open'}><summary>➕ ${r === 'parent' ? L('Tambah anak', 'Add a child') : L('Buat profil', 'Create profile')}</summary>
@@ -378,7 +378,7 @@
           </form></details>`}
         <div class="actions-row center"><button class="btn ghost" data-act="signout">🚪 ${L('Log keluar', 'Log out')}</button></div>
       </div></div>`;
-      body = `<div class="acct-bar">☁️ <b>${esc(user.email)}</b> <button class="link" data-act="signout">${L('Log keluar', 'Log out')}</button></div>
+      body = `<div class="acct-bar">☁️ <b>${esc(Sync.shownLogin(user.email))}</b> <button class="link" data-act="signout">${L('Log keluar', 'Log out')}</button></div>
         <p class="fine ok-note">${L(`Profil <b>${esc(S.linking.name)}</b> akan disambung ke akaun ini.`, `Profile <b>${esc(S.linking.name)}</b> will be linked to this account.`)}</p><button class="btn big primary" data-act="link-now">🔗 ${L('Sambung & segerakkan', 'Link & sync')}</button>`;
     } else {
       const tabs = sync ? `<div class="auth-tabs" role="tablist">${[['in', '🔑 ' + L('Log Masuk', 'Log In')], ['up', '✨ ' + L('Daftar', 'Sign Up')], ['guest', '👤 ' + L('Tetamu', 'Guest')]].map(([k, t]) => `<button role="tab" data-act="auth-tab" data-t="${k}" class="${tab === k ? 'on' : ''}" aria-selected="${tab === k}">${t}</button>`).join('')}</div>` : '';
@@ -414,7 +414,7 @@
           <div id="authErr" class="err"></div></form>`;
       } else {
         auth = `<form id="authForm" autocomplete="on" data-mode="in">
-          <label>${L('E-mel ibu bapa / pelajar / guru', 'Parent / student / teacher email')}<input name="email" type="email" required autocomplete="email" inputmode="email" placeholder="nama@gmail.com"></label>
+          <label>${L('E-mel atau ID pelajar', 'Email or student ID')}<input name="email" type="text" required autocomplete="username" autocapitalize="none" spellcheck="false" inputmode="email" placeholder="${L('nama@gmail.com atau aiman.t3', 'name@gmail.com or aiman.t3')}"></label>
           <label>${L('Kata laluan', 'Password')}${pwBox('pw', 'current-password')}</label>
           <button class="btn big primary" type="submit">${L('Log Masuk', 'Log In')} ☁️</button>
           <p class="fine"><a href="#" data-act="forgot">${L('Lupa kata laluan?', 'Forgot password?')}</a> · ${L('Belum ada akaun?', 'No account yet?')} <a href="#" data-act="auth-tab" data-t="up">${L('Daftar', 'Sign up')}</a></p>
@@ -861,7 +861,7 @@
   function accountCard() {
     if (!HAS_SYNC()) return '';
     const p = S.p, u = Sync.user;
-    if (p.owner && u && u.uid === p.owner) return `<div class="card"><h3>☁️ ${L('Akaun', 'Account')}</h3><p class="fine">${L('Disegerakkan dengan', 'Synced with')} <b>${esc(u.email)}</b>. ${L('Buka di peranti lain dengan e-mel yang sama.', 'Open on another device with the same email.')}</p><div class="actions-row"><button class="btn" data-act="sync-now">🔄 ${L('Segerak sekarang', 'Sync now')}</button><button class="btn" data-act="signout">🚪 ${L('Log keluar', 'Sign out')}</button></div></div>`;
+    if (p.owner && u && u.uid === p.owner) return `<div class="card"><h3>☁️ ${L('Akaun', 'Account')}</h3><p class="fine">${L('Disegerakkan dengan', 'Synced with')} <b>${esc(Sync.shownLogin(u.email))}</b>. ${L('Buka di peranti lain dengan e-mel / ID yang sama.', 'Open on another device with the same email.')}</p><div class="actions-row"><button class="btn" data-act="sync-now">🔄 ${L('Segerak sekarang', 'Sync now')}</button><button class="btn" data-act="signout">🚪 ${L('Log keluar', 'Sign out')}</button></div></div>`;
     if (p.owner) return `<div class="card"><h3>☁️ ${L('Akaun', 'Account')}</h3><p class="fine">${L('Profil ini milik akaun awan. Log masuk semula untuk menyegerakkan.', 'This profile belongs to a cloud account. Log in again to sync.')}</p><button class="btn primary" data-act="relogin">☁️ ${L('Log masuk', 'Log in')}</button></div>`;
     return `<div class="card"><h3>☁️ ${L('Simpan ke awan', 'Save to the cloud')}</h3><p class="fine">${L('Profil tetamu hanya ada di peranti ini. Daftar / log masuk untuk menyimpan kemajuan dan membukanya di telefon, komputer atau app Android.', 'Guest profiles live on this device only. Sign up / log in to keep your progress and open it on a phone, computer or the Android app.')}</p><button class="btn primary" data-act="link-start">🔗 ${L('Daftar / Log masuk', 'Sign up / Log in')}</button></div>`;
   }
@@ -973,7 +973,7 @@
     if (a === 'signrole') { S.signRole = b.value; setTimeout(render, 0); return; }
     if (a === 'auth-tab') { S.authTab = b.dataset.t; render(); return; }
     if (a === 'eye') { const i = b.parentNode.querySelector('input'); i.type = i.type === 'password' ? 'text' : 'password'; return; }
-    if (a === 'forgot') { const em = ($('#authForm [name=email]') || {}).value || ''; if (!em.includes('@')) { toast(L('Taip e-mel anda dahulu.', 'Type your email first.')); return; } try { await Sync.resetPassword(em.trim()); toast('📧 ' + L('Pautan set semula dihantar ke e-mel.', 'Reset link sent to your email.')); } catch (err) { toast('⚠️ ' + esc(err.message)); } return; }
+    if (a === 'forgot') { const em = ($('#authForm [name=email]') || {}).value || ''; if (!em.trim()) { toast(L('Taip e-mel anda dahulu.', 'Type your email first.')); return; } try { await Sync.resetPassword(em.trim()); toast('📧 ' + L('Pautan set semula dihantar ke e-mel.', 'Reset link sent to your email.')); } catch (err) { toast('⚠️ ' + esc(err.message)); } return; }
     if (a === 'signout') { if (S.p && S.p.owner) { Store.clearCurrent(); S.p = null; } await Sync.signOut(); S.cloud = null; S.linking = null; S.authTab = 'in'; go('#/'); render(); return; }
     if (a === 'cloud-pick') { b.disabled = true; try { const r = await Sync.pull(b.dataset.id); const local = Store.get(b.dataset.id); const p = Sync.merge(local, r); if (!p) throw new Error('?'); p.owner = Sync.user.uid; S.p = p; Store.put(p); go('#/'); render(); } catch (err) { b.disabled = false; toast('⚠️ ' + esc(err.message)); } return; }
     if (a === 'link-start') { S.linking = S.p; S.authTab = 'up'; S.p = null; go('#/'); render(); return; }

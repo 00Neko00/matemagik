@@ -615,3 +615,11 @@ label.check.litesw small{flex-basis:100%;padding-left:32px;font-weight:500;color
 }
 .login-foot a{color:#4a3cf0;font-weight:800;text-decoration:none;font-size:15px;padding:6px 10px}
 .legalnote{margin:6px 0 0;font-size:12.5px}
+/* child login ID (parent / teacher made) */
+.addhow button{flex:1 1 140px}
+.kidcred{position:absolute;top:6px;left:6px;width:34px;height:34px;border-radius:50%;border:2px solid var(--line);background:#fff;font-size:15px;cursor:pointer;display:grid;place-items:center}
+.credcard{background:linear-gradient(135deg,#eef9ff,#f3f0ff);border:2px dashed #7c5cff;border-radius:20px;padding:16px 18px;margin:12px 0;text-align:left}
+.credcard h3{margin:0 0 10px}
+.credrow{display:flex;justify-content:space-between;gap:12px;background:#fff;border-radius:12px;padding:10px 14px;margin:6px 0}
+.credrow b{font-family:ui-monospace,Consolas,monospace;font-size:18px;letter-spacing:.5px;user-select:all}
+.idgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 12px;align-items:end}

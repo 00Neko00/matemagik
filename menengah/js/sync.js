@@ -10,12 +10,16 @@
   const load = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(L('Tiada sambungan internet.', 'No internet connection.'))); document.head.appendChild(s); });
   const timers = {};
   let initP = null;
+  // pupil login IDs made by a parent / teacher in MateMagik: "aiman.t3" = aiman.t3@murid.matemagik.app
+  const ID_DOMAIN = 'murid.matemagik.app';
+  const toLogin = (s) => { s = String(s || '').trim().toLowerCase(); return s.includes('@') ? s : s.replace(/\s+/g, '') + '@' + ID_DOMAIN; };
+  const isIdEmail = (em) => String(em || '').toLowerCase().endsWith('@' + ID_DOMAIN);
 
   const ERR = {
     'auth/invalid-email': ['E-mel tidak sah.', 'Invalid email address.'],
     'auth/user-not-found': ['Akaun tidak dijumpai. Sila daftar dahulu.', 'No account found. Please sign up first.'],
     'auth/wrong-password': ['Kata laluan salah.', 'Wrong password.'],
-    'auth/invalid-credential': ['E-mel atau kata laluan salah.', 'Wrong email or password.'],
+    'auth/invalid-credential': ['E-mel / ID atau kata laluan salah.', 'Wrong email / ID or password.'],
     'auth/invalid-login-credentials': ['E-mel atau kata laluan salah.', 'Wrong email or password.'],
     'auth/email-already-in-use': ['E-mel ini sudah didaftarkan. Sila log masuk.', 'This email is already registered. Please log in.'],
     'auth/weak-password': ['Kata laluan mesti sekurang-kurangnya 6 aksara.', 'Password must be at least 6 characters.'],
@@ -54,9 +58,11 @@
     },
 
     async signUp(email, pw) { await this.init(); try { const r = await this.auth.createUserWithEmailAndPassword(email, pw); this.user = r.user; return r.user; } catch (e) { throw nice(e); } },
-    async signIn(email, pw) { await this.init(); try { const r = await this.auth.signInWithEmailAndPassword(email, pw); this.user = r.user; return r.user; } catch (e) { throw nice(e); } },
+    shownLogin(em) { em = em || (this.user && this.user.email) || ''; return isIdEmail(em) ? '🆔 ' + em.split('@')[0] : em; },
+    async signIn(email, pw) { await this.init(); email = toLogin(email); try { const r = await this.auth.signInWithEmailAndPassword(email, pw); this.user = r.user; return r.user; } catch (e) { throw nice(e); } },
     async signOut() { Object.keys(timers).forEach((k) => this.flush(k)); if (this.auth) await this.auth.signOut(); this.user = null; this.acct = null; this.classes = []; this.plan = { premium: false, source: null }; },
     async resetPassword(email) {
+      if (isIdEmail(toLogin(email))) throw new Error(L('Akaun ID pelajar tiada e-mel. Minta ibu bapa / guru semak kata laluan anda.', 'A student ID account has no e-mail. Ask your parent / teacher to check your password.'));
       await this.init();
       this.auth.languageCode = (window.LANG && window.LANG() === 'en') ? 'en' : 'ms';
       const back = ((window.MM_CONFIG && window.MM_CONFIG.siteUrl) || location.href.split('#')[0]);

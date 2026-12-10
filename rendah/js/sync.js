@@ -9,13 +9,18 @@
   const load = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(L('Tiada sambungan internet.', 'No internet connection.'))); document.head.appendChild(s); });
   const timers = {};
   let initP = null;
+  // Child login IDs: a parent-made account with no real e-mail. Firebase still needs an e-mail, so "aiman.t3" is stored as aiman.t3@murid.matemagik.app
+  const ID_DOMAIN = 'murid.matemagik.app';
+  const toLogin = (s) => { s = String(s || '').trim().toLowerCase(); return s.includes('@') ? s : s.replace(/\s+/g, '') + '@' + ID_DOMAIN; };
+  const isIdEmail = (em) => String(em || '').toLowerCase().endsWith('@' + ID_DOMAIN);
+  const ID_RE = /^[a-z0-9][a-z0-9._-]{3,19}$/;
 
   const ERR = {
     'auth/invalid-email': ['E-mel tidak sah.', 'Invalid email address.'],
     'auth/user-not-found': ['Akaun tidak dijumpai. Sila daftar dahulu.', 'No account found. Please sign up first.'],
     'auth/wrong-password': ['Kata laluan salah.', 'Wrong password.'],
-    'auth/invalid-credential': ['E-mel atau kata laluan salah.', 'Wrong email or password.'],
-    'auth/invalid-login-credentials': ['E-mel atau kata laluan salah.', 'Wrong email or password.'],
+    'auth/invalid-credential': ['E-mel / ID atau kata laluan salah.', 'Wrong email / ID or password.'],
+    'auth/invalid-login-credentials': ['E-mel / ID atau kata laluan salah.', 'Wrong email / ID or password.'],
     'auth/email-already-in-use': ['E-mel ini sudah didaftarkan. Sila log masuk.', 'This email is already registered. Please log in.'],
     'auth/weak-password': ['Kata laluan mesti sekurang-kurangnya 6 aksara.', 'Password must be at least 6 characters.'],
     'auth/too-many-requests': ['Terlalu banyak cubaan. Cuba lagi sebentar.', 'Too many attempts. Try again shortly.'],
@@ -53,10 +58,14 @@
     },
 
     async signUp(email, pw) { await this.init(); try { const r = await this.auth.createUserWithEmailAndPassword(email, pw); this.user = r.user; return r.user; } catch (e) { throw nice(e); } },
-    async signIn(email, pw) { await this.init(); try { const r = await this.auth.signInWithEmailAndPassword(email, pw); this.user = r.user; return r.user; } catch (e) { throw nice(e); } },
+    ID_DOMAIN, isIdEmail, toLogin,
+    /** What to show for the signed-in account: the e-mail, or "🆔 aiman.t3" for a child login ID. */
+    shownLogin(em) { em = em || (this.user && this.user.email) || ''; return isIdEmail(em) ? '🆔 ' + em.split('@')[0] : em; },
+    async signIn(email, pw) { await this.init(); email = toLogin(email); try { const r = await this.auth.signInWithEmailAndPassword(email, pw); this.user = r.user; return r.user; } catch (e) { throw nice(e); } },
     async signOut() { Object.keys(timers).forEach((k) => this.flush(k)); if (this.auth) await this.auth.signOut(); this.user = null; this.acct = null; this.classes = []; this.plan = { premium: false, source: null }; },
     async resetPassword(email) {
       await this.init();
+      if (isIdEmail(toLogin(email))) throw new Error(L('Akaun ID murid tiada e-mel. Minta ibu bapa semak kata laluan di halaman Pilih Anak (butang 🆔 pada kad anak).', 'A pupil ID account has no e-mail. Ask your parent to check the password on the Choose a Child page (the 🆔 button on the child\'s card).'));
       this.auth.languageCode = (window.LANG && window.LANG() === 'en') ? 'en' : 'ms';
       const back = ((window.MM_CONFIG && window.MM_CONFIG.siteUrl) || 'https://00neko00.github.io/matemagik/');
       try { await this.auth.sendPasswordResetEmail(email, { url: back }); }
@@ -308,8 +317,70 @@
       try { await this.famRef().set(data); } catch (e) { throw nice(e); }
       return who;
     },
+    /** Make a pupil account with a login ID (no e-mail). It is created in a separate Firebase app so the
+        parent / teacher stays signed in here. link(uid) runs while the new account is still signed in there:
+        it gets kDb (signed in as the pupil) so the pupil can join the family / class itself. */
+    async createIdAccount(loginId, pw, prof, extra, link) {
+      await this.init(); const id = String(loginId || '').trim().toLowerCase();
+      if (!ID_RE.test(id)) throw new Error(L('ID mesti 4–20 aksara: huruf kecil, nombor, titik, - atau _ (contoh: aiman.t3).', 'The ID must be 4–20 characters: small letters, numbers, dot, - or _ (e.g. aiman.t3).'));
+      if (String(pw || '').length < 6) throw new Error(L('Kata laluan mesti sekurang-kurangnya 6 aksara.', 'The password must be at least 6 characters.'));
+      const email = id + '@' + ID_DOMAIN;
+      const app = firebase.apps.find((a) => a.name === 'mm-kid') || firebase.initializeApp(cfg, 'mm-kid');
+      const kAuth = app.auth(), kDb = app.firestore();
+      if (window.MM_EMU && !app._mmEmu) { kAuth.useEmulator('http://127.0.0.1:9099'); kDb.useEmulator('127.0.0.1', 8089); app._mmEmu = true; }
+      try { await kAuth.setPersistence(firebase.auth.Auth.Persistence.NONE); } catch (e) { /* */ }
+      let r;
+      try { r = await kAuth.createUserWithEmailAndPassword(email, pw); }
+      catch (e) { if (e && e.code === 'auth/email-already-in-use') throw new Error(L('ID ini sudah digunakan. Pilih ID lain.', 'This ID is already taken. Choose another one.')); throw nice(e); }
+      const uid = r.user.uid;
+      try {
+        prof.owner = uid;
+        const ud = kDb.collection('users').doc(uid);
+        await ud.set({ email, role: 'student', name: prof.name, school: '', profiles: [prof.id], plan: 'free', planUntil: null, pilot: false, createdAt: Date.now(), consentAt: Date.now(), loginId: id, ...extra });
+        await ud.collection('profiles').doc(prof.id).set({ profile: JSON.parse(JSON.stringify(prof)), updatedAt: Date.now() });
+        await kDb.collection('emails').doc(email).set({ uid, role: 'student', name: prof.name });
+        await link(uid, kDb, email, id);
+      } catch (e) {
+        try { await r.user.delete(); } catch (e2) { /* */ }
+        throw nice(e);
+      } finally { await kAuth.signOut().catch(() => {}); }
+      return { uid, id, email };
+    },
+    /** Parent: make a login ID for a child. The child account accepts the parent's invite itself, exactly as the
+        e-mail way does (the security rules stay the same: a parent can never add someone else's account directly). */
+    async familyCreateKid(loginId, pw, prof, kidsCount) {
+      await this.init(); const id = String(loginId || '').trim().toLowerCase(), email = id + '@' + ID_DOMAIN, pUid = this.user.uid, FV = firebase.firestore.FieldValue;
+      if (!ID_RE.test(id)) return this.createIdAccount(id, pw, prof); // shows the ID message
+      const f = (await this.myFamily()) || { students: [], invites: [] };
+      if (kidsCount + (f.students || []).length + (f.invites || []).filter((x) => x !== email).length >= 5) throw new Error(L('Had 5 anak telah dicapai.', 'The 5-child limit is reached.'));
+      const prem = !!(this.plan && this.plan.premium && ['admin', 'pilot', 'premium', 'temp'].includes(this.plan.source));
+      try { await this.famRef().set({ parent: pUid, parentEmail: this.user.email, parentName: (this.acct && this.acct.name) || '', premium: prem, students: f.students || [], invites: [...new Set([...(f.invites || []), email])], at: Date.now() }); } catch (e) { throw nice(e); }
+      let r;
+      try {
+        r = await this.createIdAccount(id, pw, prof, { parent: pUid }, async (uid, kDb) => {
+          await kDb.collection('families').doc(pUid).update({ students: FV.arrayUnion(uid), invites: FV.arrayRemove(email) });
+          await kDb.collection('families').doc(pUid).collection('members').doc(uid).set(this.summaryOf(prof, id)).catch(() => {});
+        });
+      } catch (e) { await this.familyCancel(email).catch(() => {}); throw e; }
+      // the parent keeps the login so they can tell the child again later (only the parent can read it)
+      await this.famRef().collection('creds').doc(r.uid).set({ id, pw, name: prof.name, at: Date.now() }).catch((e) => console.warn('creds', e));
+      return r;
+    },
+    /** Teacher: make a login ID for a student and put them straight into the class (a teacher may add students). */
+    async classCreateKid(loginId, pw, prof, c) {
+      await this.init(); const tid = this.user.uid;
+      const r = await this.createIdAccount(loginId, pw, prof, { teacher: tid }, async (uid, kDb, email, id) => {
+        c.students = [...new Set([...(c.students || []), uid])]; c.info = { ...(c.info || {}), [uid]: { name: prof.name, lid: id } };
+        try { await this.saveClass(c); } catch (e) { c.students = c.students.filter((x) => x !== uid); throw e; }
+        await kDb.collection('classes').doc(tid).collection('members').doc(uid).set(this.summaryOf(prof, id)).catch(() => {});
+      });
+      await this.clsRef().collection('creds').doc(r.uid).set({ id: r.id, pw, name: prof.name, at: Date.now() }).catch((e) => console.warn('creds', e));
+      return r;
+    },
+    async classCreds(uid) { await this.init(); try { const d = await this.clsRef().collection('creds').doc(uid).get(); return d.exists ? d.data() : null; } catch (e) { return null; } },
+    async familyCreds(uid) { await this.init(); try { const d = await this.famRef().collection('creds').doc(uid).get(); return d.exists ? d.data() : null; } catch (e) { return null; } },
     async familyCancel(email) { try { await this.famRef().update({ invites: firebase.firestore.FieldValue.arrayRemove(email) }); } catch (e) { throw nice(e); } },
-    async familyRemove(uid) { try { await this.famRef().update({ students: firebase.firestore.FieldValue.arrayRemove(uid) }); await this.famRef().collection('members').doc(uid).delete().catch(() => {}); } catch (e) { throw nice(e); } },
+    async familyRemove(uid) { try { await this.famRef().update({ students: firebase.firestore.FieldValue.arrayRemove(uid) }); await this.famRef().collection('members').doc(uid).delete().catch(() => {}); await this.famRef().collection('creds').doc(uid).delete().catch(() => {}); } catch (e) { throw nice(e); } },
     async familySyncPremium() { try { const f = await this.famRef().get(); if (f.exists) { const prem = !!(this.plan && this.plan.premium && ['admin', 'pilot', 'premium', 'temp'].includes(this.plan.source)); if (f.data().premium !== prem) await this.famRef().update({ premium: prem }); } } catch (e) { /* */ } },
     async setPin(hash) { await this.init(); try { await this.udoc(this.user.uid).update({ pinHash: hash || null }); if (this.acct) this.acct.pinHash = hash || null; } catch (e) { throw nice(e); } },
     async myInvites() { await this.init(); const em = (this.user && this.user.email || '').toLowerCase(); if (!em) return []; try { const q = await this.db.collection('families').where('invites', 'array-contains', em).get(); return q.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { return []; } },
@@ -344,10 +415,13 @@
       } catch (e) { throw e.code ? nice(e) : e; }
     },
     /** Students share a short progress summary with each of their teachers. */
+    summaryOf(p, lid) {
+      const units = {}; Object.entries(p.units || {}).forEach(([k, u]) => { units[k] = { b: u.best || 0, n: u.n || 0, a: u.n ? Math.round(((u.c || 0) / u.n) * 100) : 0 }; });
+      return { lid: lid || null, name: p.name, streak: (p.streak && p.streak.count) || 0, av: p.avatar || null, fr: (this.plan && this.plan.premium && p.frame) || '', tahun: p.tahun, xp: p.xp || 0, units, tests: (p.tests || []).slice(0, 8).map((t) => ({ d: t.date, c: t.code, s: Math.round(((t.marks ?? t.score) / (t.maxMarks || t.n)) * 100) })), stickers: Object.keys(p.stickers || {}).length, updatedAt: Date.now() };
+    },
     pushSummary(p) {
       if (!this.user || (!this.classes.length && !(this.families || []).length) || !p) return;
-      const units = {}; Object.entries(p.units || {}).forEach(([k, u]) => { units[k] = { b: u.best || 0, n: u.n || 0, a: u.n ? Math.round(((u.c || 0) / u.n) * 100) : 0 }; });
-      const sum = { name: p.name, streak: (p.streak && p.streak.count) || 0, av: p.avatar || null, fr: (this.plan && this.plan.premium && p.frame) || '', tahun: p.tahun, xp: p.xp || 0, units, tests: (p.tests || []).slice(0, 8).map((t) => ({ d: t.date, c: t.code, s: Math.round(((t.marks ?? t.score) / (t.maxMarks || t.n)) * 100) })), stickers: Object.keys(p.stickers || {}).length, updatedAt: Date.now() };
+      const sum = this.summaryOf(p, isIdEmail(this.user.email) ? this.user.email.split('@')[0] : null);
       this.classes.forEach((c) => this.clsRef(c.id).collection('members').doc(this.user.uid).set(sum).catch(() => {}));
       (this.families || []).forEach((f) => this.famRef(f.id).collection('members').doc(this.user.uid).set(sum).catch(() => {}));
     },

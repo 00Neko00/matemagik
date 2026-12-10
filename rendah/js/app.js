@@ -521,7 +521,7 @@
         ${tab === 'lupa' ? '' : `<p class="sub">${L('Nota · Latihan · Ujian Rawak · KBAT · Permainan<br>Matematik KSSR Tahun 1 – 6', 'Notes · Practice · Random Tests · HOTS · Games<br>KSSR Mathematics Year 1 – 6')}</p>`}
         ${tab === 'lupa' ? '' : `<div class="authtabs">${[['masuk', '🔑 ' + L('Log Masuk', 'Log In')], ['daftar', '✨ ' + L('Daftar', 'Sign Up')], ['tetamu', '👤 ' + L('Tetamu', 'Guest')]].map(([k, l]) => `<button data-act="atab" data-t="${k}" class="${tab === k ? 'on' : ''}">${l}</button>`).join('')}</div>`}
         ${tab === 'lupa' ? viewForgot() : tab === 'masuk' ? `${offline}<form id="signinForm" autocomplete="on">
-          <label>${L('E-mel ibu bapa / murid', 'Parent / pupil email')}<input type="email" name="email" required autocomplete="email" placeholder="nama@gmail.com" value="${esc(S.forgotEmail || '')}"></label>
+          <label>${L('E-mel atau ID murid', 'Email or pupil ID')}<input type="text" name="email" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="${L('nama@gmail.com atau aiman.t3', 'name@gmail.com or aiman.t3')}" value="${esc(S.forgotEmail || '')}"></label>
           <label>${L('Kata laluan', 'Password')}<input type="password" name="pw" required minlength="6" autocomplete="current-password"></label>
           <button class="btn big primary" type="submit" ${dis}>${L('Log Masuk', 'Log In')} ☁️</button>
           <p class="fine"><a href="#" data-act="forgot">${L('Lupa kata laluan?', 'Forgot password?')}</a> · ${L('Belum ada akaun?', 'No account yet?')} <a href="#" data-act="atab" data-t="daftar">${L('Daftar', 'Sign up')}</a></p>
@@ -637,21 +637,41 @@
     for (let i = 0; i < 3; i++) { const v = await pinPad(i ? L('PIN salah — cuba lagi', 'Wrong PIN — try again') : L('PIN ibu bapa', 'Parent PIN')); if (v == null) return false; if ((await pinHash(v)) === Sync.acct.pinHash) { S.parentOk = true; return true; } }
     toast(L('PIN salah.', 'Wrong PIN.')); return false;
   }
+  // parent makes a login (ID + password) for a child who has their own phone / tablet
+  function idKidForm() {
+    return `<form id="idKidForm" autocomplete="off">
+      <p class="fine">${L('Untuk anak yang guna telefon/tablet sendiri: anda buat <b>ID + kata laluan</b>, anak log masuk dengan ID itu (tiada e-mel diperlukan). Kemajuannya muncul di papan keluarga anda.', 'For a child with their own phone/tablet: you make an <b>ID + password</b>, your child logs in with that ID (no e-mail needed). Their progress shows on your family board.')}</p>
+      <label>${L('Nama anak', 'Child\'s name')}<input name="name" required maxlength="40"></label>
+      ${dobPicker('')}
+      <div class="tahun-detect" id="tahunDetect"></div>
+      <label>${L('Tahun', 'Year')}<select name="tahun"><option value="auto">${L('Automatik (ikut umur)', 'Automatic (by age)')}</option>${[1, 2, 3, 4, 5, 6].map((t) => `<option value="${t}">${T(t)}</option>`).join('')}</select></label>
+      <label>🆔 ${L('ID log masuk (huruf kecil/nombor)', 'Login ID (small letters/numbers)')}<input name="lid" required minlength="4" maxlength="20" pattern="[a-z0-9][a-z0-9._\-]{3,19}" autocapitalize="none" spellcheck="false" placeholder="aiman.t3"></label>
+      <label>🔑 ${L('Kata laluan (min 6)', 'Password (min 6)')}<input name="pw" type="text" required minlength="6" maxlength="40" autocomplete="off" value="${esc(S.kidPw || (S.kidPw = 'magik' + Math.floor(1000 + Math.random() * 9000)))}"></label>
+      <button class="btn primary" type="submit">🆔 ${L('Buat ID anak', 'Create child ID')}</button><div id="idKidErr" class="err"></div></form>`;
+  }
+  function credCard(c) {
+    const site = (CFG.homeUrl && /^https?:/.test(CFG.homeUrl) ? CFG.homeUrl : 'https://00neko00.github.io/matemagik/');
+    return `<div class="credcard"><h3>🆔 ${L('Log masuk untuk', 'Login for')} ${esc(c.name || '')}</h3>
+      <div class="credrow"><span>ID</span><b>${esc(c.id || '')}</b></div><div class="credrow"><span>${L('Kata laluan', 'Password')}</span><b>${esc(c.pw || '—')}</b></div>
+      <p class="fine">${L(`Di peranti anak: buka <b>${esc(site)}</b> → <b>Log Masuk</b> → taip ID dan kata laluan di atas. Berfungsi di Tahun 1–6 dan Menengah.`, `On your child's device: open <b>${esc(site)}</b> → <b>Log In</b> → type the ID and password above. Works in Year 1–6 and Menengah.`)}</p>
+      <div class="actions-row center"><button class="btn sm" data-act="credcopy" data-t="${esc(`MateMagik\nID: ${c.id}\n${L('Kata laluan', 'Password')}: ${c.pw || ''}\n${site}`)}">📋 ${L('Salin', 'Copy')}</button><button class="btn sm ghost" data-act="credclose">${L('Tutup', 'Close')}</button></div></div>`;
+  }
   function viewChildren() {
     const kids = S.kids || [];
     return `<div class="login"><div class="login-card wide">
       <div class="hero-mark">👨‍👩‍👧</div>
       <h1>${ROLE() === 'teacher' ? L('Profil Guru', 'Teacher Profile') : ROLE() === 'student' ? L('Profil Saya', 'My Profile') : L('Pilih Anak', 'Choose a Child')}</h1>
-      <p class="sub">☁️ ${esc(Sync.user ? Sync.user.email : '')} · ${roleName(ROLE())} · <span class="planchip ${PREM() ? 'on' : ''}">${planLabel()}</span></p>
+      <p class="sub">☁️ ${esc(Sync.user ? Sync.shownLogin() : '')} · ${roleName(ROLE())} · <span class="planchip ${PREM() ? 'on' : ''}">${planLabel()}</span></p>
       ${ROLE() === 'parent' ? `<p class="fine">${kids.length + ((S.fam && S.fam.students) || []).length + ((S.fam && S.fam.invites) || []).length}/5 ${L('anak', 'children')}</p>` : ''}
       ${ROLE() === 'student' ? inviteCards() : ''}
+      ${S.cred ? credCard(S.cred) : ''}
       ${ROLE() === 'parent' && !S.kidsLoading ? familyBoard(kids) : ''}
       ${S.kidsLoading ? `<p class="fine">${L('Memuatkan…', 'Loading…')}</p>` : kids.length ? `<div class="kids">${kids.map((k) => `<div class="kidwrap"><button class="kid" data-act="pickkid" data-id="${esc(k.id)}">${avHtml(k, 'md')}<b>${esc(k.name)}</b><span>${T(k.tahun)} · ⭐ ${k.xp || 0}</span></button><button class="kiddel" data-act="delkid" data-id="${esc(k.id)}" title="${L('Padam murid', 'Delete pupil')}" aria-label="${L('Padam', 'Delete')} ${esc(k.name)}">🗑️</button></div>`).join('')}</div>` : `<p class="fine">${L('Belum ada murid dalam akaun ini. Tambah anak anda di bawah.', 'No pupils in this account yet. Add your child below.')}</p>`}
-      ${ROLE() === 'parent' && S.fam && ((S.fam.students || []).length || (S.fam.invites || []).length) ? `<h3 class="famh">📧 ${L('Akaun anak sendiri (disambung)', 'Children\'s own accounts (linked)')}</h3><div class="kids">${(S.fam.students || []).map((id) => { const m = (S.famMem || {})[id] || {}; return `<div class="kidwrap"><button class="kid linked" data-act="famview" data-id="${esc(id)}">${avHtml({ id, avatar: m.av, frameShow: m.fr }, 'md', true)}<b>${esc(m.name || L('Anak', 'Child'))}</b><span>${m.tahun ? T(m.tahun) + ' · ' : ''}⭐ ${m.xp || 0}</span><small>📧 ${L('akaun sendiri', 'own account')} · ${agoTxt(m.updatedAt)}</small></button><button class="kiddel" data-act="famrm" data-id="${esc(id)}" title="${L('Putuskan sambungan', 'Unlink')}">🔗</button></div>`; }).join('')}
+      ${ROLE() === 'parent' && S.fam && ((S.fam.students || []).length || (S.fam.invites || []).length) ? `<h3 class="famh">📧 ${L('Akaun anak sendiri (disambung)', 'Children\'s own accounts (linked)')}</h3><div class="kids">${(S.fam.students || []).map((id) => { const m = (S.famMem || {})[id] || {}; return `<div class="kidwrap"><button class="kid linked" data-act="famview" data-id="${esc(id)}">${avHtml({ id, avatar: m.av, frameShow: m.fr }, 'md', true)}<b>${esc(m.name || L('Anak', 'Child'))}</b><span>${m.tahun ? T(m.tahun) + ' · ' : ''}⭐ ${m.xp || 0}</span><small>${m.lid ? '🆔 ' + esc(m.lid) : '📧 ' + L('akaun sendiri', 'own account')} · ${agoTxt(m.updatedAt)}</small></button>${m.lid ? `<button class="kidcred" data-act="famcred" data-id="${esc(id)}" title="${L('Lihat ID & kata laluan', 'See ID & password')}">🆔</button>` : ''}<button class="kiddel" data-act="famrm" data-id="${esc(id)}" title="${L('Putuskan sambungan', 'Unlink')}">🔗</button></div>`; }).join('')}
         ${(S.fam.invites || []).map((em) => `<div class="kidwrap"><div class="kid pending"><span class="av md" style="background:#fff3b0">⏳</span><b>${esc(em)}</b><small>${L('Menunggu anak terima di app', 'Waiting for your child to accept in the app')}</small></div><button class="kiddel" data-act="famcancel" data-em="${esc(em)}" title="${L('Batal jemputan', 'Cancel invite')}">✖</button></div>`).join('')}</div>` : ''}
       ${(kids.length + ((S.fam && S.fam.students) || []).length + ((S.fam && S.fam.invites) || []).length) >= Sync.profileLimit() ? '' : `<details class="linkbox" ${kids.length && !S.addOpen ? '' : 'open'}><summary>➕ ${ROLE() === 'parent' ? L('Tambah anak', 'Add a child') : L('Buat profil', 'Create profile')}</summary>
-        ${ROLE() === 'parent' ? `<div class="modesw addhow"><button type="button" data-act="addhow" data-h="here" class="${S.addHow !== 'email' ? 'on' : ''}">✍️ ${L('Buat profil di sini', 'Create a profile here')}</button><button type="button" data-act="addhow" data-h="email" class="${S.addHow === 'email' ? 'on' : ''}">📧 ${L('Sambung akaun anak (e-mel)', 'Link child\'s account (e-mail)')}</button></div>` : ''}
-        ${ROLE() === 'parent' && S.addHow === 'email' ? `<form id="famForm" autocomplete="off">
+        ${ROLE() === 'parent' ? `<div class="modesw addhow">${[['id', '🆔 ' + L('ID log masuk anak', 'Child login ID')], ['email', '📧 ' + L('E-mel anak', 'Child\'s e-mail')], ['here', '✍️ ' + L('Profil di peranti ini', 'Profile on this device')]].map(([k, l]) => `<button type="button" data-act="addhow" data-h="${k}" class="${(S.addHow || 'id') === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
+        ${ROLE() === 'parent' && (S.addHow || 'id') === 'id' ? idKidForm() : ROLE() === 'parent' && S.addHow === 'email' ? `<form id="famForm" autocomplete="off">
           <p class="fine">${L('Sesuai jika anak ada telefon/tablet sendiri: anak log masuk dengan e-mel sendiri, anda lihat kemajuannya di sini.', 'Best when your child has their own phone/tablet: they log in with their own e-mail and you see their progress here.')}</p>
           <ol class="famsteps"><li>${L('Anak <b>daftar sebagai “Murid”</b> dengan e-mel sendiri (di peranti anak).', 'Your child <b>signs up as a “Student”</b> with their own e-mail (on their device).')}</li><li>${L('Masukkan e-mel anak di bawah.', 'Enter your child\'s e-mail below.')}</li><li>${L('Anak tekan <b>✅ Terima</b> dalam app.', 'Your child taps <b>✅ Accept</b> in the app.')}</li></ol>
           <label>${L('E-mel anak', 'Child\'s e-mail')}<input name="email" type="email" required placeholder="anak@gmail.com" autocomplete="off"></label>
@@ -924,6 +944,15 @@
           <p class="fine">${L('Murid daftar sebagai <b>Murid</b>, kemudian masukkan kod ini di Profil → Kelas saya. Anda luluskan permintaan mereka di bawah.', 'Students sign up as <b>Student</b>, then enter this code in Profile → My class. You approve their request below.')}</p>
           <div class="actions-row"><button class="btn sm" data-act="clscopy">📋 ${L('Salin', 'Copy')}</button><button class="btn sm" data-act="clsnewcode">🔄 ${L('Kod baharu', 'New code')}</button></div></div>
       </div>
+      ${S.cred ? credCard(S.cred) : ''}
+      <div class="card"><h3>🆔 ${L('Buat ID murid (tanpa e-mel)', 'Create a student ID (no e-mail)')}</h3>
+        <p class="fine">${L('Untuk murid tanpa e-mel: anda pilih ID + kata laluan, murid terus masuk kelas ini. Murid log masuk dengan ID di telefon/tablet/komputer makmal.', 'For students without e-mail: you choose an ID + password and the student goes straight into this class. They log in with the ID on any phone, tablet or lab computer.')}</p>
+        <form id="clsIdForm" autocomplete="off" class="idgrid">
+          <label>${L('Nama murid', 'Student name')}<input name="name" required maxlength="40"></label>
+          <label>🆔 ID<input name="lid" required minlength="4" maxlength="20" pattern="[a-z0-9][a-z0-9._\-]{3,19}" autocapitalize="none" spellcheck="false" placeholder="${esc(((c.code || 'kelas') + '').toLowerCase().slice(0, 4))}.aiman"></label>
+          <label>🔑 ${L('Kata laluan', 'Password')}<input name="pw" type="text" required minlength="6" maxlength="40" autocomplete="off" value="${esc(S.kidPw || (S.kidPw = 'magik' + Math.floor(1000 + Math.random() * 9000)))}"></label>
+          <button class="btn primary" type="submit" ${n >= 30 ? 'disabled' : ''}>🆔 ${L('Buat & masuk kelas', 'Create & add to class')}</button></form>
+        <div id="clsIdErr" class="err"></div></div>
       <div class="card"><h3>➕ ${L('Tambah murid melalui e-mel', 'Add a student by email')}</h3>
         <form id="clsAdd" class="subj-row"><input type="email" name="email" required placeholder="murid@gmail.com" autocomplete="off"><button class="btn primary" type="submit">${L('Tambah', 'Add')}</button></form>
         <div id="clsErr" class="err"></div>
@@ -934,7 +963,7 @@
       ${classTasks(c, M)}
       <div class="card"><h3>👩‍🎓 ${L('Senarai murid', 'Student list')}</h3>
         ${n ? `<div class="scroll"><table class="ntable cls-t"><tr><th>${L('Nama', 'Name')}</th><th>${L('Tahun', 'Year')}</th><th>XP</th><th>${L('Purata terbaik', 'Avg best')}</th><th>${L('Ujian', 'Tests')}</th><th>${L('Aktif', 'Active')}</th><th></th></tr>
-          ${c.students.map((sid) => { const m = M[sid], inf = (c.info || {})[sid] || {}; return `<tr><td><div class="stuname">${avHtml({ id: sid, avatar: m && m.av, frameShow: m && m.fr }, 'sm', true)}<span><b>${esc((m && m.name) || inf.name || '-')}</b><br><small>${esc(inf.email || '')}</small></span></div></td><td>${m ? m.tahun : '–'}</td><td>${m ? m.xp : '–'}</td><td>${avg(m)}</td><td>${m && m.tests && m.tests.length ? m.tests.map((t) => t.s + '%').slice(0, 3).join(', ') : '–'}</td><td>${ago(m && m.updatedAt)}</td><td><button class="btn sm danger" data-act="clsrm" data-id="${esc(sid)}" title="${L('Keluarkan', 'Remove')}">✖</button></td></tr>`; }).join('')}</table></div>
+          ${c.students.map((sid) => { const m = M[sid], inf = (c.info || {})[sid] || {}; return `<tr><td><div class="stuname">${avHtml({ id: sid, avatar: m && m.av, frameShow: m && m.fr }, 'sm', true)}<span><b>${esc((m && m.name) || inf.name || '-')}</b><br><small>${inf.lid ? `<a href="#" data-act="clscred" data-id="${esc(sid)}">🆔 ${esc(inf.lid)}</a>` : esc(inf.email || '')}</small></span></div></td><td>${m ? m.tahun : '–'}</td><td>${m ? m.xp : '–'}</td><td>${avg(m)}</td><td>${m && m.tests && m.tests.length ? m.tests.map((t) => t.s + '%').slice(0, 3).join(', ') : '–'}</td><td>${ago(m && m.updatedAt)}</td><td><button class="btn sm danger" data-act="clsrm" data-id="${esc(sid)}" title="${L('Keluarkan', 'Remove')}">✖</button></td></tr>`; }).join('')}</table></div>
           <p class="fine">${L('Data dikemas kini apabila murid menggunakan app.', 'Data updates when students use the app.')} <a href="#" data-act="clsreload">🔄 ${L('Muat semula', 'Refresh')}</a></p>`
           : `<p class="fine">${L('Belum ada murid. Tambah melalui e-mel atau kongsi kod kelas.', 'No students yet. Add by email or share the class code.')}</p>`}</div>`, '#/kelas');
   }
@@ -1537,7 +1566,7 @@
         </form>
         <div class="card">
           <h3>${L('Simpanan data', 'Data storage')}</h3>
-          ${p.owner ? `<div class="synccode"><span>☁️ ${L('Akaun', 'Account')}</span><b>${esc(Sync.user ? Sync.user.email : '')}</b></div><p>${L('Kemajuan disimpan di awan dan mengikut akaun ini di app Android, laman web dan peranti lain.', 'Progress is saved in the cloud and follows this account to the Android app, the website and other devices.')}</p>`
+          ${p.owner ? `<div class="synccode"><span>☁️ ${L('Akaun', 'Account')}</span><b>${esc(Sync.user ? Sync.shownLogin() : '')}</b></div><p>${L('Kemajuan disimpan di awan dan mengikut akaun ini di app Android, laman web dan peranti lain.', 'Progress is saved in the cloud and follows this account to the Android app, the website and other devices.')}</p>`
             : `<div class="synccode guest"><span>👤 ${L('Tetamu', 'Guest')}</span><b>${L('Peranti ini sahaja', 'This device only')}</b></div><p>${Sync.enabled ? L('Data tetamu hanya disimpan dalam peranti ini. Daftar atau log masuk untuk menyimpannya di awan — kemajuan sekarang akan dipindahkan.', 'Guest data is saved on this device only. Sign up or log in to keep it in the cloud — current progress will be moved across.') : L('Data disimpan dalam peranti ini. Guna sandaran untuk pindah ke peranti lain.', 'Data is saved on this device. Use a backup to move to another device.')}</p>${Sync.enabled ? `<div class="actions-row"><button class="btn primary" data-act="upgrade">☁️ ${L('Daftar / Log masuk', 'Sign up / Log in')}</button></div>` : ''}`}
           <div class="actions-row">
             <button class="btn" data-act="export">⬇️ ${L('Muat turun sandaran', 'Download backup')}</button>
@@ -1739,7 +1768,7 @@
           go(teacher ? '#/kelas' : '#/'); render();
           toast(Sync.acct && Sync.acct.pilot ? L('🎉 Tahniah! Anda mendapat Premium Perintis percuma!', '🎉 Congratulations! You got free Pilot Premium!') : `${L('Selamat datang', 'Welcome')}, ${esc(nm)}! 🎉`); return;
         }
-        toast(`☁️ ${esc(email)}`); await afterSignIn();
+        toast(`☁️ ${esc(Sync.shownLogin())}`); await afterSignIn();
       } catch (e) { err.textContent = e.message; btn.disabled = false; btn.textContent = old; }
     }
     if (f.id === 'taskForm') {
@@ -1753,6 +1782,20 @@
       const er = $('#famErr'), btn = f.querySelector('button[type=submit]'); er.textContent = ''; btn.disabled = true;
       try { const who = await Sync.familyInvite(d.email, (S.kids || []).length); await loadFamily(); toast('📨 ' + L(`Jemputan dihantar kepada ${who.name || d.email}. Minta anak tekan Terima dalam app.`, `Invite sent to ${who.name || d.email}. Ask your child to tap Accept in the app.`)); }
       catch (e2) { er.textContent = e2.message; } btn.disabled = false; return;
+    }
+    if (f.id === 'idKidForm') {
+      const er = $('#idKidErr'), btn = f.querySelector('button[type=submit]'), name = (d.name || '').trim(), dob = d.dob || ''; er.textContent = '';
+      if (name.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) { er.textContent = L('Isi nama dan tarikh lahir.', 'Fill in the name and date of birth.'); return; }
+      if (!(await needPin())) return;
+      const auto = d.tahun === 'auto', p = newProfile(name, dob, auto ? tahunFromDob(dob) : +d.tahun, auto);
+      btn.disabled = true; btn.textContent = '…';
+      try {
+        const r = await Sync.familyCreateKid(d.lid, d.pw, p, (S.kids || []).length);
+        S.cred = { id: r.id, pw: d.pw, name }; S.kidPw = null; S.addOpen = false;
+        await loadFamily(); render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+        toast('🆔 ' + L(`ID ${r.id} siap!`, `ID ${r.id} is ready!`));
+      } catch (e2) { er.textContent = e2.message; btn.disabled = false; btn.textContent = '🆔 ' + L('Buat ID anak', 'Create child ID'); }
+      return;
     }
     if (f.id === 'childForm') {
       const name = (d.name || '').trim(), dob = d.dob || '';
@@ -1814,6 +1857,19 @@
     if (f.id === 'upgForm') { try { await Sync.upgradeRequest(d.note || ''); toast(L('📩 Permohonan dihantar. Admin akan menghubungi anda.', '📩 Request sent. The admin will contact you.')); f.reset(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
     if (f.id === 'joinForm') { const b2 = f.querySelector('button'); b2.disabled = true; try { const r = await Sync.joinByCode(d.code || ''); toast(L(`📨 Permintaan dihantar kepada ${esc(r.teacherName || r.name)}. Tunggu cikgu terima.`, `📨 Request sent to ${esc(r.teacherName || r.name)}. Wait for your teacher to accept.`)); f.reset(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } b2.disabled = false; return; }
     if (f.id === 'clsForm') { try { S.cls.name = d.name.trim(); S.cls.tahun = +d.tahun; S.cls.teacherName = (Sync.acct && Sync.acct.name) || ''; await Sync.saveClass(S.cls); toast(L('✅ Disimpan', '✅ Saved')); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
+    if (f.id === 'clsIdForm') {
+      const er = $('#clsIdErr'), btn = f.querySelector('button[type=submit]'), name = (d.name || '').trim(); er.textContent = '';
+      if (name.length < 2) { er.textContent = L('Isi nama murid.', 'Fill in the student name.'); return; }
+      if (S.cls.students.length >= 30) { er.textContent = L('Kelas sudah penuh (30 murid).', 'The class is full (30 students).'); return; }
+      btn.disabled = true; btn.textContent = '…';
+      try {
+        const p = newProfile(name, '', +S.cls.tahun || 4, false);
+        const r = await Sync.classCreateKid(d.lid, d.pw, p, S.cls);
+        S.cred = { id: r.id, pw: d.pw, name }; S.kidPw = null; await loadClass(); render(); window.scrollTo({ top: 0, behavior: 'smooth' });
+        toast('🆔 ' + L(`${esc(name)} masuk kelas — ID ${r.id}`, `${esc(name)} joined the class — ID ${r.id}`));
+      } catch (e2) { er.textContent = e2.message; btn.disabled = false; btn.textContent = '🆔 ' + L('Buat & masuk kelas', 'Create & add to class'); }
+      return;
+    }
     if (f.id === 'clsAdd') {
       const er = $('#clsErr'); er.textContent = ''; const em = (d.email || '').trim().toLowerCase();
       if (S.cls.students.length >= 30) { er.textContent = L('Kelas sudah penuh (30 murid).', 'The class is full (30 students).'); return; }
@@ -1912,7 +1968,7 @@
       return;
     }
     if (a === 'del-account') {
-      const pw = await askPassword(L(`Padam akaun <b>${esc(Sync.user ? Sync.user.email : '')}</b> dan <b>semua</b> data anak di awan? Masukkan kata laluan untuk sahkan.`, `Delete the account <b>${esc(Sync.user ? Sync.user.email : '')}</b> and <b>all</b> children's data in the cloud? Enter your password to confirm.`));
+      const pw = await askPassword(L(`Padam akaun <b>${esc(Sync.user ? Sync.shownLogin() : '')}</b> dan <b>semua</b> data anak di awan? Masukkan kata laluan untuk sahkan.`, `Delete the account <b>${esc(Sync.user ? Sync.shownLogin() : '')}</b> and <b>all</b> children's data in the cloud? Enter your password to confirm.`));
       if (!pw) return;
       const uid = Sync.user && Sync.user.uid;
       try { await Sync.deleteAccount(pw); } catch (err) { toast('⚠️ ' + esc(err.message)); return; }
@@ -1948,6 +2004,10 @@
     if (a === 'avrand') { const A = AVATAR, lv = level(S.p.xp || 0), r = (n) => Math.floor(Math.random() * n), pick = (k, n) => { let v; do { v = r(n); } while (A.PART_LOCK[`${k}:${v}`] > lv); return v; };
       S.avD.c = { skin: r(A.SKIN.length), hair: pick('hair', A.PARTS.hair.length), hairC: r(A.HAIRC.length), eyes: pick('eyes', A.PARTS.eyes.length), mouth: r(A.PARTS.mouth.length), outfit: pick('outfit', A.PARTS.outfit.length), outC: r(A.OUTC.length), acc: pick('acc', A.PARTS.acc.length), bg: r(A.BG.length), blush: r(2) }; window.SFX && SFX.flip && SFX.flip(); rerenderKeepScroll(); return; }
     if (a === 'avsave') { const D = S.avD; S.p.avatar = D.mode === 'chibi' ? { chibi: { ...D.c }, bg: 'transparent' } : { e: D.e, bg: D.bg }; S.p.frame = PREM() ? D.frame : (S.p.frame || ''); Store.put(S.p); confetti(); toast('✨ ' + L('Gambar profil disimpan!', 'Profile picture saved!')); go('#/profil'); return; }
+    if (a === 'clscred') { e.preventDefault(); const c = await Sync.classCreds(b.dataset.id), inf = ((S.cls && S.cls.info) || {})[b.dataset.id] || {}; S.cred = c ? { ...c, name: c.name || inf.name } : { id: inf.lid, pw: '', name: inf.name }; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (a === 'credclose') { S.cred = null; rerenderKeepScroll(); return; }
+    if (a === 'credcopy') { try { await navigator.clipboard.writeText(b.dataset.t); toast('📋 ' + L('Disalin', 'Copied')); } catch (e2) { toast(L('Tidak dapat salin — sila tulis.', 'Could not copy — please write it down.')); } return; }
+    if (a === 'famcred') { if (!(await needPin())) return; const c = await Sync.familyCreds(b.dataset.id), m = (S.famMem || {})[b.dataset.id] || {}; S.cred = c ? { ...c, name: c.name || m.name } : { id: m.lid, pw: '', name: m.name }; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (a === 'addhow') { S.addHow = b.dataset.h; S.addOpen = true; rerenderKeepScroll(); return; }
     if (a === 'famcancel' && !(await needPin())) return;
     if (a === 'famcancel') { try { await Sync.familyCancel(b.dataset.em); await loadFamily(); toast(L('Jemputan dibatalkan.', 'Invite cancelled.')); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }

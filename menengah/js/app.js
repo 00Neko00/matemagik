@@ -571,7 +571,11 @@
           <label>🆔 ID<input name="lid" required maxlength="20" autocapitalize="none" spellcheck="false" placeholder="${esc(String(c.code || 'kelas').toLowerCase().slice(0, 4))}.aiman" data-act="idcheckm"><small class="idhint" id="idHintM"></small></label>
           <label>🔑 ${L('Kata laluan', 'Password')}<input name="pw" required minlength="6" maxlength="40" value="${esc(S.kmPw || (S.kmPw = 'magik' + Math.floor(1000 + Math.random() * 9000)))}"></label>
           <button class="btn primary" type="submit" ${n >= 30 ? 'disabled' : ''}>🆔 ${L('Buat & masuk kelas', 'Create & add to class')}</button></form>
-        <div class="err" id="kmIdErr"></div></div>`, '#/kelas');
+        <div class="err" id="kmIdErr"></div></div>
+      <div class="card"><h3>➕ ${L('Tambah pelajar melalui e-mel', 'Add a student by e-mail')}</h3>
+        <p class="fine">${L('Untuk pelajar yang sudah ada akaun sendiri (daftar sebagai “Pelajar” dengan e-mel).', 'For students who already have their own account (signed up as “Student” with an e-mail).')}</p>
+        <form id="kmAdd" class="emrow"><input type="email" name="email" required placeholder="pelajar@gmail.com" autocomplete="off"><button class="btn primary" type="submit" ${n >= 30 ? 'disabled' : ''}>➕ ${L('Tambah', 'Add')}</button></form>
+        <div id="kmAddErr" class="err"></div></div>`, '#/kelas');
   }
 
   // ---------- 🆔 child login IDs (Menengah) ----------
@@ -1233,6 +1237,20 @@
       return;
     }
     if (f.id === 'joinFormM') { try { const r = await Sync.joinByCode(d.code); toast('📨 ' + L(`Permintaan dihantar kepada ${esc(r.teacherName || r.name)}. Tunggu guru terima.`, `Request sent to ${esc(r.teacherName || r.name)}. Wait for the teacher to accept.`)); f.reset(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
+    if (f.id === 'kmAdd') {
+      const er = $('#kmAddErr'), c = S.km && S.km.c, em = (d.email || '').trim().toLowerCase(); er.textContent = ''; if (!c) return;
+      if ((c.students || []).length >= 30) { er.textContent = L('Kelas sudah penuh (30 pelajar).', 'The class is full (30 students).'); return; }
+      try {
+        const u = await Sync.lookupEmail(em);
+        if (!u) { er.textContent = L('E-mel ini belum didaftarkan. Minta pelajar daftar dahulu sebagai “Pelajar”.', 'This e-mail is not registered yet. Ask the student to sign up as “Student” first.'); return; }
+        if (u.role !== 'student') { er.textContent = L('Akaun ini bukan akaun Pelajar.', 'This is not a Student account.'); return; }
+        if ((c.students || []).includes(u.uid)) { er.textContent = L('Pelajar ini sudah ada dalam kelas.', 'This student is already in the class.'); return; }
+        c.students = [...(c.students || []), u.uid]; c.info = { ...(c.info || {}), [u.uid]: { name: u.name || '', email: em } };
+        await Sync.saveClass(c); await Sync.dropRequest(u.uid);
+        toast(L(`✅ ${esc(u.name || em)} ditambah.`, `✅ ${esc(u.name || em)} added.`)); S.km = null; render();
+      } catch (e2) { er.textContent = e2.message; }
+      return;
+    }
     if (f.id === 'kmTaskForm') {
       const c = S.km && S.km.c; if (!c) return; const fm = +c.form || 4, ch = d.ch && MM.chapter(fm, d.ch) ? d.ch : '';
       const code = makeCode(fm, +d.n, false, d.kind), due = new Date(d.due + 'T23:59:00').getTime();

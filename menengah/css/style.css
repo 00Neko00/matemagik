@@ -1077,3 +1077,4 @@ button.lv-ch{cursor:pointer;font-family:inherit}button.lv-ch:active{transform:tr
 .hwcard .hw:first-of-type{border-top:0}.hw.done{opacity:.7}.hw.late small{color:#c2410c}.hwscore{color:#11693a}
 .idgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 12px;align-items:end}
 .tlist .hi{background:#e3f8ec}.tlist .mid{background:#fff4d6}.tlist .lo{background:#ffe3e3}
+.emrow{display:flex;gap:8px;flex-wrap:wrap}.emrow input{flex:1;min-width:220px}

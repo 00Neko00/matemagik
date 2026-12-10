@@ -16,7 +16,8 @@ service cloud.firestore {
       return signedIn() && exists(/databases/$(db)/documents/families/$(pid))
         && me() in get(/databases/$(db)/documents/families/$(pid)).data.get('coparents', []);
     }
-    function limitFor(role) { return role == 'parent' ? 5 : 1; }
+    // parent: 5 children + Ayah & Ibu player profiles (the app keeps children at 5)
+    function limitFor(role) { return role == 'parent' ? 7 : 1; }
     function pilotPath() { return /databases/$(db)/documents/meta/pilot; }
     // a new user may mark themselves "pilot" only while taking one free slot in the same transaction
     function pilotClaimOk() {
@@ -182,7 +183,7 @@ service cloud.firestore {
       function myEmail() { return request.auth.token.email.lower(); }
       function famOk(d) {
         return d.parent == pid && d.students is list && d.invites is list
-          && d.students.size() + d.invites.size() + userOf(pid).get('profiles', []).size() <= 5
+          && d.students.size() + d.invites.size() + userOf(pid).get('profiles', []).size() <= 7
           && (d.premium == false || premiumOf(userOf(pid)) || isAdmin());
       }
       allow read: if signedIn() && (me() == pid || me() in resource.data.students || myEmail() in resource.data.invites

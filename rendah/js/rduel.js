@@ -134,7 +134,7 @@
   function setupView(params) {
     const S = M().S, C = window.CURRICULUM;
     if (!sync() || !sync().user) return page(`<div class="card"><p>${L('Log masuk dahulu untuk bermain dengan peranti lain.', 'Log in first to play with another device.')}</p><a class="btn primary" href="#/">${L('Log masuk', 'Log in')}</a></div>`);
-    const linked = Object.values(S.famMem || {}).find((m) => m && m.tahun), kidT = (S.p && S.p.tahun) || ((S.kids || [])[0] && S.kids[0].tahun) || (linked && linked.tahun) || 3;
+    const linked = Object.values(S.famMem || {}).find((m) => m && m.tahun), kidT = (S.p && S.p.tahun) || (((S.kids || []).find((k) => k.kind !== 'parent') || {}).tahun) || (linked && linked.tahun) || 3;
     const t = +(params.get('t') || S.rdT || kidT), code = (params.get('kod') || '').toUpperCase();
     return page(`
       <p class="lead">${L('Ibu bapa dan anak main <b>serentak di telefon masing-masing</b>. Soalan sama, markah dikemas kini secara langsung!', 'Parent and child play <b>at the same time on their own phones</b>. Same questions, live scores!')}</p>

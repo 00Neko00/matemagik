@@ -16,6 +16,8 @@
     penjaga: { i: '🛡️', ms: 'Penjaga', en: 'Guardian', team: 'kampung', d: ['Setiap malam, jawab betul untuk melindungi seorang pemain (boleh diri sendiri).', 'Each night, answer correctly to protect one player (you may pick yourself).'] },
     penduduk: { i: '🧑‍🌾', ms: 'Penduduk', en: 'Villager', team: 'kampung', d: ['Jawab betul untuk kumpul mata pasukan, dan bincang siapa Serigala pada waktu siang!', 'Answer correctly to earn team points, and discuss who the Wolf is during the day!'] },
   };
+  // level label: Tahun 1–6 games, or Tingkatan 1–5 games created from MateMagik Menengah (g.form)
+  const lvl = (g) => (g.form ? L('Tingkatan', 'Form') + ' ' + g.form : L('Tahun', 'Year') + ' ' + g.tahun);
   const roleName = (r) => (ROLES[r] ? ROLES[r].i + ' ' + L(ROLES[r].ms, ROLES[r].en) : '');
 
   // only simple, safe markup from questions reaches the players' screens
@@ -297,7 +299,7 @@
     let body = '';
     if (g.state === 'lobby') {
       body = `<div class="lv-lobby"><div class="lv-join"><small>${L('Sertai di', 'Join at')}</small><b>${esc(joinUrl().replace(/^https?:\/\//, ''))}</b><small>${L('PIN permainan', 'Game PIN')}</small><div class="lv-pin">${pin.slice(0, 3)} ${pin.slice(3)}</div><div id="lvQr" class="lv-qr"></div></div>
-        <div class="lv-who"><h3>${W ? '🐺 Serigala Nombor' : '⚡ ' + L('Kuiz Langsung', 'Live Quiz')} · ${L('Tahun', 'Year')} ${g.tahun}${W ? '' : ` · ${g.n} ${L('soalan', 'questions')}`}</h3><p><b id="lvPc">${np}</b> ${L('pemain', 'players')}</p><div id="lvPlayers" class="lv-chips">${playerChips(h.players, true)}</div>
+        <div class="lv-who"><h3>${W ? '🐺 Serigala Nombor' : '⚡ ' + L('Kuiz Langsung', 'Live Quiz')} · ${lvl(g)}${W ? '' : ` · ${g.n} ${L('soalan', 'questions')}`}</h3><p><b id="lvPc">${np}</b> ${L('pemain', 'players')}</p><div id="lvPlayers" class="lv-chips">${playerChips(h.players, true)}</div>
         <div class="actions-row"><button class="btn primary big" data-lv="start">▶ ${L('Mula', 'Start')}</button><button class="btn" data-lv="bots">🤖 +5 ${L('pemain demo', 'demo players')}</button></div>
         <p class="fine">🤖 ${L('Pemain demo menjawab sendiri — untuk cikgu mencuba permainan tanpa murid. Buang dengan ✕.', 'Demo players answer by themselves — for teachers to try a game without pupils. Remove with ✕.')}</p></div></div>`;
       setTimeout(qr, 0);
@@ -360,16 +362,16 @@
     if (!(window.Sync.plan && window.Sync.plan.premium)) { location.hash = '#/premium?f=print'; return; }
     const list = W ? Object.entries(h.players).sort((a, b) => (b[1].ok || 0) - (a[1].ok || 0)).slice(0, 3) : ranked().slice(0, 3);
     M().toast('🤖 ' + L('AI sedang menulis sijil…', 'AI is writing the certificates…'));
-    const topic = (g.units || []).map((id) => { const u = M().unitOf(g.tahun, id); return u ? u.title : id; }).join(', ');
+    const topic = g.unitNames ? g.unitNames.join(', ') : (g.units || []).map((id) => { const u = M().unitOf(g.tahun, id); return u ? u.title : id; }).join(', ');
     const en = window.LANG() === 'en';
-    const prompt = `You write short, warm award texts for primary-school (Year ${g.tahun}) maths certificates in ${en ? 'English' : 'Bahasa Melayu'}. Game: ${W ? 'a classroom maths mystery game (Number Wolf)' : 'a live classroom maths quiz'}. Topics: ${topic}. For places 1, 2 and 3 ${list.map((x, j) => `(place ${j + 1}: ${W ? (x[1].ok || 0) + ' correct answers' : (x[1].score || 0) + ' points, ' + (x[1].ok || 0) + ' correct'})`).join(' ')}, return JSON array of 3 objects: {"title": a fun award title of max 4 words, "msg": one encouraging sentence, max 22 words, no names}. JSON only.`;
+    const prompt = `You write short, warm award texts for ${g.form ? 'secondary-school (Form ' + g.form + ', Malaysian KSSM)' : 'primary-school (Year ' + g.tahun + ')'} maths certificates in ${en ? 'English' : 'Bahasa Melayu'}. Game: ${W ? 'a classroom maths mystery game (Number Wolf)' : 'a live classroom maths quiz'}. Topics: ${topic}. For places 1, 2 and 3 ${list.map((x, j) => `(place ${j + 1}: ${W ? (x[1].ok || 0) + ' correct answers' : (x[1].score || 0) + ' points, ' + (x[1].ok || 0) + ' correct'})`).join(' ')}, return JSON array of 3 objects: {"title": a fun award title of max 4 words, "msg": one encouraging sentence, max 22 words, no names}. JSON only.`;
     const ai = (await window.Sync.aiText(prompt, true)) || [];
     const fb = [[L('Juara Matematik', 'Maths Champion'), L('Kepantasan dan ketepatanmu luar biasa. Teruskan berlatih dan capai bintang!', 'Your speed and accuracy were amazing. Keep practising and reach for the stars!')], [L('Bintang Nombor', 'Number Star'), L('Kamu berfikir dengan cermat dan menjawab dengan yakin. Syabas!', 'You thought carefully and answered with confidence. Well done!')], [L('Wira Kira-Kira', 'Counting Hero'), L('Usahamu cemerlang hari ini. Terus berani mencuba!', 'Your effort was excellent today. Keep trying bravely!')]];
     const date = new Date().toLocaleDateString(en ? 'en-GB' : 'ms-MY', { day: 'numeric', month: 'long', year: 'numeric' });
     const school = (window.MM_CONFIG && window.MM_CONFIG.schoolName) || '';
     const html = list.map((x, j) => { const a = ai[j] || {}; return `<div class="lvcert r${j + 1}"><div class="lvc-in"><div class="lvc-medal">${['🥇', '🥈', '🥉'][j]}</div><div class="lvc-k">${L('Sijil Penghargaan', 'Certificate of Achievement')}</div>
       <div class="lvc-t">${esc(a.title || fb[j][0])}</div><div class="lvc-n">${esc(x[1].name)}</div><p class="lvc-m">${esc(a.msg || fb[j][1])}</p>
-      <div class="lvc-d">${W ? 'Serigala Nombor' : L('Kuiz Langsung', 'Live Quiz')} · ${L('Tahun', 'Year')} ${g.tahun} · ${L(['Tempat pertama', 'Tempat kedua', 'Tempat ketiga'][j], ['First place', 'Second place', 'Third place'][j])}${W ? '' : ` · ${x[1].score || 0} ${L('mata', 'pts')}`}</div>
+      <div class="lvc-d">${W ? 'Serigala Nombor' : L('Kuiz Langsung', 'Live Quiz')} · ${lvl(g)} · ${L(['Tempat pertama', 'Tempat kedua', 'Tempat ketiga'][j], ['First place', 'Second place', 'Third place'][j])}${W ? '' : ` · ${x[1].score || 0} ${L('mata', 'pts')}`}</div>
       <div class="lvc-f"><span>${esc(date)}</span><span>${school ? esc(school) + ' · ' : ''}MateMagik</span><span class="lvc-sig">${L('Tandatangan guru', 'Teacher signature')}</span></div></div></div>`; }).join('');
     let el = $('#print'); if (!el) { el = document.createElement('div'); el.id = 'print'; document.body.appendChild(el); }
     el.innerHTML = `<div class="lvcerts">${html}</div>`;
@@ -501,7 +503,7 @@
       if (a === 'vote') return await phaseStart('vote');
       if (a === 'round') return await nextRound();
       if (a === 'cert') return await certs();
-      if (a === 'again') { stopAll(LV.h); LV.h = null; location.hash = `#/live?k=${h.g.kind}&t=${h.g.tahun}`; return; }
+      if (a === 'again') { stopAll(LV.h); LV.h = null; if (h.g.form) { location.href = 'menengah/index.html#/live?f=' + h.g.form; return; } location.hash = `#/live?k=${h.g.kind}&t=${h.g.tahun}`; return; }
       if (a === 'leave') { stopAll(LV.h); LV.h = null; return; }
       if (a === 'mute') { LV.mute = !LV.mute; try { speechSynthesis.cancel(); } catch (x) { /* */ } draw(); return; }
       if (a === 'fs') { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (x) { /* */ } return; }

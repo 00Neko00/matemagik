@@ -590,9 +590,11 @@
   function restorePlan(uid) { try { const x = JSON.parse(localStorage.getItem('mm_plan_' + uid) || 'null'); if (x && x.plan) { Sync.plan = x.plan; Sync.acct = Sync.acct || { role: x.role, cached: true }; } } catch (e) { /* */ } }
   /** after logging in: make sure the account document exists, then go to the right place for the role */
   async function afterSignIn() {
+    const want = /^#\/live\?pin=\d{6}/.test(location.hash) ? location.hash : null; // opened from MateMagik Menengah to host a game
     const kids = await loadChildren();
     await Sync.ensureAccount({ role: 'parent', profiles: kids.map((k) => k.id), name: '' }); cachePlan();
     S.kids = kids; S.kidsLoading = false;
+    if (want && window.LIVE && window.LIVE.canHost()) { go(want); render(); return; }
     const r = ROLE();
     if ((r === 'student' || r === 'teacher') && kids.length === 1) { S.p = kids[0]; S.navFresh = true; Store.put(kids[0]); go(r === 'teacher' ? '#/kelas' : '#/'); render(); return; }
     go('#/anak'); render();
@@ -1500,6 +1502,7 @@
     const pageKey = (S.p ? 'p:' : 'l:') + path + '|' + (S.p ? '' : (S.loginTab || '') + (S.forgotSent ? '+' : ''));
     const enter = () => { if (S.lastPage !== pageKey) { S.lastPage = pageKey; app.classList.remove('pg-enter'); void app.offsetWidth; app.classList.add('pg-enter'); clearTimeout(S.enterT); S.enterT = setTimeout(() => app.classList.remove('pg-enter'), 900); } };
     if (parts[0] === 'sertai' && window.LIVE) { app.innerHTML = window.LIVE.playerView(params); enter(); return; } // live game: no account needed
+    if (!S.p && parts[0] === 'live' && params.get('pin') && window.LIVE && Sync.user && window.LIVE.canHost()) { app.innerHTML = window.LIVE.hostView(params); enter(); return; } // a game made in MateMagik Menengah: the teacher needs no Tahun 1–6 profile
     if (!S.p) { app.innerHTML = Sync.user && parts[0] === 'anak' ? viewChildren() : viewLogin(); S.navFresh = false; enter(); return; }
     if (S.p.streak && S.p.streak.last !== today()) { touchStreak(); Store.put(S.p); } // daily gift when the app is opened
     const locked = gate(parts, params);

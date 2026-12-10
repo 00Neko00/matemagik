@@ -43,6 +43,7 @@
         firebase.initializeApp(cfg);
         this.auth = firebase.auth();
         this.db = firebase.firestore();
+        if (window.MM_EMU) { this.auth.useEmulator('http://127.0.0.1:9099'); this.db.useEmulator('127.0.0.1', 8089); } // local testing only
         try { await this.db.enablePersistence({ synchronizeTabs: true }); } catch (e) { /* another tab / unsupported */ }
         await new Promise((res) => { const off = this.auth.onAuthStateChanged((u) => { this.user = u; off(); res(); }); });
         this.auth.onAuthStateChanged((u) => { this.user = u; if (this.onAuth) this.onAuth(u); });
@@ -54,7 +55,7 @@
 
     async signUp(email, pw) { await this.init(); try { const r = await this.auth.createUserWithEmailAndPassword(email, pw); this.user = r.user; return r.user; } catch (e) { throw nice(e); } },
     async signIn(email, pw) { await this.init(); try { const r = await this.auth.signInWithEmailAndPassword(email, pw); this.user = r.user; return r.user; } catch (e) { throw nice(e); } },
-    async signOut() { Object.keys(timers).forEach((k) => this.flush(k)); if (this.auth) await this.auth.signOut(); this.user = null; },
+    async signOut() { Object.keys(timers).forEach((k) => this.flush(k)); if (this.auth) await this.auth.signOut(); this.user = null; this.acct = null; this.classes = []; this.plan = { premium: false, source: null }; },
     async resetPassword(email) {
       await this.init();
       this.auth.languageCode = (window.LANG && window.LANG() === 'en') ? 'en' : 'ms';
@@ -113,6 +114,58 @@
       await this.init(); if (!this.user) return; try { await this.col().doc(pid).delete(); } catch (e) { throw nice(e); }
     },
 
+    // ---------- shared account (same users/{uid} document as MateMagik Tahun 1–6) ----------
+    acct: null, classes: [], plan: { premium: false, source: null },
+    adminEmails() { return ((window.MM_CONFIG && window.MM_CONFIG.adminEmails) || []).map((x) => x.toLowerCase()); },
+    isAdmin() { return !!(this.user && this.adminEmails().includes((this.user.email || '').toLowerCase())); },
+    udoc(uid) { return this.db.collection('users').doc(uid || this.user.uid); },
+    pilotRef() { return this.db.collection('meta').doc('pilot'); },
+    async pilotInfo() { await this.init(); try { const d = await this.pilotRef().get(); const x = d.exists ? d.data() : {}; return { count: x.count || 0, max: x.max || 10, open: x.open !== false }; } catch (e) { return null; } },
+    /** Load (or, for a brand-new sign-up, create) the account document. Same shape and pilot logic as the Tahun 1–6 app. */
+    async ensureAccount(info = {}) {
+      await this.init(); if (!this.user) return null;
+      const ref = this.udoc(), email = (this.user.email || '').toLowerCase();
+      const pk = 'mm_pending_' + email;
+      if (info.role && info.name) { try { localStorage.setItem(pk, JSON.stringify(info)); } catch (e) { /* */ } }
+      else { try { const pend = JSON.parse(localStorage.getItem(pk) || 'null'); if (pend) info = pend; } catch (e) { /* */ } }
+      try {
+        const cur = await ref.get();
+        if (cur.exists) this.acct = cur.data();
+        else {
+          await this.db.runTransaction(async (tx) => {
+            const pr = await tx.get(this.pilotRef());
+            const pd = pr.exists ? pr.data() : { count: 0, max: 10, open: true };
+            const pilot = pd.open !== false && (pd.count || 0) < (pd.max || 10);
+            const doc = { email, role: info.role || 'student', name: info.name || '', school: info.school || '', profiles: [], plan: 'free', planUntil: null, pilot, createdAt: Date.now(), consentAt: info.consent ? Date.now() : null };
+            tx.set(ref, doc);
+            if (pilot) tx.set(this.pilotRef(), { count: (pd.count || 0) + 1, max: pd.max || 10, open: pd.open !== false });
+            this._new = doc;
+          });
+          this.acct = this._new;
+          try { localStorage.removeItem(pk); } catch (e) { /* */ }
+          try { await this.db.collection('emails').doc(email).set({ uid: this.user.uid, role: this.acct.role, name: this.acct.name || '' }); } catch (e) { /* email index is optional */ }
+        }
+      } catch (e) { console.warn('account', e); this.acct = (this.acct && !this.acct.offline ? this.acct : null) || { role: info.role || 'student', profiles: [], plan: 'free', pilot: false, offline: true }; }
+      await this.loadClasses();
+      this.computePlan();
+      return this.acct;
+    },
+    async loadClasses() {
+      this.classes = []; if (!this.user) return;
+      try { const q = await this.db.collection('classes').where('students', 'array-contains', this.user.uid).get(); this.classes = q.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { /* rules not updated yet */ }
+    },
+    computePlan() {
+      const a = this.acct || {}, now = Date.now();
+      let premium = false, source = null;
+      if (this.isAdmin()) { premium = true; source = 'admin'; }
+      else if (a.pilot) { premium = true; source = 'pilot'; }
+      else if (a.plan === 'premium' && (!a.planUntil || a.planUntil > now)) { premium = true; source = 'premium'; }
+      else if (a.tempUntil && a.tempUntil > now) { premium = true; source = 'temp'; }
+      else if (this.classes.some((c) => c.premium)) { premium = true; source = 'class'; }
+      this.plan = { premium, source, role: a.role || 'student', until: source === 'temp' ? a.tempUntil : (a.planUntil || null) };
+      return this.plan;
+    },
+    profileLimit() { const r = (this.acct && this.acct.role) || 'student'; return r === 'parent' ? 5 : 1; },
     merge(local, remote) {
       if (!remote) return local;
       if (!local) return remote;

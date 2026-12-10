@@ -19,6 +19,12 @@ window.MM_CONFIG = {
   primaryUrl: 'https://00neko00.github.io/matemagik/',
   schoolName: '', // contoh: 'SMK Taman Desa' (dipaparkan pada kertas cetakan / shown on printouts)
   // Projek Firebase yang sama dengan MateMagik Tahun 1–6. Data disimpan di users/{uid}/menengah.
+  // Admin (same as Tahun 1–6) — sees every account; pilot/Premium is managed in the Tahun 1–6 admin page
+  adminEmails: ['amirul12mukminin@gmail.com'],
+  // Langganan Premium dibuat dalam app Tahun 1–6 (akaun yang sama)
+  premiumUrl: '../index.html#/premium',
+  liveUrl: '../index.html#/live',
+  joinUrl: '../index.html#/sertai',
   firebaseCollection: 'menengah',
   firebase: {
     apiKey: 'AIzaSyCTUenGNt_n02FvA226JezK9uT4HyOo_Xc',

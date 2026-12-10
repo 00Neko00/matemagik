@@ -208,7 +208,7 @@
     const navB = nav.filter((n) => !['#/cetak', '#/makmal', '#/album'].includes(n[0]));
     return `<header class="top"><a class="brand" href="#/"><span class="logo">∑</span><span>${esc(APP)}</span></a>
       <nav class="topnav">${nav.map(([h, i, l]) => `<a href="${h}" class="${active === h ? 'on' : ''}">${i} <span>${l}</span></a>`).join('')}</nav>
-      <div class="stats"><div class="langsw" role="group" aria-label="Bahasa / Language"><button data-act="lang" data-l="ms" class="${en ? '' : 'on'}">BM</button><button data-act="lang" data-l="en" class="${en ? 'on' : ''}">EN</button></div><span class="pill" title="XP">⭐ ${p.xp}</span><span class="pill" title="${L('Hari berturut-turut', 'Day streak')}">🔥 ${p.streak.count || 0}</span>${S.deferredInstall ? `<button class="pill install" data-act="install">⬇ ${L('Pasang', 'Install')}</button>` : ''}</div></header>
+      <div class="stats"><div class="langsw" role="group" aria-label="Bahasa / Language"><button data-act="lang" data-l="ms" class="${en ? '' : 'on'}">BM</button><button data-act="lang" data-l="en" class="${en ? 'on' : ''}">EN</button></div>${HAS_SYNC() && p.owner ? `<a class="pill planpill ${PREM() ? 'on' : ''}" href="#/premium">${PREM() ? '⭐' : '🆓'}<span> ${PREM() ? 'Premium' : L('Percuma', 'Free')}</span></a>` : ''}<a class="pill avpill" href="#/profil" title="${esc(p.name)}">${avatarHtml(p, 26)}</a><span class="pill" title="XP">⭐ ${p.xp}</span><span class="pill" title="${L('Hari berturut-turut', 'Day streak')}">🔥 ${p.streak.count || 0}</span>${S.deferredInstall ? `<button class="pill install" data-act="install">⬇ ${L('Pasang', 'Install')}</button>` : ''}</div></header>
       <main class="wrap">${inner}</main>
       <nav class="bottomnav">${navB.map(([h, i, l]) => `<a href="${h}" class="${active === h ? 'on' : ''}"><b>${i}</b>${l}</a>`).join('')}</nav>`;
   }
@@ -294,6 +294,50 @@
     render();
   }
 
+
+  // ---------------- plan · frames ----------------
+  const PREM = () => !!((window.Sync && Sync.enabled && Sync.user && Sync.plan && Sync.plan.premium) || (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && localStorage.getItem('mmm_dev_prem') === '1'));
+  const ROLE = () => (window.Sync && Sync.acct && Sync.acct.role) || (S.p && S.p.owner ? 'student' : 'guest');
+  const roleName = (r) => ({ parent: L('Ibu bapa', 'Parent'), student: L('Pelajar', 'Student'), teacher: L('Guru', 'Teacher'), guest: L('Tetamu', 'Guest') })[r] || r;
+  const planLabel = () => { const pl = (window.Sync && Sync.plan) || {}; if (!pl.premium) return L('Percuma', 'Free'); return ({ admin: 'Admin', pilot: L('Perintis (Premium)', 'Pilot (Premium)'), premium: 'Premium', temp: L('Premium sementara', 'Temporary Premium'), class: L('Premium melalui kelas', 'Premium via class') })[pl.source] || 'Premium'; };
+  const FRAMES = [
+    { id: 'biasa', ms: 'Biasa', en: 'Common', need: 0, c: '#9aa3b5' },
+    { id: 'luarbiasa', ms: 'Luar Biasa', en: 'Uncommon', need: 300, c: '#3cc27a' },
+    { id: 'jarang', ms: 'Jarang', en: 'Rare', need: 1000, c: '#2e8bff' },
+    { id: 'epik', ms: 'Epik', en: 'Epic', need: 2500, c: '#9b5cff' },
+    { id: 'legenda', ms: 'Legenda', en: 'Legendary', need: 5000, c: '#ffb400' },
+  ];
+  // activity points: XP + streak + tests + SPM papers + album cards (same scale as Tahun 1–6)
+  const activity = (p) => Math.round((p.xp || 0) + ((p.streak && (p.streak.best || p.streak.count)) || 0) * 25 + (p.tests || []).length * 40 + (p.papers || []).length * 60 + Object.keys(p.stickers || {}).length * 15);
+  const frameOf = (p) => { if (!PREM()) return null; const un = FRAMES.filter((f) => activity(p) >= f.need); return un.find((f) => f.id === p.frame) || un[un.length - 1]; };
+  const avatarHtml = (p, size = 40) => { const f = frameOf(p); const ini = esc(((p.name || '?').trim()[0] || '?').toUpperCase()); return `<span class="av-ring ${f ? 'fr-' + f.id : ''}" style="--s:${size}px${f ? `;--fc:${f.c}` : ''}" title="${f ? L('Bingkai', 'Frame') + ': ' + L(f.ms, f.en) : ''}"><span class="av-in">${ini}</span></span>`; };
+  function framesCard() {
+    const p = S.p, pts = activity(p), cur = frameOf(p); const next = FRAMES.find((f) => pts < f.need);
+    return `<div class="card"><h3>🖼️ ${L('Bingkai keaktifan', 'Activity frames')} ${PREM() ? '' : '<span class="pill">⭐ Premium</span>'}</h3>
+      <p class="fine">${L('Kumpul mata keaktifan dengan berlatih, ujian, kertas SPM, cabaran harian dan kad album. Bingkai naik daripada Biasa hingga Legenda.', 'Earn activity points from practice, tests, SPM papers, daily challenges and album cards. Frames rise from Common to Legendary.')}</p>
+      <div class="fr-bar"><b>${pts}</b> ${L('mata keaktifan', 'activity points')}${next ? ` · ${next.need - pts} ${L('lagi ke', 'more to')} <b style="color:${next.c}">${L(next.ms, next.en)}</b>` : ' · 👑'}</div>
+      <div class="fr-list">${FRAMES.map((f) => { const ok = pts >= f.need; return `<button class="fr-pick ${cur && cur.id === f.id ? 'on' : ''}" ${ok && PREM() ? `data-act="frame" data-f="${f.id}"` : 'disabled'} style="--fc:${f.c}"><span class="av-ring fr-${f.id}" style="--s:46px;--fc:${f.c}"><span class="av-in">${esc(((p.name || '?')[0] || '?').toUpperCase())}</span></span><small>${L(f.ms, f.en)}</small><em>${ok ? (PREM() ? '' : '🔒') : f.need}</em></button>`; }).join('')}</div>
+      ${PREM() ? '' : `<a class="btn primary" href="#/premium?f=frame">⭐ ${L('Naik taraf untuk pakai bingkai', 'Upgrade to wear frames')}</a>`}</div>`;
+  }
+  function viewPremiumM(why) {
+    const pl = (window.Sync && Sync.plan) || {}; const signed = HAS_SYNC() && Sync.user;
+    const reason = { spm: L('Kertas SPM penuh (Kertas 1 & 2) ialah ciri Premium.', 'Full SPM papers (Paper 1 & 2) are a Premium feature.'), print: L('Cetak kertas & lembaran ialah ciri Premium.', 'Printing papers & worksheets is a Premium feature.'), frame: L('Bingkai keaktifan ialah ciri Premium.', 'Activity frames are a Premium feature.'), live: L('Permainan Kelas Langsung untuk guru ialah ciri Premium.', 'Live Class Games for teachers are a Premium feature.') }[why] || '';
+    const row = (t, free, prem) => `<tr><td>${t}</td><td>${free ? '✅' : '—'}</td><td>✅</td></tr>`;
+    return shell(`<h2 class="page-t">⭐ Premium</h2>${reason ? `<div class="card ok-note">${reason}</div>` : ''}
+      <div class="card"><h3>${L('Pelan anda', 'Your plan')}: ${pl.premium ? '⭐ ' : ''}${planLabel()}${pl.until ? ` <small>${L('hingga', 'until')} ${fmtDate(pl.until)}</small>` : ''}</h3>
+      <table class="ntable"><tr><th></th><th>${L('Percuma', 'Free')}</th><th>Premium</th></tr>
+      ${row(L('Nota, contoh langkah demi langkah, semak faham', 'Notes, step-by-step examples, quick checks'), 1)}
+      ${row(L('Latihan & ujian rawak semua bab', 'Practice & random tests, all chapters'), 1)}
+      ${row(L('Perpustakaan kertas percubaan SPM', 'SPM trial paper library'), 1)}
+      ${row(L('Makmal & permainan', 'Labs & games'), 1)}
+      ${row(L('Kertas SPM penuh (Kertas 1 & 2) dengan skema', 'Full SPM papers (Paper 1 & 2) with schemes'), 0)}
+      ${row(L('Cetak kertas, lembaran & sijil', 'Print papers, worksheets & certificates'), 0)}
+      ${row(L('Bingkai keaktifan Biasa → Legenda', 'Activity frames Common → Legendary'), 0)}
+      ${row(L('Guru: Kuiz Langsung untuk kelas', 'Teachers: Live Quiz for the class'), 0)}</table>
+      <p class="fine">${L('Satu langganan untuk MateMagik Tahun 1–6 dan Tingkatan 1–5 (akaun yang sama). Pelan tahunan: bayar 11 bulan, dapat 12.', 'One subscription covers MateMagik Year 1–6 and Form 1–5 (same account). Yearly plan: pay 11 months, get 12.')}</p>
+      ${pl.premium ? '' : signed ? `<a class="btn big primary" href="${esc(CFG.premiumUrl || '../index.html#/premium')}">⭐ ${L('Langgan / hantar resit', 'Subscribe / send receipt')}</a>` : `<a class="btn big primary" href="#/" data-act="relogin">☁️ ${L('Daftar / log masuk dahulu', 'Sign up / log in first')}</a>`}</div>`, '#/profil');
+  }
+
   // ---------------- views ----------------
   function viewLogin() {
     const known = Store.list().map((id) => Store.get(id)).filter(Boolean); const en = window.LANG() === 'en';
@@ -316,6 +360,9 @@
       const auth = `<form id="authForm" autocomplete="on" data-mode="${tab}">
           <label>${L('E-mel', 'Email')}<input name="email" type="email" required autocomplete="email" inputmode="email" placeholder="nama@contoh.com"></label>
           <label>${L('Kata laluan', 'Password')}<span class="pw"><input name="pw" type="password" required minlength="6" autocomplete="${tab === 'up' ? 'new-password' : 'current-password'}"><button type="button" class="eye" data-act="eye" aria-label="${L('Tunjuk kata laluan', 'Show password')}">👁</button></span></label>
+          ${tab === 'up' ? `<label>${L('Saya seorang', 'I am a')}<select name="role"><option value="student">🎒 ${L('Pelajar', 'Student')}</option><option value="parent">👪 ${L('Ibu bapa (hingga 5 anak)', 'Parent (up to 5 children)')}</option><option value="teacher">🧑‍🏫 ${L('Guru (hingga 30 pelajar dalam kelas)', 'Teacher (up to 30 students in a class)')}</option></select></label>
+          <label>${L('Nama paparan', 'Display name')}<input name="dname" required maxlength="40" placeholder="${L('cth: Cikgu Aina / Aisyah', 'e.g. Ms Aina / Aisyah')}"></label>
+          <label class="check"><input type="checkbox" name="consent" required> ${L('Saya bersetuju data kemajuan disimpan untuk pembelajaran. Pelajar bawah 18 tahun: ibu bapa/penjaga bersetuju.', 'I agree that progress data is stored for learning. Students under 18: a parent/guardian agrees.')}</label>` : ''}
           <button class="btn big primary" type="submit">${tab === 'up' ? L('Daftar akaun ✨', 'Create account ✨') : L('Log masuk ☁️', 'Log in ☁️')}</button>
           ${tab === 'in' ? `<button type="button" class="link" data-act="forgot">${L('Lupa kata laluan?', 'Forgot password?')}</button>` : ''}
           <p class="fine">${L('Akaun menyimpan kemajuan di awan — buka di telefon, komputer atau app Android. Akaun yang sama dengan MateMagik Tahun 1–6.', 'An account saves progress in the cloud — open it on a phone, computer or the Android app. Same account as MateMagik Year 1–6.')}</p></form>`;
@@ -341,6 +388,7 @@
       <section class="hello"><div><h2>${greet}, ${esc(S.p.name)}! 👋</h2>
         <p>${L('Tahap', 'Level')} ${level(S.p.xp)} <span class="lvl-t">${levelName(level(S.p.xp))}</span> · ${L(`${done}/${chs.length} bab ${T(f)} dicuba`, `${done}/${chs.length} ${T(f)} chapters tried`)} · 🏅 ${nb}/${BADGES.length}${lastPaper ? ` · ${L('Kertas terakhir', 'Last paper')}: <b>${lastPaper.grade}</b>` : ''}</p></div>
         <div class="hello-actions">
+          ${ROLE() === 'teacher' ? `<a class="btn live-btn" href="#/live">⚡ ${L('Kuiz Langsung Kelas', 'Live Class Quiz')}${PREM() ? '' : ' 🔒'}</a>` : `<a class="btn live-btn" href="${esc(CFG.joinUrl || '../index.html#/sertai')}">⚡ ${L('Sertai kuiz kelas', 'Join a class quiz')}</a>`}
           <a class="btn primary" href="#/ujian?f=${f}">📝 ${L('Ujian Rawak', 'Random Test')}</a>
           <a class="btn dark" href="#/spm">🎓 ${L('Kertas SPM', 'SPM Papers')}</a>
           <a class="btn" href="#/kbat/${f}">🧠 KBAT</a>
@@ -696,7 +744,7 @@
   // ----- profile -----
   function viewProfile() {
     const p = S.p; const others = Store.list().filter((id) => id !== p.id).map((id) => Store.get(id)).filter(Boolean);
-    return shell(`<h2 class="page-t">👤 ${L('Profil', 'Profile')}</h2>${accountCard()}<div class="grid2">
+    return shell(`<h2 class="page-t">👤 ${L('Profil', 'Profile')}</h2><div class="prof-hero">${avatarHtml(S.p, 72)}<div><b>${esc(S.p.name)}</b><small>${roleName(ROLE())} · ${T(S.p.form)}</small></div></div>${accountCard()}${planCard()}${framesCard()}<div class="grid2">
       <form class="card" id="profileForm"><label>${L('Nama', 'Name')}<input name="name" value="${esc(p.name)}" required maxlength="40"></label><label>${L('Tingkatan', 'Form')}<select name="form">${FORMS.map((f) => `<option value="${f}" ${f === p.form ? 'selected' : ''}>${T(f)}</option>`).join('')}</select></label><label>${L('Bahasa', 'Language')}<select name="lang"><option value="ms" ${window.LANG() === 'ms' ? 'selected' : ''}>Bahasa Melayu</option><option value="en" ${window.LANG() === 'en' ? 'selected' : ''}>English (DLP)</option></select></label>
         <label class="check"><input type="checkbox" name="sound" ${window.SFX && SFX.enabled ? 'checked' : ''}> 🔊 ${L('Bunyi kesan', 'Sound effects')}</label>
         <label class="check"><input type="checkbox" name="music" ${window.SFX && SFX.music ? 'checked' : ''}> 🎵 ${L('Muzik latar permainan', 'Game background music')}</label>
@@ -710,6 +758,50 @@
       <p class="fine center">${esc(APP)} · ${L('Nota & soalan mengikut DSKP KSSM Matematik. Soalan gaya SPM ialah soalan asal.', 'Notes & questions follow the KSSM Mathematics DSKP. SPM-style questions are original.')}</p>`, '#/profil');
   }
 
+  function planCard() {
+    if (!HAS_SYNC() || !S.p.owner || !Sync.user) return '';
+    const pl = Sync.plan || {};
+    return `<div class="plancard ${pl.premium ? 'on' : ''}"><div><small>${L('Pelan', 'Plan')} · ${roleName(ROLE())}</small><b>${pl.premium ? '⭐ ' : ''}${planLabel()}</b>${pl.until ? `<small>${L('hingga', 'until')} ${fmtDate(pl.until)}</small>` : ''}</div><a class="btn sm ${pl.premium ? '' : 'primary'}" href="#/premium">${pl.premium ? L('Lihat', 'View') : L('Naik taraf', 'Upgrade')}</a></div>
+      ${ROLE() === 'teacher' ? `<div class="actions-row"><a class="btn live-btn" href="#/live">⚡ ${L('Kuiz Langsung Kelas', 'Live Class Quiz')}</a><a class="btn" href="${esc((CFG.primaryUrl || '../') + 'index.html#/kelas')}">🏫 ${L('Kelas Saya', 'My Class')}</a></div>` : ''}`;
+  }
+  // ---------- Live class quiz: questions from Form 1–5 chapters; the shared host screen (Tahun 1–6 app) runs the game ----------
+  function viewLiveSetup(params) {
+    if (!HAS_SYNC() || !Sync.user) return viewPremiumM('live');
+    const canHost = Sync.isAdmin() || (ROLE() === 'teacher' && PREM());
+    if (!canHost) return viewPremiumM('live');
+    const f = +(params.get('f') || S.p.form || 4);
+    return shell(`<h2 class="page-t">⚡ ${L('Kuiz Langsung Kelas', 'Live Class Quiz')}</h2>
+      <p class="fine">${L('Seperti Kahoot: soalan di projektor, pelajar jawab di telefon dengan PIN. Laju + betul = mata lebih. Juara mendapat sijil yang ditulis AI.', 'Like Kahoot: questions on the projector, students answer on phones with a PIN. Fast + correct = more points. Winners get AI-written certificates.')}</p>
+      ${formTabs(f, '#/live?f=')}
+      <form id="liveForm" class="card"><input type="hidden" name="f" value="${f}">
+        <fieldset class="lv-topics"><legend>${L('Bab', 'Chapters')}</legend>${MM.forms[f].map((c) => `<label class="check"><input type="checkbox" name="ch" value="${c.key}" checked> ${c.icon || ''} ${c.no}. ${esc(L(c.t[0], c.t[1]))}</label>`).join('')}</fieldset>
+        <div class="lv-row"><label>${L('Bilangan soalan', 'Questions')}<select name="n">${[5, 10, 15, 20].map((n) => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label>${L('Masa setiap soalan', 'Time per question')}<select name="dur">${[10, 20, 30, 45, 60].map((n) => `<option value="${n}" ${n === 30 ? 'selected' : ''}>${n} ${L('saat', 'sec')}</option>`).join('')}</select></label></div>
+        <button class="btn primary big" type="submit">🚀 ${L('Cipta kuiz', 'Create quiz')}</button></form>
+      <p class="fine center">📱 ${L('Pelajar buka', 'Students open')} <b>${esc(new URL(CFG.joinUrl || '../index.html#/sertai', location.href).href)}</b> ${L('dan masukkan PIN.', 'and enter the PIN.')}</p>`, '#/');
+  }
+  async function liveCreate(form) {
+    const d = Object.fromEntries(new FormData(form)); const f = +d.f, n = +d.n || 10;
+    const keys = [...form.querySelectorAll('input[name=ch]:checked')].map((x) => x.value);
+    if (!keys.length) { toast(L('Pilih sekurang-kurangnya satu bab.', 'Pick at least one chapter.')); return; }
+    const btn = form.querySelector('[type=submit]'); btn.disabled = true;
+    try {
+      const chs = MM.forms[f].filter((c) => keys.includes(c.key)); const out = [], seen = new Set(); let g = 0;
+      while (out.length < n && g++ < n * 60) {
+        const c = chs[out.length % chs.length]; const q = genOne(c, 'nokbat', false);
+        if (!q || !q.choices || q.choices.length < 2 || q.choices.length > 4) continue;
+        const key = String(q.q).replace(/<svg[\s\S]*?<\/svg>/g, '') + q.answer; if (seen.has(key)) continue; seen.add(key);
+        out.push({ html: math(q.q), choices: q.choices.map((x) => math(String(x))), ans: q.choices.indexOf(q.answer), topic: L(c.t[0], c.t[1]) });
+      }
+      const db = Sync.db; let pin = '', tries = 0;
+      do { pin = String(100000 + Math.floor(Math.random() * 900000)); tries++; } while ((await db.collection('live').doc(pin).get().catch(() => ({ exists: false }))).exists && tries < 6);
+      const game = { host: Sync.user.uid, kind: 'quiz', tahun: f, form: f, level: 'form', units: keys, unitNames: chs.map((c) => L(c.t[0], c.t[1])), dur: +d.dur || 30, state: 'lobby', i: '', k: -1, n: out.length, round: 0, createdAt: Date.now(), lang: window.LANG() };
+      await db.collection('live').doc(pin).set(game);
+      await db.collection('live').doc(pin).collection('secret').doc('key').set({ qs: out, roles: {} });
+      try { localStorage.setItem('mm_lv_last', pin); } catch (e) { /* */ }
+      location.href = (CFG.liveUrl || '../index.html#/live') + '?pin=' + pin;
+    } catch (e) { btn.disabled = false; toast('⚠️ ' + esc(e.message)); }
+  }
   function accountCard() {
     if (!HAS_SYNC()) return '';
     const p = S.p, u = Sync.user;
@@ -745,7 +837,9 @@
       case 'album': html = viewAlbum(); break;
       case 'sijil': html = viewCerts(); break;
       case 'harian': { const s = S.session; if (!s || !s.daily || S.navFresh) startDaily(); html = viewPractice(); break; }
-      case 'cetak': html = viewPrint(params); break;
+      case 'cetak': html = PREM() ? viewPrint(params) : viewPremiumM('print'); break;
+      case 'premium': html = viewPremiumM(params.get('f') || ''); break;
+      case 'live': html = viewLiveSetup(params); break;
       case 'profil': html = viewProfile(); break;
       default: html = viewHome(S.p.form);
     }
@@ -762,19 +856,21 @@
   // ---------------- events ----------------
   document.addEventListener('submit', async (e) => {
     const f = e.target; const d = Object.fromEntries(new FormData(f)); e.preventDefault();
+    if (f.id === 'liveForm') { liveCreate(f); return; }
     if (f.id === 'trialSearch') { const p = new URLSearchParams(location.hash.split('?')[1] || ''); if (d.q.trim()) p.set('q', d.q.trim()); else p.delete('q'); go('#/kertas' + (p.toString() ? '?' + p : '')); return; }
     if (f.id === 'authForm') {
       const btn = f.querySelector('[type=submit]'); btn.disabled = true; const mode = f.dataset.mode;
-      try { if (mode === 'up') await Sync.signUp(d.email.trim(), d.pw); else await Sync.signIn(d.email.trim(), d.pw); S.cloud = null; toast('✅ ' + (mode === 'up' ? L('Akaun dicipta!', 'Account created!') : L('Log masuk berjaya', 'Logged in'))); render(); }
+      try { if (mode === 'up') { await Sync.signUp(d.email.trim(), d.pw); await Sync.ensureAccount({ role: d.role || 'student', name: (d.dname || '').trim(), consent: !!d.consent }); if (Sync.plan.source === 'pilot') toast('🎉 ' + L('Anda peserta perintis — Premium percuma!', 'You are a pilot tester — free Premium!')); } else { await Sync.signIn(d.email.trim(), d.pw); await Sync.ensureAccount({}); } S.cloud = null; toast('✅ ' + (mode === 'up' ? L('Akaun dicipta!', 'Account created!') : L('Log masuk berjaya', 'Logged in'))); render(); }
       catch (err) { btn.disabled = false; toast('⚠️ ' + esc(err.message)); }
       return;
     }
-    if (f.id === 'cloudNewForm') { const p = newProfile(d.name.trim(), d.form); p.owner = Sync.user.uid; try { await Sync.saveNow(p); } catch (err) { toast('⚠️ ' + esc(err.message)); } S.p = p; Store.put(p); S.cloud = null; toast(L(`Selamat datang, ${esc(p.name)}! 🎉`, `Welcome, ${esc(p.name)}! 🎉`)); go('#/'); render(); return; }
+    if (f.id === 'cloudNewForm') { const lim = Sync.profileLimit(); if (((S.cloud && S.cloud.list) || []).length >= lim) { toast(L(`Had akaun ${roleName(ROLE())}: ${lim} profil pelajar. ` + (lim === 1 ? 'Akaun ibu bapa boleh ada hingga 5 anak.' : ''), `${roleName(ROLE())} account limit: ${lim} student profile(s). ` + (lim === 1 ? 'Parent accounts can have up to 5 children.' : ''))); return; } const p = newProfile(d.name.trim(), d.form); p.owner = Sync.user.uid; try { await Sync.saveNow(p); } catch (err) { toast('⚠️ ' + esc(err.message)); } S.p = p; Store.put(p); S.cloud = null; toast(L(`Selamat datang, ${esc(p.name)}! 🎉`, `Welcome, ${esc(p.name)}! 🎉`)); go('#/'); render(); return; }
     if (f.id === 'loginForm') { const p = newProfile(d.name.trim(), d.form); S.p = p; Store.put(p); toast(L(`Selamat datang, ${esc(p.name)}! 🎉`, `Welcome, ${esc(p.name)}! 🎉`)); go('#/'); render(); return; }
     if (f.id === 'subjForm') { const s = S.session, v = f.ans.value.trim(); if (!v) return; s.picks[s.i] = v; const ok = isRight(s.qs[s.i], v); if (ok) s.correct++; beep(ok); rerender(); return; }
     if (f.id === 'testSubj') { const t = S.test; t.picks[t.i] = f.ans.value.trim(); if (t.i < t.qs.length - 1) t.i++; rerender(); return; }
     if (f.id === 'testForm') { const ids = [...f.querySelectorAll('[name=ch]:checked')].map((x) => x.value); if (!ids.length) { toast(L('Pilih sekurang-kurangnya satu bab', 'Pick at least one chapter')); return; } const code = makeCode(+d.f, +d.n, !!d.kbat, d.kind); if (startTest(code, !!d.timer, ids)) go('#/ujian/jalan'); return; }
     if (f.id === 'codeForm') { if (startTest(d.code, !!d.timer)) go('#/ujian/jalan'); return; }
+    if ((f.id === 'k1Form' || f.id === 'k2Form') && !PREM()) { go('#/premium?f=spm'); return; }
     if (f.id === 'k1Form') { startK1(d.scope, !!d.timer); go('#/spm/k1'); return; }
     if (f.id === 'k2Form') { startK2(d.scope); go('#/spm/k2'); return; }
     if (f.id === 'printForm') { const ids = [...f.querySelectorAll('[name=ch]:checked')].map((x) => x.value); if (!ids.length) return; const code = makeCode(+d.f, +d.n, !!d.kbat, d.kind); const g = genTest(code, ids); printQuestions(L('Lembaran Kerja Matematik', 'Mathematics Worksheet'), T(+d.f), g.qs, { code }); return; }
@@ -796,6 +892,8 @@
     if (a === 'more-ex') { const c = MM.chapter(+b.dataset.f, b.dataset.id); $('#exlist').innerHTML = examplesHtml(c); return; }
     if (a === 'mus') { if (window.SFX) { SFX.music = !SFX.music; if (SFX.music) SFX.startMusic(3); } b.classList.toggle('on', window.SFX && SFX.music); return; }
     if (a === 'trial-open') { const i = +b.dataset.i; S.p.trialsOpened = [i, ...(S.p.trialsOpened || []).filter((x) => x !== i)].slice(0, 8); Store.put(S.p); return; }
+    if (a === 'frame') { S.p.frame = b.dataset.f; Store.put(S.p); rerender(); return; }
+    if (a === 'live-create') { liveCreate(b); return; }
     if (a === 'auth-tab') { S.authTab = b.dataset.t; render(); return; }
     if (a === 'eye') { const i = b.parentNode.querySelector('input'); i.type = i.type === 'password' ? 'text' : 'password'; return; }
     if (a === 'forgot') { const em = ($('#authForm [name=email]') || {}).value || ''; if (!em.includes('@')) { toast(L('Taip e-mel anda dahulu.', 'Type your email first.')); return; } try { await Sync.resetPassword(em.trim()); toast('📧 ' + L('Pautan set semula dihantar ke e-mel.', 'Reset link sent to your email.')); } catch (err) { toast('⚠️ ' + esc(err.message)); } return; }
@@ -853,7 +951,7 @@
   const cur = Store.current(); if (cur) S.p = Store.get(cur);
   S.navFresh = true; render();
   if (HAS_SYNC()) {
-    Sync.init().then(() => { if (S.p && S.p.owner) pullLatest(); else if (!S.p) render(); }).catch(() => {});
+    Sync.init().then(async () => { if (Sync.user) { await Sync.ensureAccount({}); } if (S.p && S.p.owner) pullLatest(); if (!S.session && !S.test && !S.paper) rerender(); }).catch(() => {});
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pullLatest(); });
   }
   if (window.AndroidBridge) document.documentElement.classList.add('native');

@@ -241,6 +241,56 @@
     setTimeout(() => award(p.streak.count >= 7 ? 2 : p.streak.count >= 3 ? 1 : 0, L(`Hadiah harian — 🔥 ${p.streak.count} hari berturut-turut`, `Daily gift — 🔥 ${p.streak.count}-day streak`)), 0);
   }
   const level = (xp) => Math.floor(Math.sqrt(xp / 50)) + 1;
+  // ---- profile picture: fun characters (no photos of children are uploaded) ----
+  const AVS = ['🐱', '🐶', '🦊', '🐼', '🐯', '🦁', '🐸', '🐵', '🐨', '🐰', '🐻', '🐧', '🐹', '🐮', '🐷', '🐔', '🐢', '🐙', '🦋', '🐞', '🐳', '🦉', '🦄', '🐲'];
+  const AVS_LOCK = [['🦖', 3], ['🚀', 4], ['🤖', 5], ['🧙', 6], ['🦸', 8], ['🥷', 10], ['🧚', 12], ['👑', 15]]; // unlocked by level
+  const AVBG = ['#ffd6e0', '#ffe8c2', '#fff3b0', '#d6f5d6', '#cdeffd', '#dcd6ff', '#f3d6ff', '#e8e8ef'];
+  const avOf = (p) => (p && p.avatar && (p.avatar.e || p.avatar.chibi) ? p.avatar : { e: (p && p.role === 'teacher') ? '🧑‍🏫' : '🐱', bg: AVBG[[...String((p && p.id) || 'x')].reduce((a, c) => a + c.charCodeAt(0), 0) % AVBG.length] });
+  const frameOf = (p) => { if (!p || !p.frame || !PREM() || !window.AVATAR) return null; const f = AVATAR.FRAMES.find((x) => x.id === p.frame); return f && AVATAR.activity(p) >= f.need ? f : null; };
+  const avHtml = (p, cls = '', noFrame) => { const a = avOf(p), f = noFrame ? null : frameOf(p) || (p && p.frameShow && window.AVATAR ? AVATAR.FRAMES.find((x) => x.id === p.frameShow) : null);
+    const inner = a.chibi && window.AVATAR ? AVATAR.chibiSVG(a.chibi) : esc(a.e);
+    return `<span class="av ${cls} ${a.chibi ? 'chibi-av' : ''} ${f ? 'fr fr-' + f.id : ''}" style="background:${esc(a.bg || '#e8e8ef')}">${inner}</span>`; };
+  function openAvatar() { go('#/avatar'); }
+  // ---------- avatar maker: Chibi (with AI) · Characters · Frames ----------
+  function viewAvatarMaker(params) {
+    const A = window.AVATAR, p = S.p, lv = level(p.xp || 0), cur = avOf(p);
+    if (!S.avD || S.avD.pid !== p.id) S.avD = { pid: p.id, mode: cur.chibi ? 'chibi' : 'emoji', e: cur.e || '🐱', bg: cur.bg || AVBG[4], c: { ...A.DEF, ...(cur.chibi || {}) }, frame: p.frame || '' };
+    const D = S.avD, tab = params.get('tab') || 'wajah';
+    const draft = { id: p.id, avatar: D.mode === 'chibi' ? { chibi: D.c, bg: 'transparent' } : { e: D.e, bg: D.bg }, frameShow: D.frame && PREM() ? D.frame : '' };
+    const act = A.activity(p), unl = A.frameUnlocked(p).map((f) => f.id);
+    const opt = (k, j, label) => { const key = `${k}:${j}`, need = A.PART_LOCK[key]; const locked = need && lv < need; return `<button class="avopt ${D.c[k] === j ? 'on' : ''} ${locked ? 'lock' : ''}" ${locked ? 'disabled' : ''} data-act="avpart" data-k="${k}" data-v="${j}">${esc(label)}${locked ? ` <small>🔒T${need}</small>` : ''}</button>`; };
+    const sw = (k, list) => `<div class="avsw">${list.map((c, j) => `<button data-act="avpart" data-k="${k}" data-v="${j}" class="${D.c[k] === j ? 'on' : ''}" style="background:${c}" aria-label="${c}"></button>`).join('')}</div>`;
+    const P = A.PARTS, nm = (k, j) => L(P[k][j][0], P[k][j][1]);
+    const chibiTabs = { wajah: '😊 ' + L('Wajah', 'Face'), rambut: '💇 ' + L('Rambut', 'Hair'), baju: '👕 ' + L('Baju', 'Outfit'), aksesori: '✨ ' + L('Aksesori', 'Extras') };
+    const chibiPanel = {
+      wajah: `<h4>${L('Warna kulit', 'Skin tone')}</h4>${sw('skin', A.SKIN)}<h4>${L('Mata', 'Eyes')}</h4><div class="avopts">${P.eyes.map((x, j) => opt('eyes', j, nm('eyes', j))).join('')}</div><h4>${L('Mulut', 'Mouth')}</h4><div class="avopts">${P.mouth.map((x, j) => opt('mouth', j, nm('mouth', j))).join('')}</div><label class="check"><input type="checkbox" data-act="avblush" ${D.c.blush ? 'checked' : ''}> ${L('Pipi merah', 'Rosy cheeks')}</label>`,
+      rambut: `<h4>${L('Gaya', 'Style')}</h4><div class="avopts">${P.hair.map((x, j) => opt('hair', j, nm('hair', j))).join('')}</div><h4>${L('Warna rambut / tudung', 'Hair / hijab colour')}</h4>${sw('hairC', A.HAIRC)}`,
+      baju: `<h4>${L('Pakaian', 'Outfit')}</h4><div class="avopts">${P.outfit.map((x, j) => opt('outfit', j, nm('outfit', j))).join('')}</div><h4>${L('Warna', 'Colour')}</h4>${sw('outC', A.OUTC)}`,
+      aksesori: `<h4>${L('Aksesori', 'Accessory')}</h4><div class="avopts">${P.acc.map((x, j) => opt('acc', j, nm('acc', j))).join('')}</div><h4>${L('Latar', 'Background')}</h4>${sw('bg', A.BG)}`,
+    };
+    return shell(`
+      <h2 class="page-t">🎨 ${L('Gambar Profil Saya', 'My Profile Picture')}</h2>
+      <div class="avmaker">
+        <div class="card avstage"><div class="avbig">${avHtml(draft, 'xxl')}</div>
+          <div class="modesw center"><button data-act="avmode" data-m="chibi" class="${D.mode === 'chibi' ? 'on' : ''}">🧒 Chibi</button><button data-act="avmode" data-m="emoji" class="${D.mode === 'emoji' ? 'on' : ''}">🐾 ${L('Watak haiwan', 'Animal')}</button></div>
+          <div class="actions-row center"><button class="btn primary big" data-act="avsave">💾 ${L('Simpan', 'Save')}</button>${D.mode === 'chibi' ? `<button class="btn" data-act="avrand">🎲 ${L('Rawak', 'Random')}</button>` : ''}</div>
+          ${D.mode === 'chibi' ? `<form id="avAi" class="avai"><b>🤖 ${L('Minta AI reka chibi', 'Ask AI to design a chibi')}</b>
+            <textarea name="d" maxlength="160" rows="2" placeholder="${L('Contoh: budak perempuan bertudung ungu, suka angkasa, ceria', 'e.g. a cheerful girl with a purple hijab who loves space')}"></textarea>
+            <button class="btn sm primary" type="submit">✨ ${L('Reka untuk saya', 'Design it for me')}</button><small class="fine">🔒 ${L('Jangan tulis nama sebenar. Tiada gambar dimuat naik — AI hanya pilih bahagian chibi.', 'Don\'t write real names. No photos are uploaded — the AI only picks chibi parts.')}</small><div class="err" id="avErr"></div></form>` : ''}
+        </div>
+        <div class="card avtools">
+          ${D.mode === 'chibi' ? `<div class="modesw avtabs">${Object.entries(chibiTabs).map(([k, l]) => `<a href="#/avatar?tab=${k}" class="${tab === k ? 'on' : ''}">${l}</a>`).join('')}</div><div class="avpanel">${chibiPanel[tab] || chibiPanel.wajah}</div>`
+          : `<h4>${L('Pilih watak', 'Choose a character')}</h4><div class="avgrid">${AVS.map((e) => `<button data-act="avemoji" data-e="${e}" class="${D.e === e ? 'on' : ''}">${e}</button>`).join('')}${AVS_LOCK.map(([e, n]) => lv >= n ? `<button data-act="avemoji" data-e="${e}" class="${D.e === e ? 'on' : ''}">${e}</button>` : `<button class="lock" disabled>${e}<small>🔒T${n}</small></button>`).join('')}</div>
+             <h4>${L('Warna latar', 'Background')}</h4><div class="avsw">${AVBG.map((c) => `<button data-act="avbg" data-bg="${c}" style="background:${c}" class="${D.bg === c ? 'on' : ''}" aria-label="${c}"></button>`).join('')}</div>`}
+          <h4>🖼️ ${L('Bingkai keaktifan', 'Activity frame')} ${PREM() ? '' : '<span class="lockchip">⭐ Premium</span>'}</h4>
+          <p class="fine">${L('Mata keaktifan anda', 'Your activity points')}: <b>${act}</b> — ${L('naik dengan XP, hari berturut-turut, ujian dan pelekat.', 'grows with XP, day streaks, tests and stickers.')}</p>
+          <div class="frames">${A.FRAMES.map((f) => { const ok = unl.includes(f.id); return `<button class="frm ${D.frame === f.id ? 'on' : ''}" ${ok && PREM() ? '' : 'disabled'} data-act="avframe" data-f="${f.id}"><span class="av md fr fr-${f.id}" style="background:#fff">${D.mode === 'chibi' ? '🙂' : esc(D.e)}</span><b style="color:${f.c}">${L(f.ms, f.en)}</b><small>${ok ? (PREM() ? (D.frame === f.id ? '✅ ' + L('Dipakai', 'On') : L('Pakai', 'Use')) : '🔒 Premium') : `${Math.min(act, f.need)}/${f.need}`}</small>${ok ? '' : `<i style="width:${Math.min(100, Math.round((act / f.need) * 100))}%"></i>`}</button>`; }).join('')}
+            ${D.frame ? `<button class="frm" data-act="avframe" data-f="">✖<b>${L('Tiada', 'None')}</b></button>` : ''}</div>
+          ${PREM() ? '' : `<a class="btn sm" href="#/premium">⭐ ${L('Naik taraf untuk pakai bingkai', 'Upgrade to wear frames')}</a>`}
+        </div>
+      </div>`, '#/profil');
+  }
+
 
   // ---------------- sticker rewards ----------------
   const revealQ = [];
@@ -398,6 +448,7 @@
         <div class="langsw" role="group" aria-label="Bahasa / Language"><button data-act="lang" data-l="ms" class="${en ? '' : 'on'}">BM</button><button data-act="lang" data-l="en" class="${en ? 'on' : ''}">EN</button></div>
         <button class="pill fbpill" data-act="feedback" title="${L('Maklum balas / lapor masalah', 'Feedback / report a problem')}">💬<span> ${L('Maklum balas', 'Feedback')}</span></button>
         ${Sync.enabled ? `<a class="pill planpill ${PREM() ? 'on' : ''}" href="#/premium" title="${L('Pelan', 'Plan')}">${PREM() ? '⭐' : '🆓'}<span> ${PREM() ? 'Premium' : L('Percuma', 'Free')}</span></a>` : ''}
+        <a class="pill avpill" href="#/profil" title="${L('Profil', 'Profile')}">${avHtml(p, 'sm')}</a>
         <span class="pill" title="XP">⭐ ${p.xp}</span>
         <span class="pill" title="${L('Hari berturut-turut', 'Day streak')}">🔥 ${p.streak.count || 0}</span>
         ${canInstall() ? `<button class="pill install" data-act="install">⬇ ${L('Pasang app', 'Install app')}</button>` : ''}
@@ -522,7 +573,7 @@
       <h1>${ROLE() === 'teacher' ? L('Profil Guru', 'Teacher Profile') : ROLE() === 'student' ? L('Profil Saya', 'My Profile') : L('Pilih Anak', 'Choose a Child')}</h1>
       <p class="sub">☁️ ${esc(Sync.user ? Sync.user.email : '')} · ${roleName(ROLE())} · <span class="planchip ${PREM() ? 'on' : ''}">${planLabel()}</span></p>
       ${ROLE() === 'parent' ? `<p class="fine">${kids.length}/5 ${L('anak', 'children')}</p>` : ''}
-      ${S.kidsLoading ? `<p class="fine">${L('Memuatkan…', 'Loading…')}</p>` : kids.length ? `<div class="kids">${kids.map((k) => `<div class="kidwrap"><button class="kid" data-act="pickkid" data-id="${esc(k.id)}"><b>${esc(k.name)}</b><span>${T(k.tahun)} · ⭐ ${k.xp || 0}</span></button><button class="kiddel" data-act="delkid" data-id="${esc(k.id)}" title="${L('Padam murid', 'Delete pupil')}" aria-label="${L('Padam', 'Delete')} ${esc(k.name)}">🗑️</button></div>`).join('')}</div>` : `<p class="fine">${L('Belum ada murid dalam akaun ini. Tambah anak anda di bawah.', 'No pupils in this account yet. Add your child below.')}</p>`}
+      ${S.kidsLoading ? `<p class="fine">${L('Memuatkan…', 'Loading…')}</p>` : kids.length ? `<div class="kids">${kids.map((k) => `<div class="kidwrap"><button class="kid" data-act="pickkid" data-id="${esc(k.id)}">${avHtml(k, 'md')}<b>${esc(k.name)}</b><span>${T(k.tahun)} · ⭐ ${k.xp || 0}</span></button><button class="kiddel" data-act="delkid" data-id="${esc(k.id)}" title="${L('Padam murid', 'Delete pupil')}" aria-label="${L('Padam', 'Delete')} ${esc(k.name)}">🗑️</button></div>`).join('')}</div>` : `<p class="fine">${L('Belum ada murid dalam akaun ini. Tambah anak anda di bawah.', 'No pupils in this account yet. Add your child below.')}</p>`}
       ${kids.length >= Sync.profileLimit() ? '' : `<details class="linkbox" ${kids.length ? '' : 'open'}><summary>➕ ${ROLE() === 'parent' ? L('Tambah anak', 'Add a child') : L('Buat profil', 'Create profile')}</summary>
         <form id="childForm" autocomplete="off">
           <label>${L('Nama murid', 'Pupil\'s name')}<input name="name" required maxlength="40"></label>
@@ -561,7 +612,7 @@
     const greet = h < 12 ? L('Selamat pagi', 'Good morning') : h < 19 ? L('Selamat petang', 'Good afternoon') : L('Selamat malam', 'Good evening');
     return shell(`
       <section class="hello">
-        <div><h2>${greet}, ${esc(S.p.name || L('kawan', 'friend'))}! 👋</h2>
+        <div><h2><a href="#/profil" class="hello-av" title="${L('Tukar gambar profil', 'Change profile picture')}">${avHtml(S.p, 'md')}</a>${greet}, ${esc(S.p.name || L('kawan', 'friend'))}! 👋</h2>
         <p>${L('Tahap', 'Level')} ${level(S.p.xp)} · ${L(`${done}/${units.length} topik Tahun ${t} sudah dicuba`, `${done}/${units.length} Year ${t} topics tried`)}${lastTest ? ` · ${L('Ujian terakhir', 'Last test')}: <b>${pct(lastTest.score, lastTest.n)}%</b>` : ''}</p></div>
         <div class="hello-actions">
           ${ROLE() === 'teacher' ? `<a class="btn primary" href="#/kelas">🏫 ${L('Kelas Saya', 'My Class')}</a><a class="btn live-btn" href="#/live">⚡ ${L('Permainan Kelas Langsung', 'Live Class Games')}${lockTag(PREM())}</a>` : `<a class="btn live-btn" href="#/sertai">⚡ ${L('Sertai permainan kelas', 'Join a class game')}</a>`}
@@ -754,7 +805,7 @@
       ${(S.clsReq || []).length ? `<div class="card"><h3>📨 ${L('Permintaan menyertai', 'Join requests')} (${S.clsReq.length})</h3>${S.clsReq.map((r) => `<div class="reqrow"><span><b>${esc(r.name || '-')}</b> <small>${esc(r.email || '')}</small></span><span><button class="btn sm primary" data-act="clsok" data-id="${esc(r.id)}">✅ ${L('Terima', 'Accept')}</button> <button class="btn sm" data-act="clsno" data-id="${esc(r.id)}">✖</button></span></div>`).join('')}</div>` : ''}
       <div class="card"><h3>👩‍🎓 ${L('Senarai murid', 'Student list')}</h3>
         ${n ? `<div class="scroll"><table class="ntable cls-t"><tr><th>${L('Nama', 'Name')}</th><th>${L('Tahun', 'Year')}</th><th>XP</th><th>${L('Purata terbaik', 'Avg best')}</th><th>${L('Ujian', 'Tests')}</th><th>${L('Aktif', 'Active')}</th><th></th></tr>
-          ${c.students.map((sid) => { const m = M[sid], inf = (c.info || {})[sid] || {}; return `<tr><td><b>${esc((m && m.name) || inf.name || '-')}</b><br><small>${esc(inf.email || '')}</small></td><td>${m ? m.tahun : '–'}</td><td>${m ? m.xp : '–'}</td><td>${avg(m)}</td><td>${m && m.tests && m.tests.length ? m.tests.map((t) => t.s + '%').slice(0, 3).join(', ') : '–'}</td><td>${ago(m && m.updatedAt)}</td><td><button class="btn sm danger" data-act="clsrm" data-id="${esc(sid)}" title="${L('Keluarkan', 'Remove')}">✖</button></td></tr>`; }).join('')}</table></div>
+          ${c.students.map((sid) => { const m = M[sid], inf = (c.info || {})[sid] || {}; return `<tr><td><div class="stuname">${avHtml({ id: sid, avatar: m && m.av, frameShow: m && m.fr }, 'sm', true)}<span><b>${esc((m && m.name) || inf.name || '-')}</b><br><small>${esc(inf.email || '')}</small></span></div></td><td>${m ? m.tahun : '–'}</td><td>${m ? m.xp : '–'}</td><td>${avg(m)}</td><td>${m && m.tests && m.tests.length ? m.tests.map((t) => t.s + '%').slice(0, 3).join(', ') : '–'}</td><td>${ago(m && m.updatedAt)}</td><td><button class="btn sm danger" data-act="clsrm" data-id="${esc(sid)}" title="${L('Keluarkan', 'Remove')}">✖</button></td></tr>`; }).join('')}</table></div>
           <p class="fine">${L('Data dikemas kini apabila murid menggunakan app.', 'Data updates when students use the app.')} <a href="#" data-act="clsreload">🔄 ${L('Muat semula', 'Refresh')}</a></p>`
           : `<p class="fine">${L('Belum ada murid. Tambah melalui e-mel atau kongsi kod kelas.', 'No students yet. Add by email or share the class code.')}</p>`}</div>`, '#/kelas');
   }
@@ -1275,11 +1326,28 @@
   function printCert(t) { const h = certHTML(t); if (h) doPrint(h, `${L('Sijil', 'Certificate')} ${S.p.name} ${T(t)}`); }
 
   // ----- sticker album -----
-  function viewAlbum() {
+  const albumTabs = (k) => `<div class="modesw albtabs"><a href="#/album" class="${k === 'pelekat' ? 'on' : ''}">🐾 ${L('Pelekat', 'Stickers')}</a><a href="#/album?k=koleksi" class="${k === 'koleksi' ? 'on' : ''}">🎒 ${L('Koleksi watak & bingkai', 'Characters & frames')}</a></div>`;
+  function viewCollection() {
+    const A = window.AVATAR, p = S.p, lv = level(p.xp || 0), act = A.activity(p);
+    const parts = Object.entries(A.PART_LOCK).map(([k, n]) => { const [cat, j] = k.split(':'); return { cat, j: +j, n, name: L(A.PARTS[cat][j][0], A.PARTS[cat][j][1]) }; });
+    const prev = (cat, j) => { const c = { ...A.DEF, [cat]: j }; if (cat === 'acc') c.hair = 0; return A.chibiSVG(c, 74); };
+    const total = AVS.length + AVS_LOCK.length + parts.length + A.FRAMES.length;
+    const have = AVS.length + AVS_LOCK.filter(([, n]) => lv >= n).length + parts.filter((x) => lv >= x.n).length + A.frameUnlocked(p).length;
+    return `<div class="albumbar"><div class="ab-big">${have}<small>/${total}</small></div><div class="ab-track"><i style="width:${pct(have, total)}%"></i></div><div class="ab-r"><span>⭐ ${L('Tahap', 'Level')} ${lv}</span><span>⚡ ${L('Keaktifan', 'Activity')} ${act}</span><a class="btn sm primary" href="#/avatar">🎨 ${L('Reka gambar profil', 'Make profile picture')}</a></div></div>
+      <h3>🖼️ ${L('Bingkai keaktifan', 'Activity frames')} ${PREM() ? '' : '<span class="lockchip">⭐ Premium</span>'}</h3>
+      <div class="coll frames">${A.FRAMES.map((f) => { const ok = act >= f.need; return `<div class="frm ${ok ? '' : 'locked'}"><span class="av lg fr fr-${f.id}" style="background:#fff">${avOf(p).chibi ? A.chibiSVG(avOf(p).chibi) : esc(avOf(p).e)}</span><b style="color:${f.c}">${L(f.ms, f.en)}</b><small>${ok ? '✅ ' + L('Dibuka', 'Unlocked') : `${act}/${f.need}`}</small>${ok ? '' : `<i style="width:${Math.min(100, Math.round((act / f.need) * 100))}%"></i>`}</div>`; }).join('')}</div>
+      <h3>🧒 ${L('Item chibi istimewa', 'Special chibi items')}</h3>
+      <div class="coll">${parts.map((x) => `<div class="citem ${lv >= x.n ? '' : 'locked'}">${prev(x.cat, x.j)}<b>${esc(x.name)}</b><small>${lv >= x.n ? '✅' : '🔒 ' + L('Tahap', 'Level') + ' ' + x.n}</small></div>`).join('')}</div>
+      <h3>🐾 ${L('Watak haiwan', 'Animal characters')}</h3>
+      <div class="coll emo">${AVS.map((e) => `<div class="citem"><span class="av lg" style="background:#f3f0ff">${e}</span></div>`).join('')}${AVS_LOCK.map(([e, n]) => `<div class="citem ${lv >= n ? '' : 'locked'}"><span class="av lg" style="background:#fff3b0">${e}</span><small>${lv >= n ? '✅' : '🔒 T' + n}</small></div>`).join('')}</div>`;
+  }
+  function viewAlbum(params) {
+    if (params && params.get('k') === 'koleksi' && window.AVATAR) return shell(`<h2 class="page-t">🎒 ${L('Koleksi Saya', 'My Collection')}</h2>${albumTabs('koleksi')}${viewCollection()}`, '#/album');
     const mine = S.p.stickers || {}, all = STICKERS.list, got = all.filter((x) => mine[x.id]).length;
     const byR = [1, 2, 3, 4].map((r) => { const l = all.filter((x) => x.r === r); return [r, l.filter((x) => mine[x.id]).length, l.length]; });
     return shell(`
       <h2 class="page-t">🐾 ${L('Album Pelekat Haiwan', 'Animal Sticker Album')}</h2>
+      ${albumTabs('pelekat')}
       <p class="lead">${L('Kumpul semua pelekat! Dapatkan pelekat apabila <b>lulus latihan (80%+)</b>, <b>lulus ujian (70%+)</b>, buat <b>rekod permainan</b> atau datang belajar <b>setiap hari</b>. Ketik pelekat untuk dengar bunyinya 🔊', 'Collect them all! Win stickers when you <b>pass a practice (80%+)</b>, <b>pass a test (70%+)</b>, set a <b>game record</b> or come back to learn <b>every day</b>. Tap a sticker to hear it 🔊')}</p>
       <div class="albumbar"><div class="ab-big">${got}<small>/${all.length}</small></div><div class="ab-track"><i style="width:${pct(got, all.length)}%"></i></div>
         <div class="ab-r">${byR.map(([r, g, n]) => `<span style="--rc:${STICKERS.RARITY[r][2]}">${'★'.repeat(r)} ${L(STICKERS.RARITY[r][0], STICKERS.RARITY[r][1])} ${g}/${n}</span>`).join('')}</div></div>
@@ -1326,7 +1394,7 @@
       <h2 class="page-t">👤 ${L('Profil & Tetapan', 'Profile & Settings')}</h2>
       <div class="grid2">
         <form class="card" id="profForm">
-          <h3>${L('Maklumat murid', 'Pupil details')}</h3>
+          <div class="profav"><button type="button" class="avbtn" data-act="avatar" title="${L('Tukar gambar profil', 'Change profile picture')}">${avHtml(p, 'xl')}<span>✏️</span></button><div><h3>${L('Maklumat murid', 'Pupil details')}</h3><button type="button" class="btn sm" data-act="avatar">🖼️ ${L('Tukar gambar profil', 'Change picture')}</button></div></div>
           <label>${L('Nama', 'Name')}<input name="name" value="${esc(p.name)}" maxlength="40"></label>
           ${dobPicker(p.dob || '', false)}
           <label>${L('Tahun', 'Year')}<select name="tahun"><option value="auto" ${p.tahunAuto !== false ? 'selected' : ''}>${L('Automatik', 'Automatic')} (${p.dob ? T(tahunFromDob(p.dob)) : '—'})</option>${[1, 2, 3, 4, 5, 6].map((t) => `<option ${p.tahunAuto === false && t === p.tahun ? 'selected' : ''} value="${t}">${T(t)}</option>`).join('')}</select></label>
@@ -1458,7 +1526,8 @@
         else if (parts[1] === 'hasil') html = viewTestResult();
         else html = viewTestSetup(params);
         break;
-      case 'album': html = viewAlbum(); break;
+      case 'album': html = viewAlbum(params); break;
+      case 'avatar': html = window.AVATAR ? viewAvatarMaker(params) : viewProfile(); break;
       case 'sijil': html = locked ? viewPremium(locked) : viewCerts(); break;
       case 'kelas': html = locked ? viewPremium(locked) : viewClass(); break;
       case 'admin': html = viewAdmin(params); break;
@@ -1558,6 +1627,19 @@
       const fb = $('.feedback'); fb && fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
     if (f.id === 'testSubj') { saveSubj(); const Tt = S.test; if (Tt.i < Tt.n - 1) { Tt.i++; render(); startTimer(); } else submitTest(false); }
+    if (f.id === 'avAi') {
+      const er = $('#avErr'), btn = f.querySelector('button[type=submit]'), txt = (d.d || '').trim(); er.textContent = '';
+      if (txt.length < 4) { er.textContent = L('Terangkan watak anda dahulu.', 'Describe your character first.'); return; }
+      const A = AVATAR, lv = level(S.p.xp || 0), list = (k) => A.PARTS[k].map((x, j) => `${j}=${x[1]}${A.PART_LOCK[k + ':' + j] > lv ? '(locked)' : ''}`).join(', ');
+      btn.disabled = true; btn.textContent = '🤖 ' + L('AI sedang mereka…', 'AI is designing…');
+      const prompt = `Design a cute chibi avatar for a Malaysian primary-school child from this description (may be Malay or English): "${txt.replace(/"/g, "'")}". Choose option numbers only. Never choose an option marked (locked). Options — skin 0-5 light to dark; hair: ${list('hair')}; hairC (hair or hijab colour): 0=black,1=brown,2=ginger,3=blonde,4=grey,5=pink,6=blue,7=white,8=green,9=purple; eyes: ${list('eyes')}; mouth: ${list('mouth')}; outfit: ${list('outfit')}; outC: 0=red,1=orange,2=yellow,3=green,4=sky blue,5=blue,6=purple,7=pink,8=white,9=navy; acc: ${list('acc')}; bg 0-8: pink,peach,yellow,mint,sky,lilac,violet,grey,night; blush 0/1. If a hijab/tudung is mentioned use hair=5. Reply JSON only: {"skin":n,"hair":n,"hairC":n,"eyes":n,"mouth":n,"outfit":n,"outC":n,"acc":n,"bg":n,"blush":n,"say_ms":"one short fun sentence in Malay about the character"}`;
+      const j = await Sync.aiText(prompt, true);
+      btn.disabled = false; btn.textContent = '✨ ' + L('Reka untuk saya', 'Design it for me');
+      if (!j || typeof j !== 'object') { er.innerHTML = L('AI belum tersedia (admin perlu hidupkan Firebase AI Logic). Cuba 🎲 Rawak dahulu.', 'AI is not available yet (the admin must enable Firebase AI Logic). Try 🎲 Random for now.'); return; }
+      const c = {}; ['skin', 'hair', 'hairC', 'eyes', 'mouth', 'outfit', 'outC', 'acc', 'bg', 'blush'].forEach((k) => { const v = Math.max(0, Math.floor(+j[k] || 0)); c[k] = A.PART_LOCK[`${k}:${v}`] > lv ? 0 : v; });
+      S.avD.c = { ...A.DEF, ...c }; rerenderKeepScroll(); toast('🤖 ' + esc(j.say_ms || L('Siap! Tukar apa-apa yang anda suka.', 'Done! Change anything you like.')));
+      return;
+    }
     if (f.id === 'rcptForm') {
       const er = $('#rcptErr'), btn = f.querySelector('button[type=submit]'), file = f.file.files[0]; er.textContent = '';
       if (!file) { er.textContent = L('Pilih gambar resit dahulu.', 'Choose the receipt picture first.'); return; }
@@ -1698,6 +1780,16 @@
     if (a === 'feedback') { openFeedback(); return; }
     if (a === 'lite') { const on = b.checked; document.documentElement.classList.toggle('lite', on); try { localStorage.setItem('mm_lite', on ? '1' : '0'); } catch (e) { /* */ } toast(on ? L('⚡ Mod Lancar dihidupkan', '⚡ Smooth mode on') : L('✨ Mod penuh', '✨ Full effects')); return; }
     if (a === 'admrole') { S.admRole = b.dataset.r; rerenderKeepScroll(); return; }
+    if (a === 'avatar') { openAvatar(); return; }
+    if (a === 'avmode') { S.avD.mode = b.dataset.m; rerenderKeepScroll(); return; }
+    if (a === 'avpart') { S.avD.c[b.dataset.k] = +b.dataset.v; window.SFX && SFX.pop && SFX.pop(); rerenderKeepScroll(); return; }
+    if (a === 'avblush') { S.avD.c.blush = b.checked ? 1 : 0; rerenderKeepScroll(); return; }
+    if (a === 'avemoji') { S.avD.e = b.dataset.e; window.SFX && SFX.pop && SFX.pop(); rerenderKeepScroll(); return; }
+    if (a === 'avbg') { S.avD.bg = b.dataset.bg; rerenderKeepScroll(); return; }
+    if (a === 'avframe') { S.avD.frame = b.dataset.f; rerenderKeepScroll(); return; }
+    if (a === 'avrand') { const A = AVATAR, lv = level(S.p.xp || 0), r = (n) => Math.floor(Math.random() * n), pick = (k, n) => { let v; do { v = r(n); } while (A.PART_LOCK[`${k}:${v}`] > lv); return v; };
+      S.avD.c = { skin: r(A.SKIN.length), hair: pick('hair', A.PARTS.hair.length), hairC: r(A.HAIRC.length), eyes: pick('eyes', A.PARTS.eyes.length), mouth: r(A.PARTS.mouth.length), outfit: pick('outfit', A.PARTS.outfit.length), outC: r(A.OUTC.length), acc: pick('acc', A.PARTS.acc.length), bg: r(A.BG.length), blush: r(2) }; window.SFX && SFX.flip && SFX.flip(); rerenderKeepScroll(); return; }
+    if (a === 'avsave') { const D = S.avD; S.p.avatar = D.mode === 'chibi' ? { chibi: { ...D.c }, bg: 'transparent' } : { e: D.e, bg: D.bg }; S.p.frame = PREM() ? D.frame : (S.p.frame || ''); Store.put(S.p); confetti(); toast('✨ ' + L('Gambar profil disimpan!', 'Profile picture saved!')); go('#/profil'); return; }
     if (a === 'pickpkg') { S.pkg = b.value; rerenderKeepScroll(); return; }
     if (a === 'admok') { const r = (S.adm.reqs || []).find((x) => x.id === b.dataset.id); if (!r) return; if (!(await ask(L(`Luluskan <b>${esc(pkgName(r.pkg))}</b> (${money(r.amount || 0)}) untuk ${esc(r.email || '')}?`, `Approve <b>${esc(pkgName(r.pkg))}</b> (${money(r.amount || 0)}) for ${esc(r.email || '')}?`), L('Luluskan', 'Approve')))) return; try { const u = await Sync.adminApprove(r.id, r); toast('✅ Premium ' + L('hingga', 'until') + ' ' + fmtDate(u)); loadAdmin(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
     if (a === 'admno') { if (!(await ask(L('Tolak resit ini? Premium sementara pengguna akan tamat.', 'Reject this receipt? The user\'s temporary Premium ends.'), L('Tolak', 'Reject')))) return; try { await Sync.adminReject(b.dataset.id); toast(L('Resit ditolak.', 'Receipt rejected.')); loadAdmin(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }

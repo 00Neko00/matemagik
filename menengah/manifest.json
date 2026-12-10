@@ -1,0 +1,51 @@
+{
+  "name": "MateMagik Menengah — Matematik Tingkatan 1–5",
+  "short_name": "MateMagik T1–5",
+  "description": "Nota, latihan, ujian rawak, KBAT, kertas gaya SPM, makmal dan permainan Matematik KSSM Tingkatan 1–5.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#f5f7ff",
+  "theme_color": "#5b4bff",
+  "lang": "ms",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ],
+  "id": "./",
+  "scope": "./",
+  "orientation": "any",
+  "categories": [
+    "education"
+  ],
+  "shortcuts": [
+    {
+      "name": "Cabaran Harian",
+      "url": "./index.html#/harian"
+    },
+    {
+      "name": "Kertas SPM",
+      "url": "./index.html#/spm"
+    }
+  ]
+}

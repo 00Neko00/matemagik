@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">MateMagik T1–5</string>
+    <string name="title_activity_main">MateMagik Menengah</string>
+    <string name="package_name">com.matemagik.menengah</string>
+    <string name="custom_url_scheme">com.matemagik.menengah</string>
+</resources>

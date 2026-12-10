@@ -204,6 +204,8 @@
   // ---------------- layout ----------------
   function shell(inner, active = '') {
     const p = S.p, en = window.LANG() === 'en', mon = HAS_SYNC() && (ROLE() === 'teacher' || (p && p.kind === 'parent')) ? [[(CFG.primaryUrl || '../rendah/') + '#/pantau', '📊', L('Pantau', 'Monitor')]] : [];
+    // admin: the same Admin page as Tahun 1–6 (one account list, one Perintis record for both apps)
+    if (HAS_SYNC() && Sync.isAdmin()) mon.push([(CFG.primaryUrl || '../rendah/') + '#/admin', '🛠️', 'Admin']);
     const nav = [['#/', '🏠', L('Utama', 'Home')], ['#/spm', '🎓', 'SPM'], ['#/ujian', '📝', L('Ujian', 'Tests')], ['#/makmal', '🧪', L('Makmal', 'Labs')], ['#/main', '🎮', L('Main', 'Games')], ['#/album', '🃏', L('Album', 'Album')], ['#/laporan', '📈', L('Laporan', 'Report')], ['#/cetak', '🖨️', L('Cetak', 'Print')], ['#/profil', '👤', L('Profil', 'Profile')], ...mon];
     const navB = nav.filter((n) => !['#/cetak', '#/makmal', '#/album'].includes(n[0]));
     return `<header class="top"><a class="brand" href="#/"><span class="logo">∑</span><span>${esc(APP)}</span></a>
@@ -426,7 +428,7 @@
         if (S.pilot === undefined && sync) { S.pilot = null; Sync.pilotInfo().then((x) => { S.pilot = x; if (!Sync.user && (S.authTab === 'up')) render(); }); }
         const P = S.pilot;
         auth = `<form id="authForm" autocomplete="on" data-mode="up">
-          ${P && P.open && P.count < P.max ? `<div class="pilotbar">🎉 ${L(`<b>Program Perintis:</b> ${P.max - P.count} daripada ${P.max} tempat lagi — Premium percuma!`, `<b>Pilot programme:</b> ${P.max - P.count} of ${P.max} places left — free Premium!`)}</div>` : ''}
+          ${Sync.pilotLeft(P, r) > 0 ? `<div class="pilotbar">🎉 ${L(`<b>Program Perintis:</b> ${Sync.pilotLeft(P, r)} tempat lagi untuk ${roleName(r)} — Premium percuma!${P.until ? ` (hingga ${new Date(P.until).toLocaleDateString('ms-MY')})` : ''}`, `<b>Pilot programme:</b> ${Sync.pilotLeft(P, r)} places left for ${roleName(r)} — free Premium!${P.until ? ` (until ${new Date(P.until).toLocaleDateString('en-GB')})` : ''}`)}</div>` : ''}
           ${S.linking ? '' : `<div class="formsec">1 · ${L('Saya seorang…', 'I am a…')}</div>
           <div class="rolepick">${[['parent', '👨‍👩‍👧', L('Ibu bapa', 'Parent'), L('hingga 5 anak', 'up to 5 children')], ['student', '🎒', L('Murid', 'Student'), L('akaun sendiri', 'own account')], ['teacher', '👩‍🏫', L('Guru', 'Teacher'), L('kelas 30 murid', 'class of 30')]].map(([k, i, l, d]) => `<label class="${r === k ? 'on' : ''}"><input type="radio" name="role" value="${k}" data-act="signrole" ${r === k ? 'checked' : ''}><span class="rp-i">${i}</span><b>${l}</b><small>${d}</small></label>`).join('')}</div>`}
           ${!S.linking && r === 'parent' ? `<div class="whopick"><span>${L('Saya:', 'I am:')}</span>${[['ayah', '👨', L('Ayah', 'Dad')], ['ibu', '👩', L('Ibu', 'Mum')]].map(([k, i, l]) => `<label><input type="radio" name="ptype" value="${k}"><span>${i} ${l}</span></label>`).join('')}</div>` : ''}
@@ -869,6 +871,7 @@
     if (!HAS_SYNC() || !S.p.owner || !Sync.user) return '';
     const pl = Sync.plan || {};
     return `<div class="plancard ${pl.premium ? 'on' : ''}"><div><small>${L('Pelan', 'Plan')} · ${roleName(ROLE())}</small><b>${pl.premium ? '⭐ ' : ''}${planLabel()}</b>${pl.until ? `<small>${L('hingga', 'until')} ${fmtDate(pl.until)}</small>` : ''}</div><a class="btn sm ${pl.premium ? '' : 'primary'}" href="#/premium">${pl.premium ? L('Lihat', 'View') : L('Naik taraf', 'Upgrade')}</a></div>
+      ${Sync.isAdmin() ? `<div class="actions-row"><a class="btn primary" href="${esc((CFG.primaryUrl || '../rendah/') + '#/admin?t=pilot')}">🛠️ Admin · ${L('Pengguna & Perintis', 'Users & Pilot')}</a></div>` : ''}
       ${ROLE() === 'teacher' ? `<div class="actions-row"><a class="btn live-btn" href="#/live">⚡ ${L('Kuiz Langsung Kelas', 'Live Class Quiz')}</a><a class="btn" href="${esc((CFG.primaryUrl || '../') + 'index.html#/kelas')}">🏫 ${L('Kelas Saya', 'My Class')}</a></div>` : ''}`;
   }
   // ---------- Live class quiz: questions from Form 1–5 chapters; the shared host screen (Tahun 1–6 app) runs the game ----------

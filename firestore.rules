@@ -20,12 +20,17 @@ service cloud.firestore {
     function limitFor(role) { return role == 'parent' ? 7 : 1; }
     function pilotPath() { return /databases/$(db)/documents/meta/pilot; }
     // a new user may mark themselves "pilot" only while taking one free slot in the same transaction
-    function pilotClaimOk() {
+    // a role's own pilot counter / limit (missing = 30)
+    function pRole(d, role) { return d.get('roles', {}).get(role, {'n': 0, 'max': 30}); } // default 30 per role
+    function pilotClaimOk(role) {
       return !exists(pilotPath())
         ? getAfter(pilotPath()).data.count == 1
         : (get(pilotPath()).data.get('open', true) == true
            && get(pilotPath()).data.count < get(pilotPath()).data.get('max', 10)
-           && getAfter(pilotPath()).data.count == get(pilotPath()).data.count + 1);
+           && (get(pilotPath()).data.get('until', null) == null || get(pilotPath()).data.until > request.time.toMillis())
+           && pRole(get(pilotPath()).data, role).n < pRole(get(pilotPath()).data, role).max
+           && getAfter(pilotPath()).data.count == get(pilotPath()).data.count + 1
+           && pRole(getAfter(pilotPath()).data, role).n == pRole(get(pilotPath()).data, role).n + 1);
     }
 
     // ---------- live class games (Kuiz Langsung / Serigala Nombor) ----------
@@ -97,8 +102,14 @@ service cloud.firestore {
                         && request.resource.data.count == resource.data.count + 1
                         && request.resource.data.max == resource.data.max
                         && request.resource.data.open == resource.data.open
+                        && request.resource.data.get('until', null) == resource.data.get('until', null)
                         && !exists(/databases/$(db)/documents/users/$(request.auth.uid))
-                        && getAfter(/databases/$(db)/documents/users/$(request.auth.uid)).data.pilot == true);
+                        && getAfter(/databases/$(db)/documents/users/$(request.auth.uid)).data.pilot == true
+                        // only the new user's own role counter goes up by one; role limits stay the same
+                        && request.resource.data.get('roles', {}).diff(resource.data.get('roles', {})).affectedKeys()
+                             .hasOnly([getAfter(/databases/$(db)/documents/users/$(request.auth.uid)).data.role])
+                        && pRole(request.resource.data, getAfter(/databases/$(db)/documents/users/$(request.auth.uid)).data.role).max
+                             == pRole(resource.data, getAfter(/databases/$(db)/documents/users/$(request.auth.uid)).data.role).max);
     }
 
     match /users/{uid} {
@@ -108,7 +119,7 @@ service cloud.firestore {
         && request.resource.data.get('plan', 'free') == 'free'
         && request.resource.data.get('planUntil', null) == null
         && request.resource.data.profiles.size() <= limitFor(request.resource.data.role)
-        && (request.resource.data.get('pilot', false) == false || pilotClaimOk());
+        && (request.resource.data.get('pilot', false) == false || pilotClaimOk(request.resource.data.role));
       allow update: if isAdmin() || (signedIn() && me() == uid
         && request.resource.data.role == resource.data.role
         && request.resource.data.profiles.size() <= limitFor(resource.data.role)

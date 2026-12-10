@@ -148,7 +148,13 @@
     isAdmin() { return !!(this.user && this.adminEmails().includes((this.user.email || '').toLowerCase())); },
     udoc(uid) { return this.db.collection('users').doc(uid || this.user.uid); },
     pilotRef() { return this.db.collection('meta').doc('pilot'); },
-    async pilotInfo() { await this.init(); try { const d = await this.pilotRef().get(); const x = d.exists ? d.data() : {}; return { count: x.count || 0, max: x.max || 10, open: x.open !== false }; } catch (e) { return null; } },
+    async pilotInfo() { await this.init(); try { const d = await this.pilotRef().get(); const x = d.exists ? d.data() : {}; this.pilotMeta = x; return { count: x.count || 0, max: x.max || 10, open: x.open !== false, until: x.until || null, roles: x.roles || {} }; } catch (e) { return null; } },
+    /** Pilot places still free for a role: the overall limit, the role's own limit and the end date all count. */
+    pilotLeft(P, role) {
+      if (!P || P.open === false || (P.until && P.until < Date.now())) return 0;
+      const r = (P.roles || {})[role] || {}, all = (P.max || 10) - (P.count || 0);
+      return Math.max(0, Math.min(all, (r.max == null ? 30 : r.max) - (r.n || 0)));
+    },
     /** Load (or, for a brand-new sign-up, create) the account document. Same shape and pilot logic as the Tahun 1–6 app. */
     // one at a time (sign-up and the log-in listener can call it together; parallel runs could lose the e-mail entry)
     ensureAccount(info = {}) {
@@ -177,10 +183,11 @@
           const mk = async () => this.db.runTransaction(async (tx) => {
             const pr = await tx.get(this.pilotRef());
             const pd = pr.exists ? pr.data() : { count: 0, max: 10, open: true };
-            const pilot = !noPilot && pd.open !== false && (pd.count || 0) < (pd.max || 10);
+            const role = info.role || 'student', rr = (pd.roles || {})[role] || { n: 0, max: 30 }; // default: 30 pilot places per role
+            const pilot = !noPilot && this.pilotLeft(pd, role) > 0;
             const doc = { email, role: info.role || 'student', name: info.name || '', school: info.school || '', ...(info.ptype ? { ptype: info.ptype } : {}), profiles: [], plan: 'free', planUntil: null, pilot, createdAt: Date.now(), consentAt: info.consent ? Date.now() : null };
             tx.set(ref, doc);
-            if (pilot) tx.set(this.pilotRef(), { count: (pd.count || 0) + 1, max: pd.max || 10, open: pd.open !== false });
+            if (pilot) tx.set(this.pilotRef(), { ...pd, count: (pd.count || 0) + 1, max: pd.max || 10, open: pd.open !== false, roles: { ...(pd.roles || {}), [role]: { n: (rr.n || 0) + 1, max: rr.max == null ? 30 : rr.max } } });
             this._new = doc;
           });
           try { await mk(); } catch (e1) { console.warn('account with pilot refused, saving without it', e1); noPilot = true; await mk(); this._pilotRefused = true; }
@@ -190,6 +197,7 @@
         }
       } catch (e) { console.warn('account', e); this.acct = (this.acct && !this.acct.offline ? this.acct : null) || { role: info.role || 'student', profiles: [], plan: 'free', pilot: false, offline: true }; }
       await this.loadClasses();
+      if (this.acct && this.acct.pilot) await this.pilotInfo();
       this.computePlan();
       return this.acct;
     },
@@ -202,11 +210,11 @@
       const a = this.acct || {}, now = Date.now();
       let premium = false, source = null;
       if (this.isAdmin()) { premium = true; source = 'admin'; }
-      else if (a.pilot) { premium = true; source = 'pilot'; }
+      else if (a.pilot && !(this.pilotMeta && this.pilotMeta.until && this.pilotMeta.until < now)) { premium = true; source = 'pilot'; }
       else if (a.plan === 'premium' && (!a.planUntil || a.planUntil > now)) { premium = true; source = 'premium'; }
       else if (a.tempUntil && a.tempUntil > now) { premium = true; source = 'temp'; }
       else if (this.classes.some((c) => c.premium)) { premium = true; source = 'class'; }
-      this.plan = { premium, source, role: a.role || 'student', until: source === 'temp' ? a.tempUntil : (a.planUntil || null) };
+      this.plan = { premium, source, role: a.role || 'student', until: source === 'temp' ? a.tempUntil : source === 'pilot' ? ((this.pilotMeta && this.pilotMeta.until) || null) : (a.planUntil || null), pilotEnded: !!(a.pilot && this.pilotMeta && this.pilotMeta.until && this.pilotMeta.until < now) };
       return this.plan;
     },
     profileLimit() { const r = (this.acct && this.acct.role) || 'student'; return r === 'parent' ? 5 : 1; },

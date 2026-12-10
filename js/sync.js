@@ -206,6 +206,37 @@
       return req;
     },
     /** AI reads the receipt (Firebase AI Logic + Gemini). Returns null if AI is not switched on. */
+    // ---- live class games: players join with an anonymous login on a separate app (never touches the main account) ----
+    async liveApp() {
+      await this.init();
+      if (this._live) return this._live;
+      const app = firebase.apps.find((a) => a.name === 'mm-live') || firebase.initializeApp(cfg, 'mm-live');
+      const auth = app.auth(), db = app.firestore();
+      if (window.MM_EMU) { auth.useEmulator('http://127.0.0.1:9099'); db.useEmulator('127.0.0.1', 8089); }
+      await new Promise((res) => { const off = auth.onAuthStateChanged(() => { off(); res(); }); });
+      if (!auth.currentUser) {
+        try { await auth.signInAnonymously(); } catch (e) {
+          throw new Error(/admin-restricted|operation-not-allowed/.test(e.code || '') ? 'Admin perlu hidupkan log masuk "Anonymous" dalam Firebase. / The admin must enable "Anonymous" sign-in in Firebase.' : nice(e).message);
+        }
+      }
+      this._live = { auth, db, uid: auth.currentUser.uid, FV: firebase.firestore.FieldValue };
+      return this._live;
+    },
+    // short text from Gemini (Firebase AI Logic). Never send children's names or emails here.
+    async aiText(prompt, json) {
+      try {
+        const V2 = '13.5.0', base = `https://www.gstatic.com/firebasejs/${V2}`;
+        if (!this._aiT) {
+          const appM = await import(`${base}/firebase-app.js`), aiM = await import(`${base}/firebase-ai.js`);
+          const app = appM.getApps().find((a) => a.name === 'mm-ai') || appM.initializeApp(cfg, 'mm-ai');
+          const ai = aiM.getAI(app, { backend: new aiM.GoogleAIBackend() });
+          this._aiT = aiM.getGenerativeModel(ai, { model: 'gemini-2.5-flash' });
+        }
+        const r = await Promise.race([this._aiT.generateContent(prompt), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 25000))]);
+        const t = r.response.text();
+        return json ? JSON.parse(t.slice(t.indexOf(t.trim()[0] === '[' ? '[' : '{'), Math.max(t.lastIndexOf('}'), t.lastIndexOf(']')) + 1)) : t.trim();
+      } catch (e) { return null; }
+    },
     async aiReadReceipt(dataUrl, expected) {
       try {
         const V2 = '13.5.0', base = `https://www.gstatic.com/firebasejs/${V2}`;

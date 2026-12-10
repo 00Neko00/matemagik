@@ -460,6 +460,7 @@
     const en = window.LANG() === 'en';
     return `<div class="login">
       <div class="login-card">
+        <a class="lv-joinpill" href="#/sertai">⚡ ${L('Ada PIN permainan kelas? Sertai di sini', 'Got a class game PIN? Join here')}</a>
         <div class="langsw center" role="group"><button data-act="lang" data-l="ms" class="${en ? '' : 'on'}">Bahasa Melayu</button><button data-act="lang" data-l="en" class="${en ? 'on' : ''}">English</button></div>
         <div class="hero-mark">✦</div>
         <h1>${esc(CFG.appName || 'MateMagik')}</h1>
@@ -563,7 +564,7 @@
         <div><h2>${greet}, ${esc(S.p.name || L('kawan', 'friend'))}! 👋</h2>
         <p>${L('Tahap', 'Level')} ${level(S.p.xp)} · ${L(`${done}/${units.length} topik Tahun ${t} sudah dicuba`, `${done}/${units.length} Year ${t} topics tried`)}${lastTest ? ` · ${L('Ujian terakhir', 'Last test')}: <b>${pct(lastTest.score, lastTest.n)}%</b>` : ''}</p></div>
         <div class="hello-actions">
-          ${ROLE() === 'teacher' ? `<a class="btn primary" href="#/kelas">🏫 ${L('Kelas Saya', 'My Class')}</a>` : ''}
+          ${ROLE() === 'teacher' ? `<a class="btn primary" href="#/kelas">🏫 ${L('Kelas Saya', 'My Class')}</a><a class="btn live-btn" href="#/live">⚡ ${L('Permainan Kelas Langsung', 'Live Class Games')}${lockTag(PREM())}</a>` : `<a class="btn live-btn" href="#/sertai">⚡ ${L('Sertai permainan kelas', 'Join a class game')}</a>`}
           <a class="btn ${ROLE() === 'teacher' ? '' : 'primary'}" href="#/ujian?t=${t}">📝 ${L('Ujian Rawak', 'Random Test')}${lockTag(PREM())}</a>
           <a class="btn dark" href="#/latihan/${t}/kbat">🧠 ${L('Cabaran KBAT', 'HOTS Challenge')}${lockTag(PREM())}</a>
           <a class="btn game-btn" href="#/main?t=${t}">🎮 ${L('Jom Main!', 'Play!')}</a>
@@ -634,7 +635,7 @@
   }
   function viewPremium(why) {
     const pl = Sync.plan || {}, acct = !!(S.p && S.p.owner), r = ROLE();
-    const msg = { test: L('Ujian Rawak & Ujian Bab', 'Random & Chapter Tests'), kbat: L('Latihan KBAT', 'HOTS practice'), cert: L('Sijil Tamat Tahun', 'Year certificates'), game: L('Semua 20 permainan', 'All 20 games'), print: L('Cetak nota, lembaran kerja & kertas ujian', 'Printing notes, worksheets & test papers'), class: L('Kelas guru', 'Teacher class'), practice: L(`Latihan tanpa had (Percuma: ${FREE().practicePerDay} set sehari)`, `Unlimited practice (Free: ${FREE().practicePerDay} sets a day)`) }[why];
+    const msg = { test: L('Ujian Rawak & Ujian Bab', 'Random & Chapter Tests'), kbat: L('Latihan KBAT', 'HOTS practice'), cert: L('Sijil Tamat Tahun', 'Year certificates'), game: L('Semua 20 permainan', 'All 20 games'), print: L('Cetak nota, lembaran kerja & kertas ujian', 'Printing notes, worksheets & test papers'), class: L('Kelas guru', 'Teacher class'), live: L('Permainan Kelas Langsung (Kuiz & Serigala Nombor)', 'Live Class Games (Quiz & Number Wolf)'), liveteacher: L('Menganjurkan Permainan Kelas Langsung (akaun Guru Premium)', 'Hosting Live Class Games (Premium Teacher account)'), practice: L(`Latihan tanpa had (Percuma: ${FREE().practicePerDay} set sehari)`, `Unlimited practice (Free: ${FREE().practicePerDay} sets a day)`) }[why];
     const rows = [
       [L('Nota, Belajar dengan Momo, Contoh, Sifir', 'Notes, Learn with Momo, Examples, Times tables'), true, true],
       [L('Latihan objektif & subjektif', 'Objective & subjective practice'), L(`${FREE().practicePerDay} set / hari`, `${FREE().practicePerDay} sets / day`), L('Tanpa had', 'Unlimited')],
@@ -644,6 +645,7 @@
       [L('Cetak nota, lembaran kerja, ujian', 'Print notes, worksheets, tests'), false, true],
       [L('Sijil Tamat Tahun', 'Year certificates'), false, true],
       [L('Kelas guru (30 murid) — murid dalam kelas turut dapat Premium', 'Teacher class (30 students) — students in the class get Premium too'), false, true],
+      [L('Guru: anjurkan Kuiz Langsung & Serigala Nombor (murid sertai percuma dengan PIN)', 'Teachers: host Live Quiz & Number Wolf (pupils join free with a PIN)'), false, true],
     ];
     const cell = (v) => (v === true ? '✅' : v === false ? '—' : esc(v));
     return shell(`
@@ -733,7 +735,7 @@
     const avg = (m) => { if (!m || !m.units) return '–'; const v = Object.entries(m.units).filter(([k]) => k.startsWith(m.tahun + '-')).map(([, u]) => u.b); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) + '%' : '–'; };
     const ago = (t) => { if (!t) return '–'; const d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? L('hari ini', 'today') : d === 1 ? L('semalam', 'yesterday') : L(`${d} hari lalu`, `${d} days ago`); };
     return shell(`
-      <h2 class="page-t">🏫 ${L('Kelas Saya', 'My Class')}</h2>
+      <div class="page-th"><h2 class="page-t">🏫 ${L('Kelas Saya', 'My Class')}</h2><a class="btn primary live-btn" href="#/live">⚡ ${L('Permainan Kelas Langsung', 'Live Class Games')}</a></div>
       <div class="grid2">
         <form class="card" id="clsForm"><h3>⚙️ ${L('Tetapan kelas', 'Class settings')}</h3>
           <label>${L('Nama kelas', 'Class name')}<input name="name" value="${esc(c.name)}" maxlength="40" required></label>
@@ -1417,6 +1419,7 @@
     window.GAMES && window.GAMES.stop();
     const pageKey = (S.p ? 'p:' : 'l:') + path + '|' + (S.p ? '' : (S.loginTab || '') + (S.forgotSent ? '+' : ''));
     const enter = () => { if (S.lastPage !== pageKey) { S.lastPage = pageKey; app.classList.remove('pg-enter'); void app.offsetWidth; app.classList.add('pg-enter'); clearTimeout(S.enterT); S.enterT = setTimeout(() => app.classList.remove('pg-enter'), 900); } };
+    if (parts[0] === 'sertai' && window.LIVE) { app.innerHTML = window.LIVE.playerView(params); enter(); return; } // live game: no account needed
     if (!S.p) { app.innerHTML = Sync.user && parts[0] === 'anak' ? viewChildren() : viewLogin(); S.navFresh = false; enter(); return; }
     if (S.p.streak && S.p.streak.last !== today()) { touchStreak(); Store.put(S.p); } // daily gift when the app is opened
     const locked = gate(parts, params);
@@ -1448,6 +1451,7 @@
       case 'sijil': html = locked ? viewPremium(locked) : viewCerts(); break;
       case 'kelas': html = locked ? viewPremium(locked) : viewClass(); break;
       case 'admin': html = viewAdmin(params); break;
+      case 'live': html = !window.LIVE ? viewHome() : window.LIVE.canHost() ? window.LIVE.hostView(params) : viewPremium(ROLE() === 'teacher' ? 'live' : 'liveteacher'); break;
       case 'premium': html = viewPremium(params.get('f') || ''); break;
       case 'main': html = locked ? viewPremium(locked) : parts[1] ? viewGame(parts[1], params) : viewGames(params); break;
       case 'cetak': html = viewPrint(params); break;
@@ -1769,7 +1773,7 @@
     } else if ('serviceWorker' in navigator && location.protocol.startsWith('http')) { navigator.serviceWorker.register('sw.js').catch(() => {}); watchWebUpdate(); setTimeout(checkWebApk, 3000); }
   }
   boot();
-  window.MM = { S, genTest, parseCode, makeCode, checkAns };
+  window.MM = { S, genTest, parseCode, makeCode, checkAns, genOne, unitOf, math, esc, toast, ask, go, shell, confetti, render: () => render() };
 })();
 
 /* Show/hide password: adds a 👁 button to every password box (sign in, sign up, delete account) */

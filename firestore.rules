@@ -23,6 +23,44 @@ service cloud.firestore {
            && getAfter(pilotPath()).data.count == get(pilotPath()).data.count + 1);
     }
 
+    // ---------- live class games (Kuiz Langsung / Serigala Nombor) ----------
+    // Host = a Premium teacher (or admin). Players join with an anonymous login + nickname using the 6-digit PIN.
+    match /live/{pin} {
+      function game() { return get(/databases/$(db)/documents/live/$(pin)).data; }
+      function isHost() { return signedIn() && game().host == me(); }
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && pin.matches('^[0-9]{6}$') && request.resource.data.host == me()
+        && request.resource.data.kind in ['quiz', 'serigala']
+        && (isAdmin() || (userOf(me()).role == 'teacher' && premiumOf(userOf(me()))));
+      allow update, delete: if signedIn() && resource.data.host == me();
+
+      match /players/{uid} {
+        allow read: if signedIn();
+        allow create: if signedIn() && me() == uid && game().state == 'lobby'
+          && request.resource.data.keys().hasOnly(['name', 'score', 'at', 'ok', 'streak', 'status'])
+          && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 16
+          && request.resource.data.score == 0;
+        allow update: if isHost();
+        allow delete: if isHost() || (signedIn() && me() == uid);
+      }
+      // one answer per player per question/phase; the time is the server's own clock
+      match /answers/{aid} {
+        allow create: if signedIn() && aid == me() + '_' + game().i
+          && request.resource.data.uid == me() && request.resource.data.i == game().i
+          && game().state in ['q', 'night', 'vote']
+          && request.resource.data.at == request.time
+          && request.resource.data.keys().hasOnly(['uid', 'i', 'c', 'target', 'at'])
+          && exists(/databases/$(db)/documents/live/$(pin)/players/$(me()));
+        allow read, delete: if isHost();
+      }
+      match /secret/{doc} { allow read, write: if isHost(); }
+      match /roles/{uid} {
+        allow read: if signedIn() && (me() == uid || isHost());
+        allow write: if isHost();
+      }
+    }
+
     match /meta/pilot {
       allow get: if true;
       allow create: if isAdmin() || (signedIn() && request.resource.data.count == 1 && request.resource.data.max == 10

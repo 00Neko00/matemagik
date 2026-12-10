@@ -1,0 +1,493 @@
+/* MateMagik — live class games
+   Kuiz Langsung  : Kahoot-style quiz. Teacher shows the projector screen, students answer on phones with a PIN.
+   Serigala Nombor: kid-safe maths mystery with hidden roles. A correct answer unlocks your power or your vote.
+   The teacher's browser is the "referee": it keeps the answers secret, scores and moves the game on. */
+(function () {
+  const L = (a, b) => window.L(a, b);
+  const $ = (s) => document.querySelector(s);
+  const M = () => window.MM;
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+  const SHAPES = [['▲', 'c0'], ['◆', 'c1'], ['●', 'c2'], ['■', 'c3']];
+  const AV = ['🦊', '🐼', '🐯', '🐸', '🐵', '🦁', '🐨', '🐰', '🐻', '🐧', '🦄', '🐙', '🐢', '🦉', '🐳', '🦖'];
+  const avatar = (uid) => AV[[...String(uid)].reduce((a, c) => a + c.charCodeAt(0), 0) % AV.length];
+  const ROLES = {
+    serigala: { i: '🐺', ms: 'Serigala Nombor', en: 'Number Wolf', team: 'serigala', d: ['Setiap malam, jawab betul untuk pilih seorang penduduk untuk ditidurkan. Jangan sampai kamu ditangkap!', 'Each night, answer correctly to choose a villager to put to sleep. Don\'t get caught!'] },
+    bomoh: { i: '🔮', ms: 'Tok Nujum', en: 'Seer', team: 'kampung', d: ['Setiap malam, jawab betul untuk mengintai seorang pemain — adakah dia Serigala?', 'Each night, answer correctly to peek at one player — are they a Wolf?'] },
+    penjaga: { i: '🛡️', ms: 'Penjaga', en: 'Guardian', team: 'kampung', d: ['Setiap malam, jawab betul untuk melindungi seorang pemain (boleh diri sendiri).', 'Each night, answer correctly to protect one player (you may pick yourself).'] },
+    penduduk: { i: '🧑‍🌾', ms: 'Penduduk', en: 'Villager', team: 'kampung', d: ['Jawab betul untuk kumpul mata pasukan, dan bincang siapa Serigala pada waktu siang!', 'Answer correctly to earn team points, and discuss who the Wolf is during the day!'] },
+  };
+  const roleName = (r) => (ROLES[r] ? ROLES[r].i + ' ' + L(ROLES[r].ms, ROLES[r].en) : '');
+
+  // only simple, safe markup from questions reaches the players' screens
+  const OK_TAGS = /^(b|i|u|em|strong|br|span|sup|sub|small|div|p|table|tr|td|th|tbody|thead|svg|g|path|rect|circle|ellipse|line|polyline|polygon|text|tspan|defs|marker|use|title)$/i;
+  const OK_ATTR = /^(class|viewbox|width|height|x|y|x1|x2|y1|y2|cx|cy|r|rx|ry|d|points|fill|stroke|stroke-width|stroke-dasharray|stroke-linecap|stroke-linejoin|font-size|font-weight|text-anchor|dominant-baseline|transform|opacity|fill-opacity|marker-end|marker-start|style|colspan|rowspan|xmlns|preserveaspectratio|id|refx|refy|markerwidth|markerheight|orient)$/i;
+  function clean(html) {
+    try {
+      const doc = new DOMParser().parseFromString(`<div>${String(html || '')}</div>`, 'text/html');
+      const walk = (el) => { [...el.children].forEach((c) => { if (!OK_TAGS.test(c.tagName)) { c.replaceWith(document.createTextNode(c.textContent)); return; } [...c.attributes].forEach((a) => { if (!OK_ATTR.test(a.name) || /javascript:|url\s*\(|expression/i.test(a.value)) c.removeAttribute(a.name); }); walk(c); }); };
+      const root = doc.body.firstChild; walk(root); return root.innerHTML;
+    } catch (e) { return esc(String(html).replace(/<[^>]+>/g, ' ')); }
+  }
+  function say(txt) {
+    try {
+      if (!('speechSynthesis' in window) || LV.mute) return;
+      const u = new SpeechSynthesisUtterance(String(txt).replace(/<[^>]+>/g, ' ')), en = window.LANG() === 'en', vs = speechSynthesis.getVoices();
+      const v = en ? vs.find((x) => /^en/i.test(x.lang)) : vs.find((x) => /^ms/i.test(x.lang)) || vs.find((x) => /^id/i.test(x.lang));
+      if (v) u.voice = v; u.lang = v ? v.lang : en ? 'en-GB' : 'ms-MY'; u.rate = 0.95; speechSynthesis.cancel(); speechSynthesis.speak(u);
+    } catch (e) { /* */ }
+  }
+  const beep = (k) => { try { window.SFX && window.SFX[k] && window.SFX[k](); } catch (e) { /* */ } };
+
+  const LV = { h: null, p: null, mute: false };
+  const live = () => (window.Sync.db);
+  const gref = (db, pin) => db.collection('live').doc(pin);
+  const isLive = () => /^#\/(live|sertai)/.test(location.hash);
+  function draw() { if (!isLive()) return; const y = window.scrollY; M().render(); window.scrollTo(0, y); }
+  function stopAll(o) { if (!o) return; (o.unsub || []).forEach((f) => { try { f(); } catch (e) { /* */ } }); o.unsub = []; clearInterval(o.tick); }
+
+  // ================= HOST (teacher, projector) =================
+  function hostSetup(params) {
+    const S = M().S, C = window.CURRICULUM, t = +(params.get('t') || (S.lvT) || (S.p && S.p.tahun) || 4);
+    const kind = params.get('k') || S.lvKind || 'quiz';
+    const units = C[t].units;
+    return `<div class="lv-wrap"><div class="lv-head"><a class="btn ghost" href="#/">← ${L('Utama', 'Home')}</a><h2>🎮 ${L('Permainan Kelas Langsung', 'Live Class Games')}</h2></div>
+      <div class="lv-kinds">
+        <a href="#/live?k=quiz&t=${t}" class="lv-kind ${kind === 'quiz' ? 'on' : ''}"><span>⚡</span><b>${L('Kuiz Langsung', 'Live Quiz')}</b><small>${L('Seperti Kahoot: soalan di projektor, murid jawab di telefon. Laju + betul = mata lebih!', 'Like Kahoot: questions on the projector, pupils answer on phones. Fast + correct = more points!')}</small></a>
+        <a href="#/live?k=serigala&t=${t}" class="lv-kind ${kind === 'serigala' ? 'on' : ''}"><span>🐺</span><b>Serigala Nombor</b><small>${L('Misteri matematik! Peranan rahsia — jawab betul untuk guna kuasa & mengundi. Paling sesuai 6–30 pemain.', 'A maths mystery! Secret roles — answer correctly to use powers & vote. Best for 6–30 players.')}</small></a>
+      </div>
+      <form id="lvSetup" class="card lv-form">
+        <input type="hidden" name="kind" value="${kind}">
+        <label>${L('Tahun', 'Year')}<select name="t" onchange="location.hash='#/live?k=${kind}&t='+this.value">${[1, 2, 3, 4, 5, 6].map((y) => `<option value="${y}" ${y === t ? 'selected' : ''}>${L('Tahun', 'Year')} ${y}</option>`).join('')}</select></label>
+        <fieldset class="lv-topics"><legend>${L('Topik', 'Topics')}</legend>${units.map((u) => `<label class="check"><input type="checkbox" name="u" value="${u.id}" checked> ${u.icon} ${esc(u.title)}</label>`).join('')}</fieldset>
+        ${kind === 'quiz' ? `<div class="lv-row"><label>${L('Bilangan soalan', 'Questions')}<select name="n">${[5, 10, 15, 20].map((n) => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label>${L('Masa setiap soalan', 'Time per question')}<select name="dur">${[10, 20, 30, 45, 60].map((n) => `<option value="${n}" ${n === 20 ? 'selected' : ''}>${n} ${L('saat', 'sec')}</option>`).join('')}</select></label></div>`
+        : `<div class="lv-row"><label>${L('Masa menjawab (malam / undi)', 'Answer time (night / vote)')}<select name="dur">${[20, 30, 45, 60].map((n) => `<option value="${n}" ${n === 30 ? 'selected' : ''}>${n} ${L('saat', 'sec')}</option>`).join('')}</select></label></div>
+        <p class="fine">🐺 ${L('Tiada pemain "mati" — yang ditidurkan atau ditangkap masih menjawab untuk mata pasukan. Cikgu bacakan cerita dari skrin.', 'Nobody is "killed" — sleeping or caught players keep answering for team points. The teacher reads the story from the screen.')}</p>`}
+        <button class="btn primary big" type="submit">🚀 ${L('Cipta permainan', 'Create game')}</button><div class="err" id="lvErr"></div>
+      </form>
+      ${S.lvLast ? `<p class="fine center">${L('Permainan terakhir', 'Last game')}: <a href="#/live?pin=${S.lvLast}">PIN ${S.lvLast}</a></p>` : ''}
+      <p class="fine center">📱 ${L('Murid buka', 'Pupils open')} <b>${esc(joinUrl())}</b> ${L('dan masukkan PIN. Tidak perlu akaun.', 'and enter the PIN. No account needed.')}</p></div>`;
+  }
+  const joinUrl = () => ((window.MM_CONFIG && window.MM_CONFIG.siteUrl) || location.origin + location.pathname).replace(/index\.html$/, '').replace(/\/?$/, '/') + '#/sertai';
+
+  async function createGame(f) {
+    const S = M().S, d = Object.fromEntries(new FormData(f)), t = +d.t, kind = d.kind;
+    const ids = [...f.querySelectorAll('input[name=u]:checked')].map((x) => x.value);
+    if (!ids.length) throw new Error(L('Pilih sekurang-kurangnya satu topik.', 'Pick at least one topic.'));
+    const db = live(), Sy = window.Sync;
+    if (!Sy.user) throw new Error(L('Sila log masuk sebagai guru.', 'Please log in as a teacher.'));
+    let pin = '', tries = 0;
+    do { pin = String(100000 + Math.floor(Math.random() * 900000)); tries++; } while ((await gref(db, pin).get().catch(() => ({ exists: false }))).exists && tries < 6);
+    const n = kind === 'quiz' ? +d.n : 0;
+    const qs = kind === 'quiz' ? makeQs(t, ids, n) : [];
+    const game = { host: Sy.user.uid, kind, tahun: t, units: ids, dur: +d.dur || 20, state: 'lobby', i: '', k: -1, n, round: 0, createdAt: Date.now(), lang: window.LANG() };
+    await gref(db, pin).set(game);
+    await gref(db, pin).collection('secret').doc('key').set({ qs, roles: {} });
+    S.lvLast = pin; try { localStorage.setItem('mm_lv_last', pin); } catch (e) { /* */ }
+    location.hash = '#/live?pin=' + pin;
+  }
+  function makeQs(t, ids, n) {
+    const out = [], seen = new Set(); let g = 0;
+    while (out.length < n && g++ < n * 40) {
+      const u = M().unitOf(t, ids[out.length % ids.length]); if (!u) continue;
+      const q = M().genOne(t, u, 'nokbat', false);
+      if (!q.choices || q.choices.length < 2 || q.choices.length > 4) continue;
+      const key = q.q.replace(/<svg[\s\S]*?<\/svg>/g, '') + q.answer; if (seen.has(key)) continue; seen.add(key);
+      out.push({ html: q.q, choices: q.choices.map((c) => M().math(String(c))), ans: q.choices.indexOf(q.answer), topic: q.unitTitle });
+    }
+    return out;
+  }
+
+  function hostOpen(pin) {
+    if (LV.h && LV.h.pin === pin) return;
+    stopAll(LV.h);
+    const db = live(), h = (LV.h = { pin, db, g: null, players: {}, answers: {}, key: null, unsub: [], roles: {} });
+    h.unsub.push(gref(db, pin).onSnapshot((s) => { if (!s.exists) { h.g = { gone: true }; draw(); return; } h.g = s.data(); draw(); hostTick(); }, (e) => { h.err = e.message; draw(); }));
+    h.unsub.push(gref(db, pin).collection('players').onSnapshot((s) => { h.players = {}; s.forEach((d) => (h.players[d.id] = d.data())); updLobby(); }));
+    gref(db, pin).collection('secret').doc('key').get().then((s) => { h.key = s.exists ? s.data() : { qs: [], roles: {} }; draw(); }).catch((e) => { h.err = e.message; draw(); });
+  }
+  function listenAnswers(key) {
+    const h = LV.h; if (h.ansKey === key) return;
+    if (h.ansOff) h.ansOff();
+    h.ansKey = key; h.answers = {};
+    h.ansOff = gref(h.db, h.pin).collection('answers').where('i', '==', key).onSnapshot((s) => { h.answers = {}; s.forEach((d) => (h.answers[d.data().uid] = d.data())); updCount(); });
+    h.unsub.push(() => h.ansOff && h.ansOff());
+  }
+  function updLobby() {
+    const h = LV.h; if (!h || !h.g) return;
+    if (h.g.state === 'lobby') { const el = $('#lvPlayers'); if (el) { el.innerHTML = playerChips(h.players, true); const c = $('#lvPc'); if (c) c.textContent = Object.keys(h.players).length; } else draw(); }
+    else updCount();
+  }
+  const playerChips = (P, kick) => Object.entries(P).sort((a, b) => (a[1].at || 0) - (b[1].at || 0)).map(([id, p]) => `<span class="lv-chip">${avatar(id)} ${esc(p.name)}${kick ? ` <button data-lv="kick" data-id="${esc(id)}" title="${L('Keluarkan', 'Remove')}">✕</button>` : ''}</span>`).join('') || `<p class="fine">${L('Menunggu pemain…', 'Waiting for players…')}</p>`;
+  function activeIds() { const h = LV.h; return Object.keys(h.players); }
+  function awakeIds() { const h = LV.h; return Object.keys(h.players).filter((id) => (h.players[id].status || 'awake') === 'awake'); }
+  function updCount() {
+    const h = LV.h; if (!h || !h.g) return;
+    const el = $('#lvAns'); const total = activeIds().length, got = Object.keys(h.answers).length;
+    if (el) el.textContent = `${got}/${total}`;
+    if (['q', 'night', 'vote'].includes(h.g.state) && total && got >= total && !h.resolving) setTimeout(() => hostResolve(), 600);
+  }
+  function hostTick() {
+    const h = LV.h, g = h.g; clearInterval(h.tick);
+    if (!g || !['q', 'night', 'vote'].includes(g.state)) return;
+    listenAnswers(g.i);
+    const start = h.localStart && h.localKey === g.i ? h.localStart : (h.localStart = Date.now(), h.localKey = g.i, h.localStart);
+    h.tick = setInterval(() => {
+      const left = Math.max(0, Math.ceil(g.dur - (Date.now() - start) / 1000)); const el = $('#lvTime'); if (el) { el.textContent = left; el.classList.toggle('low', left <= 5); }
+      if (left <= 0) { clearInterval(h.tick); hostResolve(); }
+    }, 250);
+  }
+
+  async function hostStart() {
+    const h = LV.h, g = h.g, ids = activeIds();
+    if (!ids.length) return M().toast(L('Belum ada pemain.', 'No players yet.'));
+    if (g.kind === 'quiz') return quizNext();
+    if (ids.length < 4) return M().toast(L('Serigala Nombor perlukan sekurang-kurangnya 4 pemain (paling seronok 6+).', 'Number Wolf needs at least 4 players (best with 6+).'));
+    // deal secret roles
+    const sh = ids.slice().sort(() => Math.random() - 0.5), n = ids.length;
+    const wolves = Math.max(1, Math.round(n / 5)), roles = {};
+    sh.forEach((id, k) => { roles[id] = k < wolves ? 'serigala' : k === wolves ? 'bomoh' : k === wolves + 1 && n >= 6 ? 'penjaga' : 'penduduk'; });
+    const b = h.db.batch(), base = gref(h.db, h.pin);
+    const wolfNames = ids.filter((id) => roles[id] === 'serigala').map((id) => h.players[id].name);
+    ids.forEach((id) => {
+      b.set(base.collection('roles').doc(id), { role: roles[id], mates: roles[id] === 'serigala' ? wolfNames.filter((x) => x !== h.players[id].name) : [], seen: [] });
+      b.update(base.collection('players').doc(id), { status: 'awake', ok: 0 });
+    });
+    b.set(base.collection('secret').doc('key'), { qs: [], roles, pts: { kampung: 0, serigala: 0 } }, { merge: true });
+    b.update(base, { state: 'role', round: 1, wolves, count: n });
+    await b.commit(); h.key = { ...(h.key || {}), roles, pts: { kampung: 0, serigala: 0 } };
+    say(L('Kampung Nombor sedang tidur… Setiap orang, lihat peranan rahsia kamu di telefon. Jangan tunjuk kepada sesiapa!', 'The Number Village is asleep… Everyone, look at your secret role on your phone. Don\'t show anyone!'));
+  }
+  async function quizNext() {
+    const h = LV.h, g = h.g, k = g.k + 1, q = h.key.qs[k];
+    if (!q) return quizEnd();
+    h.resolving = false;
+    await gref(h.db, h.pin).update({ state: 'q', k, i: 'q' + k, q: { html: q.html, choices: q.choices, topic: q.topic || '' }, t0: firebase.firestore.FieldValue.serverTimestamp(), correct: null, counts: null });
+    beep('tick');
+  }
+  async function phaseStart(kind) {
+    const h = LV.h, g = h.g, r = g.round;
+    const u = M().unitOf(g.tahun, g.units[Math.floor(Math.random() * g.units.length)]);
+    let q = null; for (let t = 0; t < 40 && !q; t++) { const x = M().genOne(g.tahun, u, 'nokbat', false); if (x.choices && x.choices.length >= 2 && x.choices.length <= 4) q = x; }
+    const ans = q.choices.indexOf(q.answer);
+    h.resolving = false;
+    await gref(h.db, h.pin).collection('secret').doc('key').set({ cur: { key: (kind === 'night' ? 'n' : 'v') + r, ans } }, { merge: true });
+    h.key.cur = { key: (kind === 'night' ? 'n' : 'v') + r, ans };
+    await gref(h.db, h.pin).update({ state: kind, i: (kind === 'night' ? 'n' : 'v') + r, q: { html: q.q, choices: q.choices.map((c) => M().math(String(c))), topic: q.unitTitle }, t0: firebase.firestore.FieldValue.serverTimestamp(), news: null });
+    say(kind === 'night' ? L('Malam tiba. Semua tunduk dan jawab soalan di telefon. Yang ada kuasa, gunakan sekarang!', 'Night falls. Everyone, heads down and answer on your phone. If you have a power, use it now!') : L('Masa mengundi! Jawab betul supaya undian kamu dikira.', 'Time to vote! Answer correctly so your vote counts.'));
+  }
+
+  async function hostResolve() {
+    const h = LV.h, g = h.g; if (!g || h.resolving) return; h.resolving = true; clearInterval(h.tick);
+    try {
+      // make sure we have every answer the server accepted
+      const s = await gref(h.db, h.pin).collection('answers').where('i', '==', g.i).get(); h.answers = {}; s.forEach((d) => (h.answers[d.data().uid] = d.data()));
+      if (g.state === 'q') await quizReveal(); else if (g.state === 'night') await nightResolve(); else if (g.state === 'vote') await voteResolve();
+    } catch (e) { h.resolving = false; M().toast('⚠️ ' + esc(e.message)); }
+  }
+  async function quizReveal() {
+    const h = LV.h, g = h.g, q = h.key.qs[g.k], dur = g.dur * 1000, t0 = g.t0 && g.t0.toMillis ? g.t0.toMillis() : Date.now() - dur;
+    const counts = q.choices.map(() => 0), b = h.db.batch(), base = gref(h.db, h.pin);
+    activeIds().forEach((id) => {
+      const a = h.answers[id], p = h.players[id] || {};
+      if (a && a.c >= 0 && a.c < counts.length) counts[a.c]++;
+      const ok = !!a && a.c === q.ans;
+      const el = a && a.at && a.at.toMillis ? Math.max(0, a.at.toMillis() - t0) : dur;
+      const streak = ok ? (p.streak || 0) + 1 : 0;
+      const pts = ok ? Math.round(1000 * (1 - Math.min(1, el / dur) / 2)) + Math.min(streak - 1, 5) * 50 : 0;
+      b.update(base.collection('players').doc(id), { score: (p.score || 0) + pts, streak, ok: (p.ok || 0) + (ok ? 1 : 0), last: { k: g.k, ok, pts, none: !a } });
+    });
+    b.update(base, { state: 'reveal', correct: q.ans, counts });
+    await b.commit(); beep('correct');
+  }
+  async function quizEnd() {
+    const h = LV.h;
+    await gref(h.db, h.pin).update({ state: 'end', i: '' });
+    say(L('Tahniah semua! Inilah juara kita!', 'Well done everyone! Here are our champions!'));
+  }
+  const ranked = () => Object.entries(LV.h.players).sort((a, b) => (b[1].score || 0) - (a[1].score || 0));
+
+  async function nightResolve() {
+    const h = LV.h, g = h.g, R = h.key.roles || {}, ans = h.key.cur.ans, base = gref(h.db, h.pin), b = h.db.batch();
+    const pts = h.key.pts || { kampung: 0, serigala: 0 }, wolfVotes = {}; let protect = null, peek = null, peekBy = null;
+    Object.entries(h.answers).forEach(([id, a]) => {
+      const ok = a.c === ans, p = h.players[id]; if (!p) return;
+      if (ok) { pts[ROLES[R[id]] ? ROLES[R[id]].team : 'kampung'] += 100; b.update(base.collection('players').doc(id), { ok: (p.ok || 0) + 1 }); }
+      if (!ok || (p.status || 'awake') !== 'awake' || !a.target || !h.players[a.target]) return;
+      if (R[id] === 'serigala' && R[a.target] !== 'serigala') wolfVotes[a.target] = (wolfVotes[a.target] || 0) + 1;
+      if (R[id] === 'penjaga') protect = a.target;
+      if (R[id] === 'bomoh') { peek = a.target; peekBy = id; }
+    });
+    const top = Object.entries(wolfVotes).sort((x, y) => y[1] - x[1]); let victim = null;
+    if (top.length) { const best = top.filter((x) => x[1] === top[0][1]); victim = best[Math.floor(Math.random() * best.length)][0]; }
+    if (victim && (h.players[victim].status || 'awake') !== 'awake') victim = null;
+    const saved = !!victim && victim === protect;
+    if (victim && !saved) b.update(base.collection('players').doc(victim), { status: 'tidur' });
+    if (peek && peekBy) b.update(base.collection('roles').doc(peekBy), { seen: firebase.firestore.FieldValue.arrayUnion(`${h.players[peek].name}|${R[peek] === 'serigala' ? 1 : 0}|${g.round}`) });
+    b.set(base.collection('secret').doc('key'), { pts }, { merge: true }); h.key.pts = pts;
+    const news = { slept: victim && !saved ? h.players[victim].name : null, saved, noWolf: !top.length };
+    b.update(base, { state: 'day', news });
+    await b.commit();
+    say(news.slept ? L(`Pagi tiba! Malangnya ${news.slept} telah ditidurkan oleh Serigala Nombor.`, `Morning! Sadly, ${news.slept} was put to sleep by the Number Wolf.`) : saved ? L('Pagi tiba! Serigala cuba menyerang, tetapi Penjaga telah melindungi mangsanya!', 'Morning! The Wolf attacked, but the Guardian protected the target!') : L('Pagi tiba! Serigala tersalah kira — semua orang selamat!', 'Morning! The Wolf miscounted — everyone is safe!'));
+    setTimeout(() => checkWin(), 300);
+  }
+  async function voteResolve() {
+    const h = LV.h, g = h.g, R = h.key.roles || {}, ans = h.key.cur.ans, base = gref(h.db, h.pin), b = h.db.batch();
+    const pts = h.key.pts || { kampung: 0, serigala: 0 }, tally = {};
+    Object.entries(h.answers).forEach(([id, a]) => {
+      const ok = a.c === ans, p = h.players[id]; if (!p) return;
+      if (ok) { pts[ROLES[R[id]] ? ROLES[R[id]].team : 'kampung'] += 100; b.update(base.collection('players').doc(id), { ok: (p.ok || 0) + 1 }); }
+      if (ok && (p.status || 'awake') === 'awake' && a.target && h.players[a.target] && (h.players[a.target].status || 'awake') === 'awake') tally[a.target] = (tally[a.target] || 0) + 1;
+    });
+    const top = Object.entries(tally).sort((x, y) => y[1] - x[1]);
+    const caught = top.length && (top.length === 1 || top[0][1] > top[1][1]) ? top[0][0] : null;
+    if (caught) b.update(base.collection('players').doc(caught), { status: 'tangkap', role: R[caught] });
+    b.set(base.collection('secret').doc('key'), { pts }, { merge: true }); h.key.pts = pts;
+    b.update(base, { state: 'verdict', caught: caught ? { name: h.players[caught].name, role: R[caught], id: caught } : null, tally: top.map(([id, n]) => ({ name: h.players[id].name, n })) });
+    await b.commit();
+    say(caught ? (R[caught] === 'serigala' ? L(`${h.players[caught].name} ditangkap… dan memang Serigala Nombor! Hebat!`, `${h.players[caught].name} is caught… and really is a Number Wolf! Great job!`) : L(`${h.players[caught].name} ditangkap… tetapi bukan Serigala! Alamak!`, `${h.players[caught].name} is caught… but is not a Wolf! Oh no!`)) : L('Undian seri atau tiada undian betul. Tiada siapa ditangkap.', 'A tie, or no correct votes. Nobody is caught.'));
+    setTimeout(() => checkWin(), 300);
+  }
+  async function checkWin() {
+    const h = LV.h, R = h.key.roles || {}, aw = awakeIds();
+    const wolves = aw.filter((id) => R[id] === 'serigala').length, others = aw.length - wolves;
+    let win = null; if (!wolves) win = 'kampung'; else if (wolves >= others) win = 'serigala';
+    if (!win) return;
+    const ranks = Object.entries(h.players).sort((a, b) => (b[1].ok || 0) - (a[1].ok || 0));
+    await gref(h.db, h.pin).update({ state: 'end', i: '', win, reveal: Object.entries(h.players).map(([id, p]) => ({ name: p.name, role: R[id], status: p.status || 'awake' })), pts: h.key.pts || {}, mvp: ranks.length ? { name: ranks[0][1].name, ok: ranks[0][1].ok || 0 } : null });
+    say(win === 'kampung' ? L('Semua Serigala Nombor telah ditangkap! Kampung menang!', 'All the Number Wolves are caught! The Village wins!') : L('Serigala Nombor menguasai kampung! Serigala menang!', 'The Number Wolves took over the village! The Wolves win!'));
+  }
+  async function nextRound() { const h = LV.h; await gref(h.db, h.pin).update({ round: h.g.round + 1 }); h.g.round++; return phaseStart('night'); }
+
+  function hostView(params) {
+    const S = M().S;
+    const pin = params.get('pin');
+    if (!pin) return hostSetup(params);
+    hostOpen(pin);
+    const h = LV.h, g = h.g;
+    const top = `<div class="lv-bar"><a class="btn ghost sm" href="#/live" data-lv="leave">✕ ${L('Tutup', 'Close')}</a><span class="lv-pinsm">PIN <b>${pin}</b></span><button class="btn ghost sm" data-lv="mute">${LV.mute ? '🔇' : '🔊'}</button><button class="btn ghost sm" data-lv="fs">⛶</button></div>`;
+    if (h.err) return `<div class="lv-stage">${top}<div class="notice">⚠️ ${esc(h.err)}</div></div>`;
+    if (!g || !h.key) return `<div class="lv-stage">${top}<p class="fine center">${L('Memuatkan…', 'Loading…')}</p></div>`;
+    if (g.gone) return `<div class="lv-stage">${top}<p class="center">${L('Permainan ini sudah tiada.', 'This game no longer exists.')}</p></div>`;
+    const W = g.kind === 'serigala', np = activeIds().length;
+    let body = '';
+    if (g.state === 'lobby') {
+      body = `<div class="lv-lobby"><div class="lv-join"><small>${L('Sertai di', 'Join at')}</small><b>${esc(joinUrl().replace(/^https?:\/\//, ''))}</b><small>${L('PIN permainan', 'Game PIN')}</small><div class="lv-pin">${pin.slice(0, 3)} ${pin.slice(3)}</div><div id="lvQr" class="lv-qr"></div></div>
+        <div class="lv-who"><h3>${W ? '🐺 Serigala Nombor' : '⚡ ' + L('Kuiz Langsung', 'Live Quiz')} · ${L('Tahun', 'Year')} ${g.tahun}${W ? '' : ` · ${g.n} ${L('soalan', 'questions')}`}</h3><p><b id="lvPc">${np}</b> ${L('pemain', 'players')}</p><div id="lvPlayers" class="lv-chips">${playerChips(h.players, true)}</div>
+        <button class="btn primary big" data-lv="start">▶ ${L('Mula', 'Start')}</button></div></div>`;
+      setTimeout(qr, 0);
+    } else if (g.state === 'q') {
+      body = `<div class="lv-qhead"><span>${L('Soalan', 'Question')} ${g.k + 1}/${g.n}</span><span class="lv-time" id="lvTime">${g.dur}</span><span>📨 <b id="lvAns">${Object.keys(h.answers).length}/${np}</b></span></div>
+        <div class="lv-q">${g.q.html}</div>${choicesHtml(g.q.choices)}<div class="center"><button class="btn" data-lv="skip">⏭ ${L('Tamat masa sekarang', 'End time now')}</button></div>`;
+    } else if (g.state === 'reveal') {
+      const max = Math.max(1, ...g.counts);
+      body = `<div class="lv-qhead"><span>${L('Soalan', 'Question')} ${g.k + 1}/${g.n}</span></div><div class="lv-q sm">${g.q.html}</div>
+        <div class="lv-bars">${g.q.choices.map((c, j) => `<div class="lv-barc ${SHAPES[j][1]} ${j === g.correct ? 'ok' : 'no'}"><div class="lv-barf" style="height:${Math.round((g.counts[j] / max) * 100)}%"></div><b>${g.counts[j]}</b><span>${SHAPES[j][0]} ${j === g.correct ? '✔' : ''}</span></div>`).join('')}</div>
+        <div class="lv-ansok">✅ ${SHAPES[g.correct][0]} ${g.q.choices[g.correct]}</div>
+        <div class="center"><button class="btn primary big" data-lv="board">🏆 ${L('Papan markah', 'Scoreboard')}</button></div>`;
+    } else if (g.state === 'board') {
+      body = `<h2 class="center">🏆 ${L('Papan Markah', 'Scoreboard')}</h2><ol class="lv-board">${ranked().slice(0, 5).map(([id, p]) => `<li><span>${avatar(id)} ${esc(p.name)}</span><b>${p.score || 0}</b>${(p.streak || 0) >= 3 ? `<i>🔥${p.streak}</i>` : ''}</li>`).join('')}</ol>
+        <div class="center"><button class="btn primary big" data-lv="next">${g.k + 1 >= g.n ? '🎉 ' + L('Keputusan akhir', 'Final results') : '▶ ' + L('Soalan seterusnya', 'Next question')}</button></div>`;
+    } else if (g.state === 'end' && !W) {
+      const r = ranked(), pod = [r[1], r[0], r[2]];
+      body = `<h2 class="center">🎉 ${L('Juara Kuiz!', 'Quiz Champions!')}</h2><div class="lv-podium">${pod.map((x, j) => x ? `<div class="lv-pod p${[2, 1, 3][j]}"><div class="lv-av">${avatar(x[0])}</div><b>${esc(x[1].name)}</b><small>${x[1].score || 0} ${L('mata', 'pts')} · ${x[1].ok || 0}✅</small><div class="lv-step">${['🥈', '🥇', '🥉'][j]}</div></div>` : '<div></div>').join('')}</div>
+        <ol class="lv-board sm" start="4">${r.slice(3, 10).map(([id, p]) => `<li><span>${avatar(id)} ${esc(p.name)}</span><b>${p.score || 0}</b></li>`).join('')}</ol>
+        <div class="actions-row center"><button class="btn primary" data-lv="cert">🏅 ${L('Sijil juara (AI)', 'Champion certificates (AI)')}</button><button class="btn" data-lv="again">🔁 ${L('Main lagi', 'Play again')}</button></div>`;
+      if (!h.confetti) { h.confetti = 1; M().confetti(); }
+    } else if (W) body = wolfHost(g, h);
+    return `<div class="lv-stage ${W ? 'wolf ' + (g.state === 'night' || g.state === 'role' ? 'dark' : '') : ''}">${top}${body}</div>`;
+  }
+  const choicesHtml = (ch, act) => `<div class="lv-choices">${ch.map((c, j) => `<${act ? `button data-lv="${act}" data-c="${j}"` : 'div'} class="lv-ch ${SHAPES[j][1]}"><span>${SHAPES[j][0]}</span><b>${c}</b></${act ? 'button' : 'div'}>`).join('')}</div>`;
+
+  function wolfHost(g, h) {
+    const P = h.players, list = Object.entries(P);
+    const people = `<div class="lv-chips">${list.map(([id, p]) => `<span class="lv-chip ${p.status || 'awake'}">${(p.status || 'awake') === 'awake' ? avatar(id) : p.status === 'tidur' ? '😴' : '🔒'} ${esc(p.name)}${p.status === 'tangkap' && p.role ? ` · ${roleName(p.role)}` : ''}</span>`).join('')}</div>`;
+    if (g.state === 'role') return `<div class="lv-story"><div class="lv-moon">🌙</div><h2>${L('Selamat datang ke Kampung Nombor', 'Welcome to Number Village')}</h2>
+      <p>${L(`Di kampung ini ada <b>${g.wolves}</b> Serigala Nombor yang menyamar sebagai penduduk. Mereka suka menidurkan orang kampung pada waktu malam! Tok Nujum boleh mengintai, Penjaga boleh melindungi, dan semua penduduk mesti mencari Serigala pada waktu siang.`, `In this village, <b>${g.wolves}</b> Number Wolves are disguised as villagers. They love putting villagers to sleep at night! The Seer can peek, the Guardian can protect, and everyone must find the Wolves during the day.`)}</p>
+      <p class="fine">📱 ${L('Semua: tekan kad di telefon untuk lihat peranan rahsia. Jangan tunjuk!', 'Everyone: tap the card on your phone to see your secret role. Don\'t show it!')}</p>${people}
+      <button class="btn primary big" data-lv="night">🌙 ${L('Mula malam pertama', 'Start the first night')}</button></div>`;
+    if (g.state === 'night' || g.state === 'vote') return `<div class="lv-qhead"><span>${g.state === 'night' ? `🌙 ${L('Malam', 'Night')} ${g.round}` : `🗳️ ${L('Undian hari', 'Day vote')} ${g.round}`}</span><span class="lv-time" id="lvTime">${g.dur}</span><span>📨 <b id="lvAns">${Object.keys(h.answers).length}/${list.length}</b></span></div>
+      <p class="center lv-say">${g.state === 'night' ? L('Semua tunduk 🙈 — jawab di telefon. Yang ada kuasa: jawab betul, kemudian pilih sasaran.', 'Heads down 🙈 — answer on your phone. Powers: answer correctly, then choose a target.') : L('Jawab betul supaya undian kamu dikira, kemudian pilih siapa yang kamu syaki!', 'Answer correctly so your vote counts, then choose who you suspect!')}</p>
+      <div class="lv-q">${g.q.html}</div>${choicesHtml(g.q.choices)}<div class="center"><button class="btn" data-lv="skip">⏭ ${L('Tamat masa sekarang', 'End time now')}</button></div>`;
+    if (g.state === 'day') { const n = g.news || {}; return `<div class="lv-story"><div class="lv-moon">☀️</div><h2>${L('Pagi', 'Morning')} ${g.round}</h2>
+      <p class="lv-news">${n.slept ? `😴 <b>${esc(n.slept)}</b> ${L('telah ditidurkan oleh Serigala Nombor!', 'was put to sleep by the Number Wolf!')}` : n.saved ? `🛡️ ${L('Serigala menyerang, tetapi <b>Penjaga</b> melindungi mangsanya!', 'The Wolf attacked, but the <b>Guardian</b> protected the target!')}` : `🎉 ${L('Serigala tersalah kira — semua orang selamat!', 'The Wolf miscounted — everyone is safe!')}`}</p>
+      <p>💬 ${L('Bincang 1–2 minit: siapa yang kamu syaki? Kenapa?', 'Discuss for 1–2 minutes: who do you suspect? Why?')}</p>${people}<button class="btn primary big" data-lv="vote">🗳️ ${L('Mula undian', 'Start the vote')}</button></div>`; }
+    if (g.state === 'verdict') { const c = g.caught; return `<div class="lv-story"><div class="lv-moon">⚖️</div><h2>${L('Keputusan undian', 'Vote result')}</h2>
+      ${g.tally && g.tally.length ? `<div class="lv-tally">${g.tally.map((t) => `<span>${esc(t.name)} <b>${t.n}</b></span>`).join('')}</div>` : ''}
+      <p class="lv-news">${c ? `🔒 <b>${esc(c.name)}</b> ${L('ditangkap…', 'is caught…')} ${c.role === 'serigala' ? `<span class="big">🐺 ${L('memang SERIGALA!', 'really a WOLF!')}</span>` : `<span class="big">${roleName(c.role)} — ${L('bukan serigala!', 'not a wolf!')}</span>`}` : `🤝 ${L('Seri / tiada undian betul — tiada siapa ditangkap.', 'Tie / no correct votes — nobody is caught.')}`}</p>
+      ${people}<button class="btn primary big" data-lv="round">🌙 ${L('Malam seterusnya', 'Next night')}</button></div>`; }
+    if (g.state === 'end') { if (!h.confetti) { h.confetti = 1; M().confetti(); } const pts = g.pts || {}; return `<div class="lv-story"><div class="lv-moon">${g.win === 'kampung' ? '🏡' : '🐺'}</div><h2>${g.win === 'kampung' ? L('Kampung menang!', 'The Village wins!') : L('Serigala menang!', 'The Wolves win!')}</h2>
+      <p>${L('Mata pasukan', 'Team points')}: 🏡 <b>${pts.kampung || 0}</b> · 🐺 <b>${pts.serigala || 0}</b>${g.mvp ? ` · ⭐ MVP: <b>${esc(g.mvp.name)}</b> (${g.mvp.ok} ✅)` : ''}</p>
+      <div class="lv-reveal">${(g.reveal || []).map((x) => `<span class="lv-chip">${roleName(x.role)} · <b>${esc(x.name)}</b>${x.status !== 'awake' ? (x.status === 'tidur' ? ' 😴' : ' 🔒') : ''}</span>`).join('')}</div>
+      <div class="actions-row center"><button class="btn primary" data-lv="cert">🏅 ${L('Sijil (AI)', 'Certificates (AI)')}</button><button class="btn" data-lv="again">🔁 ${L('Main lagi', 'Play again')}</button></div></div>`; }
+    return '';
+  }
+  function qr() {
+    const el = $('#lvQr'); if (!el || el.dataset.done) return; el.dataset.done = 1;
+    const make = () => { try { el.innerHTML = ''; new window.QRCode(el, { text: joinUrl() + '?pin=' + LV.h.pin, width: 150, height: 150, correctLevel: window.QRCode.CorrectLevel.M }); } catch (e) { /* */ } };
+    if (window.QRCode) return make();
+    const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js'; s.onload = make; document.head.appendChild(s);
+  }
+
+  // ---- certificates written by AI (no names are sent; names are added on this device) ----
+  async function certs() {
+    const h = LV.h, g = h.g, W = g.kind === 'serigala', S = M().S;
+    if (!(window.Sync.plan && window.Sync.plan.premium)) { location.hash = '#/premium?f=print'; return; }
+    const list = W ? Object.entries(h.players).sort((a, b) => (b[1].ok || 0) - (a[1].ok || 0)).slice(0, 3) : ranked().slice(0, 3);
+    M().toast('🤖 ' + L('AI sedang menulis sijil…', 'AI is writing the certificates…'));
+    const topic = (g.units || []).map((id) => { const u = M().unitOf(g.tahun, id); return u ? u.title : id; }).join(', ');
+    const en = window.LANG() === 'en';
+    const prompt = `You write short, warm award texts for primary-school (Year ${g.tahun}) maths certificates in ${en ? 'English' : 'Bahasa Melayu'}. Game: ${W ? 'a classroom maths mystery game (Number Wolf)' : 'a live classroom maths quiz'}. Topics: ${topic}. For places 1, 2 and 3 ${list.map((x, j) => `(place ${j + 1}: ${W ? (x[1].ok || 0) + ' correct answers' : (x[1].score || 0) + ' points, ' + (x[1].ok || 0) + ' correct'})`).join(' ')}, return JSON array of 3 objects: {"title": a fun award title of max 4 words, "msg": one encouraging sentence, max 22 words, no names}. JSON only.`;
+    const ai = (await window.Sync.aiText(prompt, true)) || [];
+    const fb = [[L('Juara Matematik', 'Maths Champion'), L('Kepantasan dan ketepatanmu luar biasa. Teruskan berlatih dan capai bintang!', 'Your speed and accuracy were amazing. Keep practising and reach for the stars!')], [L('Bintang Nombor', 'Number Star'), L('Kamu berfikir dengan cermat dan menjawab dengan yakin. Syabas!', 'You thought carefully and answered with confidence. Well done!')], [L('Wira Kira-Kira', 'Counting Hero'), L('Usahamu cemerlang hari ini. Terus berani mencuba!', 'Your effort was excellent today. Keep trying bravely!')]];
+    const date = new Date().toLocaleDateString(en ? 'en-GB' : 'ms-MY', { day: 'numeric', month: 'long', year: 'numeric' });
+    const school = (window.MM_CONFIG && window.MM_CONFIG.schoolName) || '';
+    const html = list.map((x, j) => { const a = ai[j] || {}; return `<div class="lvcert r${j + 1}"><div class="lvc-in"><div class="lvc-medal">${['🥇', '🥈', '🥉'][j]}</div><div class="lvc-k">${L('Sijil Penghargaan', 'Certificate of Achievement')}</div>
+      <div class="lvc-t">${esc(a.title || fb[j][0])}</div><div class="lvc-n">${esc(x[1].name)}</div><p class="lvc-m">${esc(a.msg || fb[j][1])}</p>
+      <div class="lvc-d">${W ? 'Serigala Nombor' : L('Kuiz Langsung', 'Live Quiz')} · ${L('Tahun', 'Year')} ${g.tahun} · ${L(['Tempat pertama', 'Tempat kedua', 'Tempat ketiga'][j], ['First place', 'Second place', 'Third place'][j])}${W ? '' : ` · ${x[1].score || 0} ${L('mata', 'pts')}`}</div>
+      <div class="lvc-f"><span>${esc(date)}</span><span>${school ? esc(school) + ' · ' : ''}MateMagik</span><span class="lvc-sig">${L('Tandatangan guru', 'Teacher signature')}</span></div></div></div>`; }).join('');
+    let el = $('#print'); if (!el) { el = document.createElement('div'); el.id = 'print'; document.body.appendChild(el); }
+    el.innerHTML = `<div class="lvcerts">${html}</div>`;
+    if (window.AndroidBridge) { window.AndroidBridge.print('Sijil-MateMagik'); return; }
+    document.body.classList.add('printing'); setTimeout(() => { try { window.print(); } catch (e) { /* */ } setTimeout(() => document.body.classList.remove('printing'), 400); }, 300);
+  }
+
+  // ================= PLAYER (phone) =================
+  function playerOpen(pin) {
+    if (LV.p && LV.p.pin === pin) return;
+    stopAll(LV.p);
+    LV.p = { pin, g: null, me: null, role: null, unsub: [], pick: null, sent: {} };
+  }
+  async function playerJoin(f) {
+    const d = Object.fromEntries(new FormData(f)); const pin = String(d.pin || '').replace(/\D/g, ''); const name = String(d.name || '').trim().replace(/\s+/g, ' ').slice(0, 16);
+    if (pin.length !== 6) throw new Error(L('PIN mesti 6 digit.', 'The PIN must be 6 digits.'));
+    if (!name) throw new Error(L('Tulis nama panggilan.', 'Write a nickname.'));
+    const lv = await window.Sync.liveApp(); const ref = gref(lv.db, pin);
+    const g = await ref.get().catch(() => null);
+    if (!g || !g.exists) throw new Error(L('PIN tidak dijumpai. Semak semula.', 'PIN not found. Please check.'));
+    const me = await ref.collection('players').doc(lv.uid).get();
+    if (!me.exists) {
+      if (g.data().state !== 'lobby') throw new Error(L('Permainan sudah bermula. Tunggu pusingan seterusnya.', 'The game has already started. Wait for the next round.'));
+      const taken = (await ref.collection('players').get()).docs.some((x) => x.data().name.toLowerCase() === name.toLowerCase());
+      if (taken) throw new Error(L('Nama itu sudah digunakan. Cuba nama lain.', 'That name is taken. Try another.'));
+      await ref.collection('players').doc(lv.uid).set({ name, score: 0, at: Date.now(), ok: 0, streak: 0, status: 'awake' });
+    }
+    try { localStorage.setItem('mm_lv_name', name); localStorage.setItem('mm_lv_pin', pin); } catch (e) { /* */ }
+    location.hash = '#/sertai?pin=' + pin;
+    playerListen(pin);
+  }
+  async function playerListen(pin) {
+    playerOpen(pin); const p = LV.p; if (p.uid || p.starting) return; p.starting = true;
+    const lv = await window.Sync.liveApp(); p.uid = lv.uid; p.db = lv.db; const ref = gref(lv.db, pin);
+    p.unsub.push(ref.onSnapshot((s) => { const old = p.g; p.g = s.exists ? s.data() : { gone: true }; if (!old || old.i !== p.g.i || old.state !== p.g.state) { p.pick = null; p.localStart = Date.now(); if (['q', 'night', 'vote'].includes(p.g.state)) beep('tick'); } draw(); playerTick(); }, () => { p.g = { gone: true }; draw(); }));
+    p.unsub.push(ref.collection('players').doc(lv.uid).onSnapshot((s) => { p.me = s.exists ? s.data() : null; if (!s.exists && p.g && !p.g.gone) p.kicked = true; draw(); }));
+    p.unsub.push(ref.collection('players').onSnapshot((s) => { p.all = {}; s.forEach((d) => (p.all[d.id] = d.data())); if (p.g && p.g.state === 'lobby') draw(); }));
+    p.unsub.push(ref.collection('roles').doc(lv.uid).onSnapshot((s) => { p.role = s.exists ? s.data() : null; draw(); }, () => {}));
+  }
+  function playerTick() {
+    const p = LV.p; clearInterval(p.tick); const g = p.g;
+    if (!g || !['q', 'night', 'vote'].includes(g.state)) return;
+    p.tick = setInterval(() => { const left = Math.max(0, Math.ceil(g.dur - (Date.now() - p.localStart) / 1000)); const el = $('#lvTime'); if (el) el.textContent = left; if (!left) clearInterval(p.tick); }, 250);
+  }
+  async function send(c, target) {
+    const p = LV.p, g = p.g; if (p.sent[g.i]) return; p.sent[g.i] = true; draw();
+    try { await gref(p.db, p.pin).collection('answers').doc(p.uid + '_' + g.i).set({ uid: p.uid, i: g.i, c, target: target || '', at: firebase.firestore.FieldValue.serverTimestamp() }); beep('pop'); }
+    catch (e) { p.sent[g.i] = 'late'; draw(); }
+  }
+
+  function playerView(params) {
+    const pin = params.get('pin') || '';
+    const p = LV.p && LV.p.pin === pin ? LV.p : null;
+    if (!pin || !p) {
+      if (pin && localStorage.getItem('mm_lv_pin') === pin) { setTimeout(() => playerListen(pin), 0); }
+      const nm = (() => { try { return localStorage.getItem('mm_lv_name') || ''; } catch (e) { return ''; } })();
+      return `<div class="lv-phone"><div class="lv-logo">✦ MateMagik <small>Live</small></div>
+        <form id="lvJoin" class="card lv-joinf"><h2>🎮 ${L('Sertai permainan', 'Join a game')}</h2>
+          <input name="pin" inputmode="numeric" maxlength="7" placeholder="PIN" value="${esc(pin)}" autocomplete="off" class="lv-pinin" required>
+          <input name="name" maxlength="16" placeholder="${L('Nama panggilan', 'Nickname')}" value="${esc(nm)}" autocomplete="off" required>
+          <button class="btn primary big" type="submit">${L('Masuk!', 'Enter!')}</button><div class="err" id="lvErr"></div>
+          <p class="fine">${L('Gunakan nama panggilan yang sopan. Tiada akaun diperlukan.', 'Use a polite nickname. No account needed.')}</p></form>
+        <p class="center"><a href="#/">← MateMagik</a></p></div>`;
+    }
+    const g = p.g, me = p.me;
+    const head = `<div class="lv-ptop"><span>${me ? avatar(p.uid) + ' <b>' + esc(me.name) + '</b>' : ''}</span><span>PIN ${pin}</span>${g && g.kind === 'quiz' && me ? `<span>⭐ ${me.score || 0}</span>` : ''}</div>`;
+    let body;
+    if (p.kicked) body = `<div class="lv-wait">🚪<h2>${L('Kamu telah dikeluarkan oleh cikgu.', 'You were removed by the teacher.')}</h2><a class="btn" href="#/sertai" data-lv="forget">${L('Sertai semula', 'Join again')}</a></div>`;
+    else if (!g || !me) body = `<div class="lv-wait">⏳<p>${L('Menyambung…', 'Connecting…')}</p></div>`;
+    else if (g.gone) body = `<div class="lv-wait">👋<h2>${L('Permainan sudah tamat.', 'The game has ended.')}</h2><a class="btn" href="#/sertai" data-lv="forget">${L('Sertai permainan lain', 'Join another game')}</a></div>`;
+    else if (g.state === 'lobby') body = `<div class="lv-wait"><div class="lv-av big">${avatar(p.uid)}</div><h2>${L('Kamu sudah masuk!', 'You\'re in!')}</h2><p>${L('Lihat nama kamu di skrin. Tunggu cikgu mula…', 'See your name on the screen. Wait for the teacher to start…')}</p><p class="fine">${Object.keys(p.all || {}).length} ${L('pemain', 'players')}</p></div>`;
+    else if (g.kind === 'quiz') body = quizPlayer(g, p, me);
+    else body = wolfPlayer(g, p, me);
+    return `<div class="lv-phone ${g && g.kind === 'serigala' && ['night', 'role'].includes(g.state) ? 'dark' : ''}">${head}${body}</div>`;
+  }
+  function quizPlayer(g, p, me) {
+    if (g.state === 'q') {
+      const s = p.sent[g.i];
+      if (s) return `<div class="lv-wait">${s === 'late' ? `⌛<h2>${L('Masa tamat!', 'Time\'s up!')}</h2>` : `🚀<h2>${L('Jawapan dihantar!', 'Answer sent!')}</h2><p>${L('Tunggu kawan-kawan…', 'Waiting for friends…')}</p>`}</div>`;
+      return `<div class="lv-pq"><div class="lv-qhead sm"><span>${g.k + 1}/${g.n}</span><span class="lv-time" id="lvTime">${g.dur}</span></div><div class="lv-q sm">${clean(g.q.html)}</div>${choicesHtml(g.q.choices.map(clean), 'ans')}</div>`;
+    }
+    if (g.state === 'reveal' || g.state === 'board') {
+      const l = me.last && me.last.k === g.k ? me.last : { ok: false, pts: 0, none: true };
+      const rank = Object.values(p.all || {}).filter((x) => (x.score || 0) > (me.score || 0)).length + 1;
+      return `<div class="lv-res ${l.ok ? 'ok' : 'no'}"><div class="lv-big">${l.ok ? '✅' : l.none ? '⌛' : '❌'}</div><h2>${l.ok ? L('Betul!', 'Correct!') : l.none ? L('Tiada jawapan', 'No answer') : L('Tidak tepat', 'Not quite')}</h2>${l.ok ? `<p class="lv-pts">+${l.pts}</p>` : ''}${(me.streak || 0) >= 2 ? `<p>🔥 ${me.streak} ${L('berturut-turut!', 'in a row!')}</p>` : ''}<p>${L('Kedudukan', 'Rank')} <b>#${rank}</b> · ⭐ ${me.score || 0}</p></div>`;
+    }
+    if (g.state === 'end') { const rank = Object.values(p.all || {}).filter((x) => (x.score || 0) > (me.score || 0)).length + 1; return `<div class="lv-res ok"><div class="lv-big">${rank <= 3 ? ['🥇', '🥈', '🥉'][rank - 1] : '🎉'}</div><h2>${L('Tempat', 'Place')} #${rank}</h2><p>⭐ ${me.score || 0} ${L('mata', 'points')} · ${me.ok || 0} ✅</p><p>${rank <= 3 ? L('Hebat! Kamu juara!', 'Amazing! You\'re a champion!') : L('Syabas kerana mencuba! Terus berlatih!', 'Well done for trying! Keep practising!')}</p><a class="btn" href="#/" data-lv="forget">🏠 MateMagik</a></div>`; }
+    return `<div class="lv-wait">⏳</div>`;
+  }
+  function wolfPlayer(g, p, me) {
+    const R = p.role, st = me.status || 'awake', awake = st === 'awake';
+    const mine = R ? `<div class="lv-mine ${p.flip ? 'show' : ''}" data-lv="flip">${p.flip ? `<div class="lv-rolei">${ROLES[R.role].i}</div><b>${L(ROLES[R.role].ms, ROLES[R.role].en)}</b><small>${L(...ROLES[R.role].d)}</small>${R.mates && R.mates.length ? `<small>🐺 ${L('Rakan serigala', 'Fellow wolves')}: <b>${R.mates.map(esc).join(', ')}</b></small>` : ''}${R.seen && R.seen.length ? `<small>🔮 ${R.seen.map((x) => { const [n, w] = x.split('|'); return `${esc(n)}: ${w === '1' ? '🐺 ' + L('Serigala!', 'Wolf!') : '✅ ' + L('bukan serigala', 'not a wolf')}`; }).join('<br>')}</small>` : ''}` : `🂠 <small>${L('Tekan untuk lihat peranan rahsia (tutup skrin daripada kawan!)', 'Tap to see your secret role (hide your screen!)')}</small>`}</div>` : '';
+    const sleepNote = !awake ? `<p class="lv-sleep">${st === 'tidur' ? '😴 ' + L('Kamu tertidur — tiada kuasa/undi, tetapi jawapan betul masih menambah mata pasukan!', 'You are asleep — no power/vote, but correct answers still add team points!') : '🔒 ' + L('Kamu ditangkap — terus jawab untuk mata pasukan!', 'You were caught — keep answering for team points!')}</p>` : '';
+    if (g.state === 'role') return `<div class="lv-wait">${mine}<p class="fine">${L('Tunggu cikgu mulakan malam…', 'Wait for the teacher to start the night…')}</p></div>`;
+    if (g.state === 'night' || g.state === 'vote') {
+      const s = p.sent[g.i];
+      if (s) return `<div class="lv-wait">${s === 'late' ? '⌛<h2>' + L('Masa tamat!', 'Time\'s up!') + '</h2>' : '🤫<h2>' + L('Dihantar!', 'Sent!') + '</h2><p>' + L('Tutup mata & tunggu…', 'Close your eyes & wait…') + '</p>'}${mine}</div>`;
+      const needTarget = awake && R && (g.state === 'vote' || ['serigala', 'bomoh', 'penjaga'].includes(R.role));
+      if (p.pick != null && needTarget) {
+        const all = Object.entries(p.all || {}).filter(([id, x]) => (x.status || 'awake') === 'awake' && (R.role === 'penjaga' || id !== p.uid) && !(R.role === 'serigala' && g.state === 'night' && (R.mates || []).includes(x.name)));
+        const verb = g.state === 'vote' ? L('Siapa yang kamu syaki?', 'Who do you suspect?') : R.role === 'serigala' ? L('Siapa hendak ditidurkan?', 'Who will you put to sleep?') : R.role === 'bomoh' ? L('Siapa hendak diintai?', 'Who will you peek at?') : L('Siapa hendak dilindungi?', 'Who will you protect?');
+        return `<div class="lv-pq"><h3 class="center">${verb}</h3><div class="lv-targets">${all.map(([id, x]) => `<button class="btn" data-lv="target" data-id="${esc(id)}">${avatar(id)} ${esc(x.name)}</button>`).join('')}${g.state === 'vote' ? `<button class="btn ghost" data-lv="target" data-id="">🤐 ${L('Tidak mengundi', 'Skip vote')}</button>` : ''}</div><p class="fine center">${L('Kuasa/undi hanya dikira jika jawapan tadi betul.', 'Your power/vote only counts if your answer was correct.')}</p></div>`;
+      }
+      return `<div class="lv-pq"><div class="lv-qhead sm"><span>${g.state === 'night' ? '🌙 ' + L('Malam', 'Night') : '🗳️ ' + L('Undi', 'Vote')} ${g.round}</span><span class="lv-time" id="lvTime">${g.dur}</span></div>${sleepNote}<div class="lv-q sm">${clean(g.q.html)}</div>${choicesHtml(g.q.choices.map(clean), needTarget ? 'pick' : 'ans')}</div>`;
+    }
+    if (g.state === 'day') { const n = g.news || {}; return `<div class="lv-wait">☀️<h2>${n.slept ? `😴 ${esc(n.slept)}` : n.saved ? '🛡️ ' + L('Mangsa diselamatkan!', 'The target was saved!') : '🎉 ' + L('Semua selamat!', 'Everyone is safe!')}</h2>${sleepNote}<p>💬 ${L('Bincang dengan kawan: siapa Serigala?', 'Discuss with friends: who is the Wolf?')}</p>${mine}</div>`; }
+    if (g.state === 'verdict') { const c = g.caught; return `<div class="lv-wait">⚖️<h2>${c ? `🔒 ${esc(c.name)} — ${c.role === 'serigala' ? '🐺 ' + L('Serigala!', 'Wolf!') : L('bukan serigala', 'not a wolf')}` : L('Tiada siapa ditangkap', 'Nobody was caught')}</h2>${sleepNote}${mine}</div>`; }
+    if (g.state === 'end') { const team = R ? ROLES[R.role].team : 'kampung', won = team === g.win; return `<div class="lv-res ${won ? 'ok' : 'no'}"><div class="lv-big">${won ? '🏆' : '🤝'}</div><h2>${won ? L('Pasukan kamu menang!', 'Your team won!') : L('Pasukan lawan menang kali ini', 'The other team won this time')}</h2><p>${R ? roleName(R.role) : ''} · ${me.ok || 0} ✅</p><a class="btn" href="#/" data-lv="forget">🏠 MateMagik</a></div>`; }
+    return `<div class="lv-wait">⏳</div>`;
+  }
+
+  // ================= events =================
+  document.addEventListener('submit', async (e) => {
+    const f = e.target; if (f.id !== 'lvSetup' && f.id !== 'lvJoin') return;
+    e.preventDefault(); const er = $('#lvErr'), btn = f.querySelector('button[type=submit]'); er.textContent = ''; btn.disabled = true;
+    try { if (f.id === 'lvSetup') await createGame(f); else await playerJoin(f); } catch (x) { er.textContent = x.message; } btn.disabled = false;
+  }, true);
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-lv]'); if (!b) return;
+    const a = b.dataset.lv, h = LV.h, p = LV.p;
+    try {
+      if (a === 'start') return await hostStart();
+      if (a === 'kick') return await gref(h.db, h.pin).collection('players').doc(b.dataset.id).delete();
+      if (a === 'skip') return await hostResolve();
+      if (a === 'board') return await gref(h.db, h.pin).update({ state: 'board' });
+      if (a === 'next') return await quizNext();
+      if (a === 'night') return await phaseStart('night');
+      if (a === 'vote') return await phaseStart('vote');
+      if (a === 'round') return await nextRound();
+      if (a === 'cert') return await certs();
+      if (a === 'again') { stopAll(LV.h); LV.h = null; location.hash = `#/live?k=${h.g.kind}&t=${h.g.tahun}`; return; }
+      if (a === 'leave') { stopAll(LV.h); LV.h = null; return; }
+      if (a === 'mute') { LV.mute = !LV.mute; try { speechSynthesis.cancel(); } catch (x) { /* */ } draw(); return; }
+      if (a === 'fs') { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (x) { /* */ } return; }
+      if (a === 'ans') return await send(+b.dataset.c, '');
+      if (a === 'pick') { p.pick = +b.dataset.c; draw(); return; }
+      if (a === 'target') return await send(p.pick, b.dataset.id);
+      if (a === 'flip') { p.flip = !p.flip; draw(); return; }
+      if (a === 'forget') { stopAll(LV.p); LV.p = null; try { localStorage.removeItem('mm_lv_pin'); } catch (x) { /* */ } return; }
+    } catch (x) { M().toast('⚠️ ' + esc(x.message)); }
+  });
+  window.addEventListener('hashchange', () => { if (!/^#\/live/.test(location.hash) && LV.h) { stopAll(LV.h); LV.h = null; } });
+  try { M() && (M().S.lvLast = localStorage.getItem('mm_lv_last')); } catch (e) { /* */ }
+
+  window.LIVE = { _lv: window.MM_EMU ? LV : undefined, hostView, playerView, canHost: () => !!(window.Sync.user && (window.Sync.isAdmin() || ((window.Sync.acct && window.Sync.acct.role) === 'teacher' && window.Sync.plan && window.Sync.plan.premium))) };
+})();

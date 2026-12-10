@@ -1,0 +1,115 @@
+rules_version = '2';
+// MateMagik — Firestore security rules (accounts, pilot, plans, classes)
+// Paste into Firebase console → Firestore Database → Rules → Publish.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function me() { return request.auth.uid; }
+    function isAdmin() { return signedIn() && request.auth.token.email in ['amirul12mukminin@gmail.com']; }
+    function userOf(uid) { return get(/databases/$(db)/documents/users/$(uid)).data; }
+    function premiumOf(u) {
+      return u.get('pilot', false) == true
+        || (u.get('plan', 'free') == 'premium' && (u.get('planUntil', null) == null || u.get('planUntil', 0) > request.time.toMillis()));
+    }
+    function limitFor(role) { return role == 'parent' ? 5 : 1; }
+    function pilotPath() { return /databases/$(db)/documents/meta/pilot; }
+    // a new user may mark themselves "pilot" only while taking one free slot in the same transaction
+    function pilotClaimOk() {
+      return !exists(pilotPath())
+        ? getAfter(pilotPath()).data.count == 1
+        : (get(pilotPath()).data.get('open', true) == true
+           && get(pilotPath()).data.count < get(pilotPath()).data.get('max', 10)
+           && getAfter(pilotPath()).data.count == get(pilotPath()).data.count + 1);
+    }
+
+    match /meta/pilot {
+      allow get: if true;
+      allow create: if isAdmin() || (signedIn() && request.resource.data.count == 1 && request.resource.data.max == 10
+                        && getAfter(/databases/$(db)/documents/users/$(request.auth.uid)).data.pilot == true);
+      allow update: if isAdmin() || (signedIn()
+                        && request.resource.data.count == resource.data.count + 1
+                        && request.resource.data.max == resource.data.max
+                        && request.resource.data.open == resource.data.open
+                        && !exists(/databases/$(db)/documents/users/$(request.auth.uid))
+                        && getAfter(/databases/$(db)/documents/users/$(request.auth.uid)).data.pilot == true);
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn() && (me() == uid || isAdmin());
+      allow create: if signedIn() && me() == uid
+        && request.resource.data.role in ['parent', 'student', 'teacher']
+        && request.resource.data.get('plan', 'free') == 'free'
+        && request.resource.data.get('planUntil', null) == null
+        && request.resource.data.profiles.size() <= limitFor(request.resource.data.role)
+        && (request.resource.data.get('pilot', false) == false || pilotClaimOk());
+      allow update: if isAdmin() || (signedIn() && me() == uid
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.profiles.size() <= limitFor(resource.data.role)
+        && request.resource.data.get('plan', 'free') == resource.data.get('plan', 'free')
+        && request.resource.data.get('planUntil', null) == resource.data.get('planUntil', null)
+        && request.resource.data.get('pilot', false) == resource.data.get('pilot', false));
+      allow delete: if signedIn() && (me() == uid || isAdmin());
+
+      match /profiles/{pid} {
+        allow read: if signedIn() && (me() == uid || isAdmin());
+        allow create, update: if signedIn() && me() == uid
+          && (!exists(/databases/$(db)/documents/users/$(uid))
+              || pid in getAfter(/databases/$(db)/documents/users/$(uid)).data.profiles);
+        allow delete: if signedIn() && (me() == uid || isAdmin());
+      }
+    }
+
+    // email → account lookup (so a teacher can add a student by email)
+    match /emails/{em} {
+      allow get: if signedIn() && (resource.data.uid == me() || isAdmin()
+                                   || (exists(/databases/$(db)/documents/users/$(request.auth.uid)) && userOf(me()).role == 'teacher'));
+      allow create, update: if signedIn() && em == request.auth.token.email.lower() && request.resource.data.uid == me();
+      allow delete: if signedIn() && (resource.data.uid == me() || isAdmin());
+    }
+
+    // one class per teacher (document id = teacher's uid), max 30 students
+    match /classes/{tid} {
+      allow read: if signedIn() && (me() == tid || me() in resource.data.students || isAdmin());
+      allow create: if signedIn() && me() == tid && userOf(tid).role == 'teacher' && premiumOf(userOf(tid))
+        && request.resource.data.teacher == tid
+        && request.resource.data.students.size() <= 30
+        && request.resource.data.premium == true;
+      allow update: if isAdmin() || (signedIn() && me() == tid
+        && request.resource.data.teacher == tid
+        && request.resource.data.students.size() <= 30
+        && request.resource.data.premium == premiumOf(userOf(tid))
+        && (premiumOf(userOf(tid)) || request.resource.data.students.size() <= resource.data.students.size()));
+      allow delete: if signedIn() && (me() == tid || isAdmin());
+
+      match /members/{sid} {
+        allow read: if signedIn() && (me() == tid || me() == sid || isAdmin());
+        allow create, update: if signedIn() && me() == sid
+          && sid in get(/databases/$(db)/documents/classes/$(tid)).data.students;
+        allow delete: if signedIn() && (me() == tid || me() == sid || isAdmin());
+      }
+      match /requests/{sid} {
+        allow read: if signedIn() && (me() == tid || me() == sid || isAdmin());
+        allow create, update: if signedIn() && me() == sid && request.resource.data.uid == sid;
+        allow delete: if signedIn() && (me() == tid || me() == sid || isAdmin());
+      }
+    }
+
+    match /classCodes/{code} {
+      allow get: if signedIn();
+      allow create, update: if signedIn() && request.resource.data.cls == me()
+        && exists(/databases/$(db)/documents/users/$(request.auth.uid)) && userOf(me()).role == 'teacher';
+      allow delete: if signedIn() && (resource.data.cls == me() || isAdmin());
+    }
+
+    // "please give me Premium" requests and tester feedback / bug reports
+    match /upgrades/{uid} {
+      allow create, update: if signedIn() && me() == uid;
+      allow read, delete: if signedIn() && (me() == uid || isAdmin());
+      allow list: if isAdmin();
+    }
+    match /feedback/{id} {
+      allow create: if request.resource.data.keys().hasAll(['msg', 'at']) && request.resource.data.msg is string && request.resource.data.msg.size() < 4000;
+      allow read, update, delete: if isAdmin();
+    }
+  }
+}

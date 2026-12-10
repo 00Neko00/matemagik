@@ -42,6 +42,7 @@
         firebase.initializeApp(cfg);
         this.auth = firebase.auth();
         this.db = firebase.firestore();
+        if (window.MM_EMU) { this.auth.useEmulator('http://127.0.0.1:9099'); this.db.useEmulator('127.0.0.1', 8089); } // local testing only
         try { await this.db.enablePersistence({ synchronizeTabs: true }); } catch (e) { /* another tab / unsupported */ }
         await new Promise((res) => { const off = this.auth.onAuthStateChanged((u) => { this.user = u; off(); res(); }); });
         this.auth.onAuthStateChanged((u) => { this.user = u; if (this.onAuth) this.onAuth(u); });
@@ -53,7 +54,7 @@
 
     async signUp(email, pw) { await this.init(); try { const r = await this.auth.createUserWithEmailAndPassword(email, pw); this.user = r.user; return r.user; } catch (e) { throw nice(e); } },
     async signIn(email, pw) { await this.init(); try { const r = await this.auth.signInWithEmailAndPassword(email, pw); this.user = r.user; return r.user; } catch (e) { throw nice(e); } },
-    async signOut() { Object.keys(timers).forEach((k) => this.flush(k)); if (this.auth) await this.auth.signOut(); this.user = null; },
+    async signOut() { Object.keys(timers).forEach((k) => this.flush(k)); if (this.auth) await this.auth.signOut(); this.user = null; this.acct = null; this.classes = []; this.plan = { premium: false, source: null }; },
     async resetPassword(email) {
       await this.init();
       this.auth.languageCode = (window.LANG && window.LANG() === 'en') ? 'en' : 'ms';
@@ -87,7 +88,7 @@
     },
     flush(pid, p) {
       const t = timers[pid]; p = p || (t && t._p); clearTimeout(t); delete timers[pid];
-      if (p) this.saveNow(p).catch((e) => console.warn('sync', e));
+      if (p) { this.saveNow(p).catch((e) => console.warn('sync', e)); this.pushSummary(p); }
     },
     /** Permanently delete the account: all children's progress in the cloud, then the login itself. */
     async deleteAccount(pw) {
@@ -97,6 +98,13 @@
         await this.user.reauthenticateWithCredential(cred); // Firebase requires a fresh password check
         const snap = await this.col().get();
         await Promise.all(snap.docs.map((d) => d.ref.delete()));
+        const em = (this.user.email || '').toLowerCase(), uid = this.user.uid;
+        for (const c of this.classes) { await this.clsRef(c.id).collection('members').doc(uid).delete().catch(() => {}); }
+        const mine = await this.clsRef(uid).get().catch(() => null);
+        if (mine && mine.exists) { const code = mine.data().code; if (code) await this.db.collection('classCodes').doc(code).delete().catch(() => {}); await this.clsRef(uid).delete().catch(() => {}); }
+        await this.db.collection('emails').doc(em).delete().catch(() => {});
+        await this.db.collection('upgrades').doc(uid).delete().catch(() => {});
+        await this.udoc(uid).delete().catch(() => {});
         await this.user.delete();
         this.user = null;
       } catch (e) { throw nice(e); }
@@ -109,8 +117,126 @@
     },
     async removeProfile(pid) {
       clearTimeout(timers[pid]); delete timers[pid]; // cancel any pending save so the pupil is not re-created
-      await this.init(); if (!this.user) return; try { await this.col().doc(pid).delete(); } catch (e) { throw nice(e); }
+      await this.init(); if (!this.user) return;
+      try { const b = this.db.batch(); b.delete(this.col().doc(pid)); b.update(this.udoc(), { profiles: firebase.firestore.FieldValue.arrayRemove(pid) }); await b.commit(); if (this.acct) this.acct.profiles = (this.acct.profiles || []).filter((x) => x !== pid); }
+      catch (e) { try { await this.col().doc(pid).delete(); } catch (e2) { throw nice(e2); } }
     },
+
+    // ================= accounts, pilot, plans, classes =================
+    acct: null,          // users/{uid} document
+    classes: [],         // classes the signed-in student belongs to
+    plan: { premium: false, source: null },
+    adminEmails() { return ((window.MM_CONFIG && window.MM_CONFIG.adminEmails) || []).map((x) => x.toLowerCase()); },
+    isAdmin() { return !!(this.user && this.adminEmails().includes((this.user.email || '').toLowerCase())); },
+    udoc(uid) { return this.db.collection('users').doc(uid || this.user.uid); },
+    pilotRef() { return this.db.collection('meta').doc('pilot'); },
+    async pilotInfo() { await this.init(); try { const d = await this.pilotRef().get(); const x = d.exists ? d.data() : {}; return { count: x.count || 0, max: x.max || 10, open: x.open !== false }; } catch (e) { return null; } },
+    /** Create the account document (first sign-up, or older accounts), claiming a pilot slot if one is free. */
+    async ensureAccount(info = {}) {
+      await this.init(); if (!this.user) return null;
+      const ref = this.udoc(), email = (this.user.email || '').toLowerCase();
+      try {
+        const cur = await ref.get();
+        if (cur.exists) { this.acct = cur.data(); }
+        else {
+          await this.db.runTransaction(async (tx) => {
+            const pr = await tx.get(this.pilotRef());
+            const pd = pr.exists ? pr.data() : { count: 0, max: 10, open: true };
+            const pilot = pd.open !== false && (pd.count || 0) < (pd.max || 10);
+            const doc = { email, role: info.role || 'parent', name: info.name || '', school: info.school || '', profiles: info.profiles || [], plan: 'free', planUntil: null, pilot, createdAt: Date.now(), consentAt: info.consent ? Date.now() : null };
+            tx.set(ref, doc);
+            if (pilot) tx.set(this.pilotRef(), { count: (pd.count || 0) + 1, max: pd.max || 10, open: pd.open !== false });
+            this.acct = doc;
+          });
+          try { await this.db.collection('emails').doc(email).set({ uid: this.user.uid, role: this.acct.role, name: this.acct.name || '' }); } catch (e) { console.warn('email index', e); }
+        }
+      } catch (e) { console.warn('account', e); this.acct = this.acct || { role: info.role || 'parent', profiles: [], plan: 'free', pilot: false, offline: true }; }
+      await this.loadClasses();
+      this.computePlan();
+      return this.acct;
+    },
+    async loadClasses() {
+      this.classes = [];
+      if (!this.user) return;
+      try { const q = await this.db.collection('classes').where('students', 'array-contains', this.user.uid).get(); this.classes = q.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { /* rules not updated yet */ }
+    },
+    computePlan() {
+      const a = this.acct || {}, now = Date.now();
+      let premium = false, source = null;
+      if (this.isAdmin()) { premium = true; source = 'admin'; }
+      else if (a.pilot) { premium = true; source = 'pilot'; }
+      else if (a.plan === 'premium' && (!a.planUntil || a.planUntil > now)) { premium = true; source = 'premium'; }
+      else if (this.classes.some((c) => c.premium)) { premium = true; source = 'class'; }
+      this.plan = { premium, source, role: a.role || 'parent', until: a.planUntil || null };
+      return this.plan;
+    },
+    profileLimit() { const r = (this.acct && this.acct.role) || 'parent'; return r === 'parent' ? 5 : 1; },
+    /** Add a new child / pupil profile (keeps the account's profile list in step, for the limits). */
+    async addProfile(p) {
+      await this.init(); if (!this.user) return;
+      const b = this.db.batch();
+      b.update(this.udoc(), { profiles: firebase.firestore.FieldValue.arrayUnion(p.id) });
+      b.set(this.col().doc(p.id), { profile: JSON.parse(JSON.stringify(p)), updatedAt: Date.now() });
+      try { await b.commit(); if (this.acct) this.acct.profiles = [...new Set([...(this.acct.profiles || []), p.id])]; }
+      catch (e) { if (this.acct && this.acct.offline) { await this.saveNow(p); return; } throw nice(e); } // older rules: save the profile alone
+    },
+    async upgradeRequest(note) {
+      await this.init(); if (!this.user) throw new Error(L('Sila log masuk dahulu.', 'Please log in first.'));
+      try { await this.db.collection('upgrades').doc(this.user.uid).set({ uid: this.user.uid, email: this.user.email, role: (this.acct && this.acct.role) || '', name: (this.acct && this.acct.name) || '', note: note || '', at: Date.now() }); } catch (e) { throw nice(e); }
+    },
+    async sendFeedback(f) {
+      await this.init();
+      const doc = { ...f, uid: this.user ? this.user.uid : null, email: this.user ? this.user.email : null, role: (this.acct && this.acct.role) || 'guest', at: Date.now(), ua: navigator.userAgent.slice(0, 200), url: location.href.slice(0, 200), status: 'baru' };
+      try { await this.db.collection('feedback').add(doc); } catch (e) { throw nice(e); }
+    },
+    // ---- teacher ----
+    clsRef(tid) { return this.db.collection('classes').doc(tid || this.user.uid); },
+    async myClass() { await this.init(); try { const d = await this.clsRef().get(); return d.exists ? { id: d.id, ...d.data() } : null; } catch (e) { throw nice(e); } },
+    async saveClass(c) {
+      await this.init();
+      const data = { teacher: this.user.uid, teacherName: c.teacherName || '', name: c.name || 'Kelas', tahun: c.tahun || 4, code: c.code, students: c.students || [], info: c.info || {}, premium: !!this.plan.premium, updatedAt: Date.now() };
+      try {
+        await this.clsRef().set(data);
+        await this.db.collection('classCodes').doc(c.code).set({ cls: this.user.uid, name: data.name, teacherName: data.teacherName });
+        return data;
+      } catch (e) { throw nice(e); }
+    },
+    async lookupEmail(email) { await this.init(); try { const d = await this.db.collection('emails').doc(email.toLowerCase().trim()).get(); return d.exists ? d.data() : null; } catch (e) { throw nice(e); } },
+    async classMembers() { await this.init(); try { const q = await this.clsRef().collection('members').get(); return Object.fromEntries(q.docs.map((d) => [d.id, d.data()])); } catch (e) { return {}; } },
+    async classRequests() { await this.init(); try { const q = await this.clsRef().collection('requests').get(); return q.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { return []; } },
+    async dropRequest(sid) { try { await this.clsRef().collection('requests').doc(sid).delete(); } catch (e) { /* */ } },
+    async dropMember(sid) { try { await this.clsRef().collection('members').doc(sid).delete(); } catch (e) { /* */ } },
+    // ---- student ----
+    async joinByCode(code) {
+      await this.init();
+      try {
+        const c = await this.db.collection('classCodes').doc(code.toUpperCase().trim()).get();
+        if (!c.exists) throw new Error(L('Kod kelas tidak dijumpai.', 'Class code not found.'));
+        const { cls, name, teacherName } = c.data();
+        await this.clsRef(cls).collection('requests').doc(this.user.uid).set({ uid: this.user.uid, email: this.user.email, name: (this.acct && this.acct.name) || '', at: Date.now() });
+        return { cls, name, teacherName };
+      } catch (e) { throw e.code ? nice(e) : e; }
+    },
+    /** Students share a short progress summary with each of their teachers. */
+    pushSummary(p) {
+      if (!this.user || !this.classes.length || !p) return;
+      const units = {}; Object.entries(p.units || {}).forEach(([k, u]) => { units[k] = { b: u.best || 0, n: u.n || 0 }; });
+      const sum = { name: p.name, tahun: p.tahun, xp: p.xp || 0, units, tests: (p.tests || []).slice(0, 8).map((t) => ({ d: t.date, c: t.code, s: Math.round(((t.marks ?? t.score) / (t.maxMarks || t.n)) * 100) })), stickers: Object.keys(p.stickers || {}).length, updatedAt: Date.now() };
+      this.classes.forEach((c) => this.clsRef(c.id).collection('members').doc(this.user.uid).set(sum).catch(() => {}));
+    },
+    // ---- admin ----
+    async adminUsers() { await this.init(); try { const q = await this.db.collection('users').orderBy('createdAt', 'desc').limit(300).get(); return q.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { throw nice(e); } },
+    async adminSetPlan(uid, plan, until, pilot) {
+      await this.init();
+      try {
+        await this.udoc(uid).update({ plan, planUntil: until || null, pilot: !!pilot });
+        const c = await this.clsRef(uid).get(); if (c.exists) await this.clsRef(uid).update({ premium: plan === 'premium' || !!pilot });
+      } catch (e) { throw nice(e); }
+    },
+    async adminSetPilot(x) { await this.init(); try { await this.pilotRef().set(x, { merge: true }); } catch (e) { throw nice(e); } },
+    async adminList(col) { await this.init(); try { const q = await this.db.collection(col).orderBy('at', 'desc').limit(200).get(); return q.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { throw nice(e); } },
+    async adminDel(col, id) { await this.init(); try { await this.db.collection(col).doc(id).delete(); } catch (e) { throw nice(e); } },
+    async adminUpdate(col, id, x) { await this.init(); try { await this.db.collection(col).doc(id).update(x); } catch (e) { throw nice(e); } },
 
     merge(local, remote) {
       if (!remote) return local;

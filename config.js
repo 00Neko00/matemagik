@@ -18,7 +18,15 @@ window.MM_CONFIG = {
   apkUrl: 'https://github.com/00Neko00/matemagik/releases/download/v1.0.7/MateMagik.apk',
   // Fail versi untuk semakan kemas kini APK (dalam repo GitHub, dipaparkan oleh GitHub Pages).
   versionUrl: 'https://00neko00.github.io/matemagik/version.json',
-  schoolName: '', // contoh: 'SK Pangkalan TLDM Kota Kinabalu' (dipaparkan pada kertas cetakan)
+  schoolName: '',
+  // Admin (boleh urus pelan pengguna). Mesti sama dengan e-mel dalam firestore.rules.
+  adminEmails: ['amirul12mukminin@gmail.com'],
+  // Had pelan Percuma
+  free: { practicePerDay: 10, games: ['belon', 'kad', 'bs'] },
+  // Harga (kosongkan jika belum ditetapkan) — contoh: 'RM9.90/bulan'
+  prices: { parentMonthly: '', parentYearly: '', teacherMonthly: '', teacherYearly: '' },
+  // Cara bayar (HTML ringkas). Contoh: 'DuitNow / Maybank 1234 5678 9012 (Nama). Hantar resit kepada admin.'
+  payInfo: '', // contoh: 'SK Pangkalan TLDM Kota Kinabalu' (dipaparkan pada kertas cetakan)
   firebase: {
     apiKey: 'AIzaSyCTUenGNt_n02FvA226JezK9uT4HyOo_Xc',
     authDomain: 'matemagic-45e80.firebaseapp.com',

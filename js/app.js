@@ -179,7 +179,13 @@
         <label><span>${L('Tahun lahir', 'Birth year')}</span><select data-dob="y" required><option value="">--</option>${years.map((yy) => `<option value="${yy}" ${y === yy ? 'selected' : ''}>${yy} (${tLabel(yy)})</option>`).join('')}</select></label>
       </div><input type="hidden" name="dob" value="${esc(val || '')}" ${detect ? 'id="dobIn"' : ''}></fieldset>`;
   }
-  document.addEventListener('change', (e) => {
+  document.addEventListener('change', async (e) => {
+    if (e.target.matches('.admsel') && e.target.value) {
+      const v = e.target.value, uid = e.target.dataset.uid, D = 864e5, now = Date.now();
+      const [plan, until, pilot] = { free: ['free', null, false], m1: ['premium', now + 31 * D, false], y1: ['premium', now + 366 * D, false], inf: ['premium', null, false], pilot: ['free', null, true] }[v];
+      try { await Sync.adminSetPlan(uid, plan, until, pilot); toast('✅ ' + L('Pelan dikemas kini', 'Plan updated')); loadAdmin(); } catch (err) { toast('⚠️ ' + esc(err.message)); }
+      return;
+    }
     if (e.target.matches('[data-retopic]')) { go(`#/ujian?t=${e.target.value}`); return; }
     const sel = e.target.closest('[data-dob]'); if (!sel) return;
     const fs = sel.closest('.dob'), g = (k) => +fs.querySelector(`[data-dob="${k}"]`).value;
@@ -373,8 +379,9 @@
   // ---------------- layout ----------------
   function shell(inner, active = '') {
     const p = S.p;
-    const nav = [['#/', '🏠', L('Utama', 'Home')], ['#/main', '🎮', L('Main', 'Games')], ['#/album', '🐾', L('Album', 'Album')], ['#/ujian', '📝', L('Ujian', 'Tests')], ['#/cetak', '🖨️', L('Cetak', 'Print')], ['#/laporan', '📈', L('Laporan', 'Report')], ['#/profil', '👤', L('Profil', 'Profile')]];
-    const navB = nav.filter((n) => n[0] !== '#/cetak');
+    const teacher = ROLE() === 'teacher';
+    const nav = [['#/', '🏠', L('Utama', 'Home')], ...(teacher ? [['#/kelas', '🏫', L('Kelas', 'Class')]] : []), ['#/main', '🎮', L('Main', 'Games')], ['#/album', '🐾', L('Album', 'Album')], ['#/ujian', '📝', L('Ujian', 'Tests')], ['#/cetak', '🖨️', L('Cetak', 'Print')], ['#/laporan', '📈', L('Laporan', 'Report')], ['#/profil', '👤', L('Profil', 'Profile')], ...(Sync.isAdmin() ? [['#/admin', '🛠️', 'Admin']] : [])];
+    const navB = nav.filter((n) => n[0] !== '#/cetak' && n[0] !== '#/admin' && !(teacher && n[0] === '#/album'));
     const en = window.LANG() === 'en';
     return `
     <header class="top">
@@ -382,6 +389,8 @@
       <nav class="topnav">${nav.map(([h, i, l]) => `<a href="${h}" class="${active === h ? 'on' : ''}">${i} <span>${l}</span></a>`).join('')}</nav>
       <div class="stats">
         <div class="langsw" role="group" aria-label="Bahasa / Language"><button data-act="lang" data-l="ms" class="${en ? '' : 'on'}">BM</button><button data-act="lang" data-l="en" class="${en ? 'on' : ''}">EN</button></div>
+        <button class="pill fbpill" data-act="feedback" title="${L('Maklum balas / lapor masalah', 'Feedback / report a problem')}">💬<span> ${L('Maklum balas', 'Feedback')}</span></button>
+        ${Sync.enabled ? `<a class="pill planpill ${PREM() ? 'on' : ''}" href="#/premium" title="${L('Pelan', 'Plan')}">${PREM() ? '⭐' : '🆓'}<span> ${PREM() ? 'Premium' : L('Percuma', 'Free')}</span></a>` : ''}
         <span class="pill" title="XP">⭐ ${p.xp}</span>
         <span class="pill" title="${L('Hari berturut-turut', 'Day streak')}">🔥 ${p.streak.count || 0}</span>
         ${canInstall() ? `<button class="pill install" data-act="install">⬇ ${L('Pasang app', 'Install app')}</button>` : ''}
@@ -455,19 +464,27 @@
           <button class="btn big primary" type="submit" ${dis}>${L('Log Masuk', 'Log In')} ☁️</button>
           <p class="fine"><a href="#" data-act="forgot">${L('Lupa kata laluan?', 'Forgot password?')}</a> · ${L('Belum ada akaun?', 'No account yet?')} <a href="#" data-act="atab" data-t="daftar">${L('Daftar', 'Sign up')}</a></p>
           <div id="authErr" class="err"></div></form>`
-        : tab === 'daftar' ? `${offline}<form id="signupForm" autocomplete="on">
-          ${S.upgrade ? `<div class="tahun-detect">☁️ ${L('Kemajuan tetamu anda akan dipindahkan ke akaun baharu.', 'Your guest progress will be moved into the new account.')}</div>` : ''}
-          <div class="formsec">1 · ${L('Akaun ibu bapa', 'Parent account')}</div>
+        : tab === 'daftar' ? `${offline}${S.pilot && S.pilot.open && S.pilot.count < S.pilot.max ? `<div class="pilotbar">🎉 ${L(`<b>Program Perintis:</b> ${S.pilot.max - S.pilot.count} daripada ${S.pilot.max} tempat <b>Premium percuma</b> masih ada!`, `<b>Pilot programme:</b> ${S.pilot.max - S.pilot.count} of ${S.pilot.max} <b>free Premium</b> places left!`)}</div>` : ''}<form id="signupForm" autocomplete="on">
+          ${S.upgrade ? `<div class="tahun-detect">☁️ ${L('Kemajuan tetamu anda akan dipindahkan ke akaun baharu.', 'Your guest progress will be moved into the new account.')}</div>` : `<div class="formsec">1 · ${L('Saya seorang…', 'I am a…')}</div>
+          <div class="rolepick">${[['parent', '👨‍👩‍👧', L('Ibu bapa', 'Parent'), L('hingga 5 anak', 'up to 5 children')], ['student', '🎒', L('Murid', 'Student'), L('akaun sendiri', 'own account')], ['teacher', '👩‍🏫', L('Guru', 'Teacher'), L('kelas 30 murid', 'class of 30')]].map(([k, i, l, d]) => `<label class="${(S.signRole || 'parent') === k ? 'on' : ''}"><input type="radio" name="role" value="${k}" data-act="signrole" ${(S.signRole || 'parent') === k ? 'checked' : ''}><span class="rp-i">${i}</span><b>${l}</b><small>${d}</small></label>`).join('')}</div>`}
+          <div class="formsec">${S.upgrade ? '1' : '2'} · ${L('Akaun', 'Account')}</div>
           <label>${L('E-mel', 'Email')}<input type="email" name="email" required autocomplete="email" placeholder="nama@gmail.com"></label>
           <label>${L('Kata laluan (sekurang-kurangnya 6 aksara)', 'Password (at least 6 characters)')}<input type="password" name="pw" required minlength="6" autocomplete="new-password"></label>
           <label>${L('Ulang kata laluan', 'Repeat password')}<input type="password" name="pw2" required minlength="6" autocomplete="new-password"></label>
-          ${S.upgrade ? '' : `<div class="formsec">2 · ${L('Maklumat murid', 'Pupil details')}</div>
-          <label>${L('Nama murid', 'Pupil\'s name')}<input name="name" required maxlength="40" placeholder="${L('cth: Aisyah binti Amirul', 'e.g. Aisyah binti Amirul')}"></label>
+          ${S.upgrade ? '' : (() => { const r = S.signRole || 'parent'; return r === 'teacher' ? `<div class="formsec">3 · ${L('Maklumat guru', 'Teacher details')}</div>
+          <label>${L('Nama cikgu', 'Teacher\'s name')}<input name="name" required maxlength="40" placeholder="${L('cth: Cikgu Amirul', 'e.g. Mr Amirul')}"></label>
+          <label>${L('Sekolah (pilihan)', 'School (optional)')}<input name="school" maxlength="60"></label>
+          <label>${L('Tahun yang diajar', 'Year you teach')}<select name="tahun">${[1, 2, 3, 4, 5, 6].map((t) => `<option value="${t}" ${t === 4 ? 'selected' : ''}>${T(t)}</option>`).join('')}</select></label>
+          <label class="check consent"><input type="checkbox" name="consent" required> ${L('Saya akan memastikan ibu bapa/sekolah bersetuju sebelum menambah murid ke kelas saya.', 'I will make sure parents/the school agree before I add students to my class.')}</label>`
+            : `<div class="formsec">3 · ${r === 'student' ? L('Maklumat kamu', 'About you') : L('Maklumat anak pertama', 'First child\'s details')}</div>
+          <label>${r === 'student' ? L('Nama kamu', 'Your name') : L('Nama anak', 'Child\'s name')}<input name="name" required maxlength="40" placeholder="${L('cth: Aisyah binti Amirul', 'e.g. Aisyah binti Amirul')}"></label>
           ${dobPicker('')}
           <div class="tahun-detect" id="tahunDetect"></div>
-          <label>${L('Tahun', 'Year')}<select name="tahun"><option value="auto">${L('Automatik (ikut umur)', 'Automatic (by age)')}</option>${[1, 2, 3, 4, 5, 6].map((t) => `<option value="${t}">${T(t)}</option>`).join('')}</select></label>`}
-          <button class="btn big primary" type="submit" ${dis}>${L('Daftar & Mula Belajar', 'Sign Up & Start Learning')} ✨</button>
-          <p class="fine">${L('Anak lain boleh ditambah kemudian. Kemajuan diikuti di app Android, laman web dan peranti lain.', 'More children can be added later. Progress follows you to the Android app, the website and other devices.')}</p>
+          <label>${L('Tahun', 'Year')}<select name="tahun"><option value="auto">${L('Automatik (ikut umur)', 'Automatic (by age)')}</option>${[1, 2, 3, 4, 5, 6].map((t) => `<option value="${t}">${T(t)}</option>`).join('')}</select></label>
+          ${r === 'student' ? `<label>${L('Kod kelas daripada cikgu (pilihan)', 'Class code from your teacher (optional)')}<input name="code" maxlength="8" style="text-transform:uppercase" placeholder="K7QX2P"></label>` : ''}
+          <label class="check consent"><input type="checkbox" name="consent" required> ${r === 'student' ? L('Ibu bapa/penjaga saya tahu dan bersetuju saya menggunakan MateMagik.', 'My parent/guardian knows and agrees that I use MateMagik.') : L('Saya ibu bapa/penjaga dan bersetuju kemajuan pembelajaran anak disimpan untuk tujuan pembelajaran.', 'I am the parent/guardian and agree that my child\'s learning progress is stored for learning purposes.')}</label>`; })()}
+          <button class="btn big primary" type="submit" ${dis}>${L('Daftar & Mula', 'Sign Up & Start')} ✨</button>
+          <p class="fine">${L('Kemajuan diikuti di app Android, laman web dan peranti lain — boleh dibuka serentak.', 'Progress follows you to the Android app, the website and other devices — they can be open at the same time.')}</p>
           <div id="authErr" class="err"></div></form>`
         : `<form id="loginForm" autocomplete="off">
           <label>${L('Nama murid', 'Pupil\'s name')}<input name="name" required maxlength="40" placeholder="${L('cth: Aisyah binti Amirul', 'e.g. Aisyah binti Amirul')}"></label>
@@ -494,19 +511,31 @@
     const kids = S.kids || [];
     return `<div class="login"><div class="login-card wide">
       <div class="hero-mark">👨‍👩‍👧</div>
-      <h1>${L('Pilih Murid', 'Choose a Pupil')}</h1>
-      <p class="sub">☁️ ${esc(Sync.user ? Sync.user.email : '')}</p>
+      <h1>${ROLE() === 'teacher' ? L('Profil Guru', 'Teacher Profile') : ROLE() === 'student' ? L('Profil Saya', 'My Profile') : L('Pilih Anak', 'Choose a Child')}</h1>
+      <p class="sub">☁️ ${esc(Sync.user ? Sync.user.email : '')} · ${roleName(ROLE())} · <span class="planchip ${PREM() ? 'on' : ''}">${planLabel()}</span></p>
+      ${ROLE() === 'parent' ? `<p class="fine">${kids.length}/5 ${L('anak', 'children')}</p>` : ''}
       ${S.kidsLoading ? `<p class="fine">${L('Memuatkan…', 'Loading…')}</p>` : kids.length ? `<div class="kids">${kids.map((k) => `<div class="kidwrap"><button class="kid" data-act="pickkid" data-id="${esc(k.id)}"><b>${esc(k.name)}</b><span>${T(k.tahun)} · ⭐ ${k.xp || 0}</span></button><button class="kiddel" data-act="delkid" data-id="${esc(k.id)}" title="${L('Padam murid', 'Delete pupil')}" aria-label="${L('Padam', 'Delete')} ${esc(k.name)}">🗑️</button></div>`).join('')}</div>` : `<p class="fine">${L('Belum ada murid dalam akaun ini. Tambah anak anda di bawah.', 'No pupils in this account yet. Add your child below.')}</p>`}
-      <details class="linkbox" ${kids.length ? '' : 'open'}><summary>➕ ${L('Tambah anak / murid', 'Add a child / pupil')}</summary>
+      ${kids.length >= Sync.profileLimit() ? '' : `<details class="linkbox" ${kids.length ? '' : 'open'}><summary>➕ ${ROLE() === 'parent' ? L('Tambah anak', 'Add a child') : L('Buat profil', 'Create profile')}</summary>
         <form id="childForm" autocomplete="off">
           <label>${L('Nama murid', 'Pupil\'s name')}<input name="name" required maxlength="40"></label>
           ${dobPicker('')}
           <div class="tahun-detect" id="tahunDetect"></div>
           <label>${L('Tahun', 'Year')}<select name="tahun"><option value="auto">${L('Automatik (ikut umur)', 'Automatic (by age)')}</option>${[1, 2, 3, 4, 5, 6].map((t) => `<option value="${t}">${T(t)}</option>`).join('')}</select></label>
           <button class="btn primary" type="submit">${L('Tambah', 'Add')}</button><div id="childErr" class="err"></div>
-        </form></details>
+        </form></details>`}
       <div class="actions-row center"><button class="btn ghost" data-act="logout">🚪 ${L('Log keluar', 'Log out')}</button></div>
     </div></div>`;
+  }
+  function cachePlan() { try { if (Sync.user) localStorage.setItem('mm_plan_' + Sync.user.uid, JSON.stringify({ plan: Sync.plan, role: (Sync.acct && Sync.acct.role) || 'parent' })); } catch (e) { /* */ } }
+  function restorePlan(uid) { try { const x = JSON.parse(localStorage.getItem('mm_plan_' + uid) || 'null'); if (x && x.plan) { Sync.plan = x.plan; Sync.acct = Sync.acct || { role: x.role, cached: true }; } } catch (e) { /* */ } }
+  /** after logging in: make sure the account document exists, then go to the right place for the role */
+  async function afterSignIn() {
+    const kids = await loadChildren();
+    await Sync.ensureAccount({ role: 'parent', profiles: kids.map((k) => k.id), name: '' }); cachePlan();
+    S.kids = kids; S.kidsLoading = false;
+    const r = ROLE();
+    if ((r === 'student' || r === 'teacher') && kids.length === 1) { S.p = kids[0]; S.navFresh = true; Store.put(kids[0]); go(r === 'teacher' ? '#/kelas' : '#/'); render(); return; }
+    go('#/anak'); render();
   }
   async function openChildren() {
     S.p = null; Store.clearCurrent(); S.kidsLoading = true; S.kids = [];
@@ -527,8 +556,9 @@
         <div><h2>${greet}, ${esc(S.p.name || L('kawan', 'friend'))}! 👋</h2>
         <p>${L('Tahap', 'Level')} ${level(S.p.xp)} · ${L(`${done}/${units.length} topik Tahun ${t} sudah dicuba`, `${done}/${units.length} Year ${t} topics tried`)}${lastTest ? ` · ${L('Ujian terakhir', 'Last test')}: <b>${pct(lastTest.score, lastTest.n)}%</b>` : ''}</p></div>
         <div class="hello-actions">
-          <a class="btn primary" href="#/ujian?t=${t}">📝 ${L('Ujian Rawak', 'Random Test')}</a>
-          <a class="btn dark" href="#/latihan/${t}/kbat">🧠 ${L('Cabaran KBAT', 'HOTS Challenge')}</a>
+          ${ROLE() === 'teacher' ? `<a class="btn primary" href="#/kelas">🏫 ${L('Kelas Saya', 'My Class')}</a>` : ''}
+          <a class="btn ${ROLE() === 'teacher' ? '' : 'primary'}" href="#/ujian?t=${t}">📝 ${L('Ujian Rawak', 'Random Test')}${lockTag(PREM())}</a>
+          <a class="btn dark" href="#/latihan/${t}/kbat">🧠 ${L('Cabaran KBAT', 'HOTS Challenge')}${lockTag(PREM())}</a>
           <a class="btn game-btn" href="#/main?t=${t}">🎮 ${L('Jom Main!', 'Play!')}</a>
           <a class="btn sifir-btn" href="#/sifir">✖️ ${L('Sifir 1–12', 'Times tables')}</a>
           <a class="btn album-btn" href="#/album">🐾 ${Object.keys(S.p.stickers || {}).length}/${STICKERS.list.length}</a>
@@ -565,12 +595,151 @@
         <span class="uicon big">${u.icon}</span>
         <div><h2>${u.title}</h2><p>${stars(pr.best)} &nbsp; ${L(`Skor terbaik ${pr.best}% · ${pr.n} soalan dijawab`, `Best ${pr.best}% · ${pr.n} questions answered`)}</p></div>
       </section>
-      <div class="utiles">${tiles.map(([h, i, l, d, k, c]) => `<a class="utile ${c}" href="${h}"><span class="ut-i">${i}</span><span class="ut-l">${l}</span><span class="ut-d">${d}</span>${sc(k)}</a>`).join('')}</div>
+      <div class="utiles">${tiles.map(([h, i, l, d, k, c]) => `<a class="utile ${c}" href="${h}"><span class="ut-i">${i}</span><span class="ut-l">${l}${lockTag(PREM() || k === 'bo' || k === 'bs')}</span><span class="ut-d">${d}</span>${sc(k)}</a>`).join('')}</div>
       <div class="uprint"><button class="btn sm" data-act="print-notes" data-t="${t}" data-id="${id}">🖨️ ${L('Cetak Nota', 'Print Notes')}</button><button class="btn sm" data-act="print-ws" data-t="${t}" data-id="${id}">📄 ${L('Lembaran Kerja', 'Worksheet')}</button></div>
       <nav class="utabs" id="utabs">${tabs.map(([to, i, l], k) => to.startsWith('#') ? `<a href="${to}">${i} ${l}</a>` : `<a href="#" data-act="jump" data-to="${to}" class="${k === 0 ? 'on' : ''}">${i} ${l}</a>`).join('')}</nav>
       ${viewKids(t, id)}
       <article class="notes" id="notesTop"><div class="notes-tag">📖 ${L('Nota penuh', 'Full notes')}</div>${math(u.notes())}${window.EXAMTIPS ? math(EXAMTIPS(t, id)) : ''}</article>
       ${viewExamples(t, id)}`, '#/');
+  }
+  // ================= plans: Free vs Premium =================
+  const FREE = () => Object.assign({ practicePerDay: 10, games: ['belon', 'kad', 'bs'] }, CFG.free || {});
+  const PREM = () => !Sync.enabled || !!(Sync.plan && Sync.plan.premium);
+  const ROLE = () => (Sync.acct && Sync.acct.role) || (S.p && S.p.owner ? 'parent' : 'guest');
+  const lockTag = (on) => (on ? '' : ' <span class="lk" title="Premium">🔒</span>');
+  const roleName = (r) => ({ parent: L('Ibu bapa', 'Parent'), student: L('Murid', 'Student'), teacher: L('Guru', 'Teacher'), guest: L('Tetamu', 'Guest') }[r] || r);
+  const planLabel = () => { const pl = Sync.plan || {}; if (!Sync.enabled) return L('Penuh', 'Full'); if (!pl.premium) return L('Percuma', 'Free'); return { pilot: L('Premium · Perintis 🎉', 'Premium · Pilot 🎉'), class: L('Premium · melalui kelas guru', 'Premium · via teacher\'s class'), admin: 'Admin', premium: 'Premium' }[pl.source] || 'Premium'; };
+  // which screens need Premium (returns a reason key or '')
+  function gate(parts, params) {
+    if (PREM()) return '';
+    const [a, b] = parts;
+    if (a === 'ujian') return 'test';
+    if (a === 'latihan' && (parts[2] === 'kbat' || params.get('k') === '1')) return 'kbat';
+    if (a === 'sijil') return 'cert';
+    if (a === 'main' && b && !FREE().games.includes(b)) return 'game';
+    if (a === 'kelas') return 'class';
+    return '';
+  }
+  function practiceAllowed() {
+    if (PREM()) return true;
+    const d = today(); S.p.daily = S.p.daily && S.p.daily.d === d ? S.p.daily : { d, n: 0 };
+    return S.p.daily.n < FREE().practicePerDay;
+  }
+  function viewPremium(why) {
+    const pl = Sync.plan || {}, acct = !!(S.p && S.p.owner), r = ROLE();
+    const msg = { test: L('Ujian Rawak & Ujian Bab', 'Random & Chapter Tests'), kbat: L('Latihan KBAT', 'HOTS practice'), cert: L('Sijil Tamat Tahun', 'Year certificates'), game: L('Semua 20 permainan', 'All 20 games'), print: L('Cetak nota, lembaran kerja & kertas ujian', 'Printing notes, worksheets & test papers'), class: L('Kelas guru', 'Teacher class'), practice: L(`Latihan tanpa had (Percuma: ${FREE().practicePerDay} set sehari)`, `Unlimited practice (Free: ${FREE().practicePerDay} sets a day)`) }[why];
+    const rows = [
+      [L('Nota, Belajar dengan Momo, Contoh, Sifir', 'Notes, Learn with Momo, Examples, Times tables'), true, true],
+      [L('Latihan objektif & subjektif', 'Objective & subjective practice'), L(`${FREE().practicePerDay} set / hari`, `${FREE().practicePerDay} sets / day`), L('Tanpa had', 'Unlimited')],
+      [L('Ujian Rawak & Ujian Bab', 'Random & Chapter Tests'), false, true],
+      [L('Latihan KBAT', 'HOTS practice'), false, true],
+      [L('Permainan', 'Games'), L(`${FREE().games.length} permainan`, `${FREE().games.length} games`), L('Semua 20', 'All 20')],
+      [L('Cetak nota, lembaran kerja, ujian', 'Print notes, worksheets, tests'), false, true],
+      [L('Sijil Tamat Tahun', 'Year certificates'), false, true],
+      [L('Kelas guru (30 murid) — murid dalam kelas turut dapat Premium', 'Teacher class (30 students) — students in the class get Premium too'), false, true],
+    ];
+    const cell = (v) => (v === true ? '✅' : v === false ? '—' : esc(v));
+    const prices = CFG.prices || {};
+    return shell(`
+      <section class="prem-hero"><div class="prem-star">⭐</div><h2>${L('MateMagik Premium', 'MateMagik Premium')}</h2>
+        ${why ? `<p class="prem-why">🔒 <b>${msg}</b> ${L('ialah ciri Premium.', 'is a Premium feature.')}</p>` : ''}
+        <p>${L('Pelan anda sekarang', 'Your plan now')}: <b class="planchip ${pl.premium ? 'on' : ''}">${planLabel()}</b>${acct ? ` · ${roleName(r)}` : ''}</p></section>
+      <div class="card"><div class="scroll"><table class="ntable prem-t"><tr><th></th><th>${L('Percuma', 'Free')}</th><th>⭐ Premium</th></tr>${rows.map(([n, f, p]) => `<tr><td>${n}</td><td>${cell(f)}</td><td>${cell(p)}</td></tr>`).join('')}</table></div></div>
+      <div class="grid2">
+        <div class="card"><h3>💳 ${L('Harga', 'Prices')}</h3>
+          ${prices.parentMonthly || prices.parentYearly || prices.teacherMonthly ? `<ul class="prem-prices">${prices.parentMonthly ? `<li>👨‍👩‍👧 ${L('Ibu bapa (5 anak)', 'Parent (5 children)')}: <b>${esc(prices.parentMonthly)}</b>${prices.parentYearly ? ` · <b>${esc(prices.parentYearly)}</b>` : ''}</li>` : ''}${prices.teacherMonthly ? `<li>👩‍🏫 ${L('Guru (30 murid)', 'Teacher (30 students)')}: <b>${esc(prices.teacherMonthly)}</b>${prices.teacherYearly ? ` · <b>${esc(prices.teacherYearly)}</b>` : ''}</li>` : ''}</ul>` : `<p>${L('Pelan bulanan dan tahunan akan dibuka tidak lama lagi. Hubungi kami untuk harga.', 'Monthly and yearly plans open soon. Contact us for prices.')}</p>`}
+          ${CFG.payInfo ? `<div class="nbox tip"><div class="nbox-t">🏦 ${L('Cara bayar', 'How to pay')}</div>${CFG.payInfo}</div>` : ''}</div>
+        <div class="card"><h3>📩 ${L('Mohon Premium', 'Request Premium')}</h3>
+          ${acct ? `<form id="upgForm"><label>${L('Nota (cth. pelan pilihan, rujukan bayaran)', 'Note (e.g. chosen plan, payment reference)')}<input name="note" maxlength="200"></label><button class="btn primary" type="submit">📩 ${L('Hantar permohonan', 'Send request')}</button></form><p class="fine">${L('Admin akan mengaktifkan Premium untuk akaun anda.', 'The admin will switch on Premium for your account.')}</p>`
+            : `<p>${Sync.enabled ? L('Daftar akaun dahulu (percuma), kemudian mohon Premium.', 'Create a free account first, then request Premium.') : ''}</p>${Sync.enabled && S.p ? `<button class="btn primary" data-act="upgrade">☁️ ${L('Daftar akaun', 'Create account')}</button>` : ''}`}</div>
+      </div>
+      <div class="actions-row center"><button class="btn ghost" onclick="history.back()">← ${L('Kembali', 'Back')}</button></div>`, '#/');
+  }
+  // ---------- feedback / bug report (for testers) ----------
+  function openFeedback() {
+    const d = document.createElement('div'); d.className = 'gover modal';
+    d.innerHTML = `<form class="gover-c fb-c" id="fbForm"><p style="font-weight:800;font-size:20px">💬 ${L('Maklum balas & lapor masalah', 'Feedback & report a problem')}</p>
+      <div class="fb-types">${[['pepijat', '🐞', L('Masalah/pepijat', 'Bug')], ['cadangan', '💡', L('Cadangan', 'Idea')], ['soalan', '❓', L('Soalan', 'Question')]].map(([k, i, l], j) => `<label><input type="radio" name="type" value="${k}" ${j === 0 ? 'checked' : ''}><span>${i} ${l}</span></label>`).join('')}</div>
+      <label>${L('Ceritakan kepada kami', 'Tell us')}<textarea name="msg" rows="4" maxlength="2000" required placeholder="${L('cth. Di Tahun 4 Pecahan, soalan 3 jawapan salah…', 'e.g. In Year 4 Fractions, question 3 has a wrong answer…')}"></textarea></label>
+      <p class="fine">${L('Kami turut hantar halaman semasa dan jenis peranti untuk membantu membaiki masalah.', 'We also send the current page and device type to help fix problems.')}</p>
+      <div class="actions-row center"><button class="btn primary" type="submit">📨 ${L('Hantar', 'Send')}</button><button class="btn" type="button" data-n>${L('Batal', 'Cancel')}</button></div></form>`;
+    document.body.appendChild(d);
+    d.querySelector('[data-n]').onclick = () => d.remove();
+    d.querySelector('form').onsubmit = async (e) => {
+      e.preventDefault(); e.stopPropagation(); const f = e.target, btn = f.querySelector('[type=submit]'); btn.disabled = true;
+      try { await Sync.sendFeedback({ type: f.type.value, msg: f.msg.value.trim(), page: location.hash, lang: window.LANG(), profile: S.p ? `${S.p.name} · T${S.p.tahun}` : '', ver: appVersion() || 'web' }); d.remove(); toast(L('✅ Terima kasih! Maklum balas dihantar.', '✅ Thank you! Feedback sent.')); }
+      catch (err) { btn.disabled = false; toast('⚠️ ' + esc(err.message)); }
+    };
+    d.querySelector('textarea').focus();
+  }
+  // ================= teacher: my class =================
+  const newCode = () => { const a = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let c = ''; for (let i = 0; i < 6; i++) c += a[Math.floor(Math.random() * a.length)]; return c; };
+  async function loadClass() {
+    S.clsLoading = true;
+    try {
+      let c = await Sync.myClass();
+      if (!c) { c = { name: L('Kelas ', 'Class ') + ((Sync.acct && Sync.acct.name) || ''), tahun: (S.p && S.p.tahun) || 4, code: newCode(), students: [], info: {}, teacherName: (Sync.acct && Sync.acct.name) || '' }; await Sync.saveClass(c); }
+      S.cls = c; S.clsMembers = await Sync.classMembers(); S.clsReq = await Sync.classRequests();
+    } catch (e) { S.clsErr = e.message; }
+    S.clsLoading = false; if (location.hash.startsWith('#/kelas')) render();
+  }
+  function viewClass() {
+    if (ROLE() !== 'teacher') return viewHome();
+    if (!S.cls && !S.clsLoading && !S.clsErr) loadClass();
+    if (!S.cls) return shell(`<h2 class="page-t">🏫 ${L('Kelas Saya', 'My Class')}</h2>${S.clsErr ? `<div class="notice">⚠️ ${esc(S.clsErr)}</div>` : `<p class="fine">${L('Memuatkan…', 'Loading…')}</p>`}`, '#/kelas');
+    const c = S.cls, M = S.clsMembers || {}, n = c.students.length;
+    const avg = (m) => { if (!m || !m.units) return '–'; const v = Object.entries(m.units).filter(([k]) => k.startsWith(m.tahun + '-')).map(([, u]) => u.b); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) + '%' : '–'; };
+    const ago = (t) => { if (!t) return '–'; const d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? L('hari ini', 'today') : d === 1 ? L('semalam', 'yesterday') : L(`${d} hari lalu`, `${d} days ago`); };
+    return shell(`
+      <h2 class="page-t">🏫 ${L('Kelas Saya', 'My Class')}</h2>
+      <div class="grid2">
+        <form class="card" id="clsForm"><h3>⚙️ ${L('Tetapan kelas', 'Class settings')}</h3>
+          <label>${L('Nama kelas', 'Class name')}<input name="name" value="${esc(c.name)}" maxlength="40" required></label>
+          <label>${L('Tahun', 'Year')}<select name="tahun">${[1, 2, 3, 4, 5, 6].map((t) => `<option value="${t}" ${+c.tahun === t ? 'selected' : ''}>${T(t)}</option>`).join('')}</select></label>
+          <button class="btn primary" type="submit">💾 ${L('Simpan', 'Save')}</button></form>
+        <div class="card cls-code"><h3>🔑 ${L('Kod kelas', 'Class code')}</h3>
+          <div class="codebig">${esc(c.code)}</div>
+          <p class="fine">${L('Murid daftar sebagai <b>Murid</b>, kemudian masukkan kod ini di Profil → Kelas saya. Anda luluskan permintaan mereka di bawah.', 'Students sign up as <b>Student</b>, then enter this code in Profile → My class. You approve their request below.')}</p>
+          <div class="actions-row"><button class="btn sm" data-act="clscopy">📋 ${L('Salin', 'Copy')}</button><button class="btn sm" data-act="clsnewcode">🔄 ${L('Kod baharu', 'New code')}</button></div></div>
+      </div>
+      <div class="card"><h3>➕ ${L('Tambah murid melalui e-mel', 'Add a student by email')}</h3>
+        <form id="clsAdd" class="subj-row"><input type="email" name="email" required placeholder="murid@gmail.com" autocomplete="off"><button class="btn primary" type="submit">${L('Tambah', 'Add')}</button></form>
+        <div id="clsErr" class="err"></div>
+        <div class="cls-count"><div class="ubar"><i style="width:${Math.round((n / 30) * 100)}%"></i></div><b>${n}/30</b> ${L('murid', 'students')}</div>
+        <p class="fine">⭐ ${L('Murid dalam kelas anda mendapat <b>Premium</b> selagi pelan anda aktif.', 'Students in your class get <b>Premium</b> while your plan is active.')}</p></div>
+      ${(S.clsReq || []).length ? `<div class="card"><h3>📨 ${L('Permintaan menyertai', 'Join requests')} (${S.clsReq.length})</h3>${S.clsReq.map((r) => `<div class="reqrow"><span><b>${esc(r.name || '-')}</b> <small>${esc(r.email || '')}</small></span><span><button class="btn sm primary" data-act="clsok" data-id="${esc(r.id)}">✅ ${L('Terima', 'Accept')}</button> <button class="btn sm" data-act="clsno" data-id="${esc(r.id)}">✖</button></span></div>`).join('')}</div>` : ''}
+      <div class="card"><h3>👩‍🎓 ${L('Senarai murid', 'Student list')}</h3>
+        ${n ? `<div class="scroll"><table class="ntable cls-t"><tr><th>${L('Nama', 'Name')}</th><th>${L('Tahun', 'Year')}</th><th>XP</th><th>${L('Purata terbaik', 'Avg best')}</th><th>${L('Ujian', 'Tests')}</th><th>${L('Aktif', 'Active')}</th><th></th></tr>
+          ${c.students.map((sid) => { const m = M[sid], inf = (c.info || {})[sid] || {}; return `<tr><td><b>${esc((m && m.name) || inf.name || '-')}</b><br><small>${esc(inf.email || '')}</small></td><td>${m ? m.tahun : '–'}</td><td>${m ? m.xp : '–'}</td><td>${avg(m)}</td><td>${m && m.tests && m.tests.length ? m.tests.map((t) => t.s + '%').slice(0, 3).join(', ') : '–'}</td><td>${ago(m && m.updatedAt)}</td><td><button class="btn sm danger" data-act="clsrm" data-id="${esc(sid)}" title="${L('Keluarkan', 'Remove')}">✖</button></td></tr>`; }).join('')}</table></div>
+          <p class="fine">${L('Data dikemas kini apabila murid menggunakan app.', 'Data updates when students use the app.')} <a href="#" data-act="clsreload">🔄 ${L('Muat semula', 'Refresh')}</a></p>`
+          : `<p class="fine">${L('Belum ada murid. Tambah melalui e-mel atau kongsi kod kelas.', 'No students yet. Add by email or share the class code.')}</p>`}</div>`, '#/kelas');
+  }
+  // ================= admin =================
+  async function loadAdmin() {
+    S.adm = { loading: true }; render();
+    try {
+      const [users, reqs, fb, pilot] = await Promise.all([Sync.adminUsers(), Sync.adminList('upgrades').catch(() => []), Sync.adminList('feedback').catch(() => []), Sync.pilotInfo()]);
+      S.adm = { users, reqs, fb, pilot };
+    } catch (e) { S.adm = { err: e.message }; }
+    if (location.hash.startsWith('#/admin')) render();
+  }
+  function viewAdmin(params) {
+    if (!Sync.isAdmin()) return viewHome();
+    if (!S.adm) { setTimeout(loadAdmin, 0); return shell(`<h2 class="page-t">🛠️ Admin</h2><p class="fine">${L('Memuatkan…', 'Loading…')}</p>`, '#/admin'); }
+    const A = S.adm; if (A.loading) return shell(`<h2 class="page-t">🛠️ Admin</h2><p class="fine">${L('Memuatkan…', 'Loading…')}</p>`, '#/admin');
+    if (A.err) return shell(`<h2 class="page-t">🛠️ Admin</h2><div class="notice">⚠️ ${esc(A.err)}</div><button class="btn" data-act="admreload">🔄</button>`, '#/admin');
+    const tab = params.get('t') || 'users', d = (t) => (t ? fmtDate(t) : '–');
+    const tabs = [['users', '👥', L('Pengguna', 'Users'), A.users.length], ['reqs', '📩', L('Permohonan', 'Requests'), A.reqs.length], ['fb', '💬', L('Maklum balas', 'Feedback'), A.fb.length], ['pilot', '🎉', L('Perintis', 'Pilot'), `${A.pilot ? A.pilot.count : 0}/${A.pilot ? A.pilot.max : 10}`]];
+    const planOf = (u) => (u.pilot ? '🎉 ' + L('Perintis', 'Pilot') : u.plan === 'premium' ? `⭐ Premium${u.planUntil ? ' → ' + d(u.planUntil) : ' ∞'}` : L('Percuma', 'Free'));
+    const actions = (uid) => `<select class="admsel" data-uid="${esc(uid)}"><option value="">${L('Tukar pelan…', 'Change plan…')}</option><option value="free">${L('Percuma', 'Free')}</option><option value="m1">Premium 1 ${L('bulan', 'month')}</option><option value="y1">Premium 1 ${L('tahun', 'year')}</option><option value="inf">Premium ${L('tanpa had', 'no end')}</option><option value="pilot">🎉 ${L('Perintis', 'Pilot')}</option></select>`;
+    let body = '';
+    if (tab === 'users') body = `<div class="scroll"><table class="ntable adm-t"><tr><th>E-mel</th><th>${L('Peranan', 'Role')}</th><th>${L('Nama', 'Name')}</th><th>${L('Pelan', 'Plan')}</th><th>${L('Daftar', 'Joined')}</th><th></th></tr>${A.users.map((u) => `<tr><td>${esc(u.email || '')}</td><td>${roleName(u.role)}</td><td>${esc(u.name || '')}<br><small>${(u.profiles || []).length} ${L('profil', 'profiles')}</small></td><td>${planOf(u)}</td><td>${d(u.createdAt)}</td><td>${actions(u.id)}</td></tr>`).join('')}</table></div>`;
+    if (tab === 'reqs') body = A.reqs.length ? A.reqs.map((r) => `<div class="reqrow"><span><b>${esc(r.email || '')}</b> · ${roleName(r.role)} · ${d(r.at)}<br><small>${esc(r.note || '')}</small></span><span>${actions(r.id)} <button class="btn sm" data-act="admdel" data-col="upgrades" data-id="${esc(r.id)}">✖</button></span></div>`).join('') : `<p class="fine">${L('Tiada permohonan.', 'No requests.')}</p>`;
+    if (tab === 'fb') body = A.fb.length ? A.fb.map((f) => `<div class="fbrow ${f.status === 'selesai' ? 'done' : ''}"><div><b>${{ pepijat: '🐞', cadangan: '💡', soalan: '❓' }[f.type] || '💬'} ${esc(f.email || L('tetamu', 'guest'))}</b> · ${roleName(f.role)} · ${d(f.at)} · <code>${esc(f.page || '')}</code> · ${esc(f.ver || '')}<p>${esc(f.msg || '')}</p><small>${esc(f.profile || '')} · ${esc((f.ua || '').slice(0, 80))}</small></div><div>${f.status !== 'selesai' ? `<button class="btn sm" data-act="admfbdone" data-id="${esc(f.id)}">✅ ${L('Selesai', 'Done')}</button>` : ''} <button class="btn sm" data-act="admdel" data-col="feedback" data-id="${esc(f.id)}">🗑️</button></div></div>`).join('') : `<p class="fine">${L('Belum ada maklum balas.', 'No feedback yet.')}</p>`;
+    if (tab === 'pilot') { const P = A.pilot || { count: 0, max: 10, open: true }; body = `<p>${L('Tempat perintis digunakan', 'Pilot slots used')}: <b>${P.count}/${P.max}</b> · ${P.open ? L('🟢 Dibuka', '🟢 Open') : L('🔴 Ditutup', '🔴 Closed')}</p><form id="admPilot" class="subj-row"><input type="number" name="max" min="0" max="1000" value="${P.max}"><label class="check"><input type="checkbox" name="open" ${P.open ? 'checked' : ''}> ${L('Dibuka', 'Open')}</label><button class="btn primary" type="submit">💾 ${L('Simpan', 'Save')}</button></form><p class="fine">${L('Pengguna baharu mendapat Premium Perintis secara automatik sehingga tempat penuh. Untuk tamatkan perintis, tukar setiap pengguna kepada Percuma/Premium dalam tab Pengguna.', 'New users get Pilot Premium automatically until slots are full. To end the pilot, switch each user to Free/Premium in the Users tab.')}</p>`; }
+    return shell(`<h2 class="page-t">🛠️ Admin</h2>
+      <div class="modesw">${tabs.map(([k, i, l, c]) => `<a href="#/admin?t=${k}" class="${k === tab ? 'on' : ''}">${i} ${l} <small>${c}</small></a>`).join('')}</div>
+      <div class="card">${body}</div><div class="actions-row center"><button class="btn" data-act="admreload">🔄 ${L('Muat semula', 'Refresh')}</button></div>`, '#/admin');
   }
   // ----- Belajar dengan Momo (child-friendly slides) -----
   function viewKids(t, id) {
@@ -1064,8 +1233,8 @@
       <p class="lead">${L('Belajar sambil bermain! Setiap kali tersilap, permainan akan menerangkan jawapan supaya anda faham.', 'Learn while you play! Whenever you slip up, the game explains the answer so you understand.')}</p>
       ${tahunTabs(t, '#/main?t=')}
       <section class="units games">${window.GAMES.list.map((x) => `
-        <a class="unit gamecard" href="#/main/${x.id}?t=${t}">
-          <span class="uicon">${x.icon}</span><span class="utitle">${x.name}</span>
+        <a class="unit gamecard ${PREM() || FREE().games.includes(x.id) ? '' : 'locked'}" href="#/main/${x.id}?t=${t}">
+          <span class="uicon">${x.icon}</span><span class="utitle">${x.name}${lockTag(PREM() || FREE().games.includes(x.id))}</span>
           <span class="umeta">${x.desc}</span>
           <span class="umeta"><b>🏆 ${L('Rekod', 'Best')}: ${g[x.id + '-' + t] || 0}</b></span>
         </a>`).join('')}</section>`, '#/main');
@@ -1113,9 +1282,15 @@
             <button class="btn" data-act="export">⬇️ ${L('Muat turun sandaran', 'Download backup')}</button>
             <label class="btn">⬆️ ${L('Pulihkan sandaran', 'Restore backup')}<input type="file" accept="application/json,.json" id="importFile" hidden></label>
           </div>
+          ${p.owner && Sync.enabled ? `<div class="plancard ${PREM() ? 'on' : ''}"><div><small>${L('Pelan', 'Plan')} · ${roleName(ROLE())}</small><b>${PREM() ? '⭐ ' : ''}${planLabel()}</b>${Sync.plan && Sync.plan.until ? `<small>${L('hingga', 'until')} ${fmtDate(Sync.plan.until)}</small>` : ''}</div><a class="btn sm ${PREM() ? '' : 'primary'}" href="#/premium">${PREM() ? L('Lihat', 'View') : L('Naik taraf', 'Upgrade')}</a></div>` : ''}
+          ${ROLE() === 'teacher' ? `<a class="btn primary" href="#/kelas">🏫 ${L('Urus Kelas Saya', 'Manage My Class')}</a>` : ''}
+          ${Sync.isAdmin() ? `<a class="btn dark" href="#/admin" style="margin-left:6px">🛠️ Admin</a>` : ''}
+          ${ROLE() === 'student' ? `<div class="stucls"><h3 style="margin-top:16px">🏫 ${L('Kelas saya', 'My class')}</h3>${(Sync.classes || []).length ? Sync.classes.map((c) => `<div class="reqrow"><span><b>${esc(c.name)}</b><br><small>${esc(c.teacherName || '')}</small></span><span>${c.premium ? '⭐ Premium' : ''}</span></div>`).join('') : `<p class="fine">${L('Belum menyertai kelas.', 'Not in a class yet.')}</p>`}
+            <form id="joinForm" class="subj-row"><input name="code" required maxlength="8" placeholder="${L('Kod kelas', 'Class code')}" style="text-transform:uppercase"><button class="btn" type="submit">${L('Sertai', 'Join')}</button></form></div>` : ''}
           <h3 style="margin-top:20px">${L('Akaun', 'Account')}</h3>
           <div class="actions-row">
-            ${p.owner ? `<button class="btn" data-act="kids">👨‍👩‍👧 ${L('Tukar anak', 'Switch child')}</button>` : ''}
+            ${p.owner && ROLE() === 'parent' ? `<button class="btn" data-act="kids">👨‍👩‍👧 ${L('Tukar anak', 'Switch child')}</button>` : ''}
+            <button class="btn" data-act="feedback">💬 ${L('Maklum balas', 'Feedback')}</button>
             <button class="btn" data-act="logout">🚪 ${p.owner ? L('Log keluar', 'Log out') : L('Tukar murid', 'Switch pupil')}</button>
             <button class="btn danger" data-act="reset-data">🗑️ ${L('Padam kemajuan', 'Erase progress')}</button>
           </div>
@@ -1171,6 +1346,7 @@
       <p class="fine">${L('Tandatangan ibu bapa', 'Parent\'s signature')}: ____________________ &nbsp;&nbsp; ${L('Tandatangan guru', 'Teacher\'s signature')}: ____________________</p>`, `${L('Laporan', 'Report')} ${p.name}`);
   }
   function doPrint(html, title) {
+    if (!PREM()) { go('#/premium?f=print'); return; }
     const el = $('#print'); el.innerHTML = `<div class="pdoc">${html}<div class="pfoot">${esc(CFG.appName || 'MateMagik')} · ${L('Matematik KSSR', 'KSSR Mathematics')}</div></div>`;
     if (window.AndroidBridge) { window.AndroidBridge.print(title); return; } // Android app: native print / Save as PDF
     const old = document.title; document.title = title;
@@ -1194,6 +1370,7 @@
     const enter = () => { if (S.lastPage !== pageKey) { S.lastPage = pageKey; app.classList.remove('pg-enter'); void app.offsetWidth; app.classList.add('pg-enter'); clearTimeout(S.enterT); S.enterT = setTimeout(() => app.classList.remove('pg-enter'), 900); } };
     if (!S.p) { app.innerHTML = Sync.user && parts[0] === 'anak' ? viewChildren() : viewLogin(); S.navFresh = false; enter(); return; }
     if (S.p.streak && S.p.streak.last !== today()) { touchStreak(); Store.put(S.p); } // daily gift when the app is opened
+    const locked = gate(parts, params);
     let html;
     switch (parts[0]) {
       case undefined: html = viewHome(); break;
@@ -1202,20 +1379,28 @@
       case 'latihan': {
         const t = +parts[1], id = parts[2];
         if (!unitOf(t, id)) { html = viewHome(); break; }
+        if (locked) { html = viewPremium(locked); break; }
         const subj = params.get('m') === 's', kb = params.get('k') === '1';
         const s = S.session;
         // a NEW random set every time the page is opened (fixes repeated questions)
-        if (S.navFresh || !s || s.t !== t || s.id !== id || s.subj !== subj || s.kbatOnly !== kb) startPractice(t, id, kb, subj);
+        if (S.navFresh || !s || s.t !== t || s.id !== id || s.subj !== subj || s.kbatOnly !== kb) {
+          if (!practiceAllowed()) { html = viewPremium('practice'); break; }
+          startPractice(t, id, kb, subj); if (!PREM()) { S.p.daily.n++; Store.put(S.p); }
+        }
         html = viewPractice(); break;
       }
       case 'ujian':
+        if (locked) { html = viewPremium(locked); break; }
         if (parts[1] === 'jalan') { html = viewTestRun(); setTimeout(startTimer, 0); }
         else if (parts[1] === 'hasil') html = viewTestResult();
         else html = viewTestSetup(params);
         break;
       case 'album': html = viewAlbum(); break;
-      case 'sijil': html = viewCerts(); break;
-      case 'main': html = parts[1] ? viewGame(parts[1], params) : viewGames(params); break;
+      case 'sijil': html = locked ? viewPremium(locked) : viewCerts(); break;
+      case 'kelas': html = locked ? viewPremium(locked) : viewClass(); break;
+      case 'admin': html = viewAdmin(params); break;
+      case 'premium': html = viewPremium(params.get('f') || ''); break;
+      case 'main': html = locked ? viewPremium(locked) : parts[1] ? viewGame(parts[1], params) : viewGames(params); break;
       case 'cetak': html = viewPrint(params); break;
       case 'sifir': html = viewSifir(params); break;
       case 'laporan': html = viewReport(); break;
@@ -1258,30 +1443,37 @@
     }
     if (f.id === 'signinForm' || f.id === 'signupForm') {
       const err = $('#authErr'), btn = f.querySelector('button[type=submit]');
-      const email = (d.email || '').trim().toLowerCase();
+      const email = (d.email || '').trim().toLowerCase(), role = S.upgrade ? 'parent' : (d.role || S.signRole || 'parent');
       if (f.id === 'signupForm' && d.pw !== d.pw2) { err.textContent = L('Kata laluan tidak sama.', 'Passwords do not match.'); return; }
-      if (f.id === 'signupForm' && !S.upgrade && ((d.name || '').trim().length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(d.dob || ''))) { err.textContent = L('Sila isi nama dan tarikh lahir murid.', 'Please fill in the pupil\'s name and date of birth.'); return; }
+      if (f.id === 'signupForm' && !S.upgrade && (d.name || '').trim().length < 2) { err.textContent = L('Sila isi nama.', 'Please fill in the name.'); return; }
+      if (f.id === 'signupForm' && !S.upgrade && role !== 'teacher' && !/^\d{4}-\d{2}-\d{2}$/.test(d.dob || '')) { err.textContent = L('Sila isi tarikh lahir.', 'Please fill in the date of birth.'); return; }
       btn.disabled = true; const old = btn.textContent; btn.textContent = '…';
       try {
         if (f.id === 'signupForm') await Sync.signUp(email, d.pw); else await Sync.signIn(email, d.pw);
         if (S.upgrade) { // move guest progress into the account
           const g = Store.get(S.upgrade); S.upgrade = null;
-          if (g && !g.owner) { g.owner = Sync.user.uid; Store.put(g); await Sync.saveNow(g); S.p = g; S.navFresh = true; go('#/'); render(); toast(L('☁️ Kemajuan dipindahkan ke akaun anda', '☁️ Progress moved into your account')); return; }
+          if (g && !g.owner) { g.owner = Sync.user.uid; await Sync.ensureAccount({ role: 'parent', name: g.name, profiles: [g.id], consent: true }); cachePlan(); Store.put(g); await Sync.saveNow(g); S.p = g; S.navFresh = true; go('#/'); render(); toast(L('☁️ Kemajuan dipindahkan ke akaun anda', '☁️ Progress moved into your account')); return; }
         }
-        if (f.id === 'signupForm') { // first pupil created together with the account
-          const auto = d.tahun === 'auto', kid = newProfile(d.name.trim(), d.dob, auto ? tahunFromDob(d.dob) : +d.tahun, auto); kid.owner = Sync.user.uid;
+        if (f.id === 'signupForm') { // first profile created together with the account
+          const teacher = role === 'teacher', auto = !teacher && d.tahun === 'auto', nm = d.name.trim();
+          const kid = newProfile(nm, teacher ? '' : d.dob, teacher ? +d.tahun : auto ? tahunFromDob(d.dob) : +d.tahun, auto); kid.owner = Sync.user.uid;
+          await Sync.ensureAccount({ role, name: nm, school: (d.school || '').trim(), profiles: [kid.id], consent: !!d.consent }); cachePlan();
           try { await Sync.saveNow(kid); } catch (e2) { console.warn(e2); }
-          S.p = syncTahun(kid); S.navFresh = true; Store.put(kid); go('#/'); render(); toast(`${L('Selamat datang', 'Welcome')}, ${esc(kid.name)}! 🎉`); return;
+          S.p = syncTahun(kid); S.navFresh = true; Store.put(kid);
+          if (role === 'student' && (d.code || '').trim()) { try { const r = await Sync.joinByCode(d.code); toast(L(`📨 Permintaan dihantar ke kelas ${esc(r.name)}`, `📨 Request sent to class ${esc(r.name)}`)); } catch (e3) { toast('⚠️ ' + esc(e3.message)); } }
+          go(teacher ? '#/kelas' : '#/'); render();
+          toast(Sync.acct && Sync.acct.pilot ? L('🎉 Tahniah! Anda mendapat Premium Perintis percuma!', '🎉 Congratulations! You got free Pilot Premium!') : `${L('Selamat datang', 'Welcome')}, ${esc(nm)}! 🎉`); return;
         }
-        toast(`☁️ ${esc(email)}`); openChildren();
+        toast(`☁️ ${esc(email)}`); await afterSignIn();
       } catch (e) { err.textContent = e.message; btn.disabled = false; btn.textContent = old; }
     }
     if (f.id === 'childForm') {
       const name = (d.name || '').trim(), dob = d.dob || '';
       if (name.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) { $('#childErr').textContent = L('Isi nama dan tarikh lahir.', 'Fill in the name and date of birth.'); return; }
       const auto = d.tahun === 'auto';
+      if ((S.kids || []).length >= Sync.profileLimit()) { $('#childErr').textContent = L(`Had ${Sync.profileLimit()} profil untuk akaun ini sudah dicapai.`, `This account's limit of ${Sync.profileLimit()} profiles is reached.`); return; }
       const p = newProfile(name, dob, auto ? tahunFromDob(dob) : +d.tahun, auto); p.owner = Sync.user.uid;
-      try { await Sync.saveNow(p); } catch (e) { toast('⚠️ ' + esc(e.message)); }
+      try { await Sync.addProfile(p); } catch (e) { $('#childErr').textContent = e.message; return; }
       S.p = syncTahun(p); S.navFresh = true; Store.put(p); go('#/'); render(); toast(`${L('Selamat datang', 'Welcome')}, ${esc(p.name)}! 🎉`);
     }
     if (f.id === 'linkForm') {
@@ -1302,6 +1494,24 @@
       const fb = $('.feedback'); fb && fb.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
     if (f.id === 'testSubj') { saveSubj(); const Tt = S.test; if (Tt.i < Tt.n - 1) { Tt.i++; render(); startTimer(); } else submitTest(false); }
+    if (f.id === 'upgForm') { try { await Sync.upgradeRequest(d.note || ''); toast(L('📩 Permohonan dihantar. Admin akan menghubungi anda.', '📩 Request sent. The admin will contact you.')); f.reset(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
+    if (f.id === 'joinForm') { const b2 = f.querySelector('button'); b2.disabled = true; try { const r = await Sync.joinByCode(d.code || ''); toast(L(`📨 Permintaan dihantar kepada ${esc(r.teacherName || r.name)}. Tunggu cikgu terima.`, `📨 Request sent to ${esc(r.teacherName || r.name)}. Wait for your teacher to accept.`)); f.reset(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } b2.disabled = false; return; }
+    if (f.id === 'clsForm') { try { S.cls.name = d.name.trim(); S.cls.tahun = +d.tahun; S.cls.teacherName = (Sync.acct && Sync.acct.name) || ''; await Sync.saveClass(S.cls); toast(L('✅ Disimpan', '✅ Saved')); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
+    if (f.id === 'clsAdd') {
+      const er = $('#clsErr'); er.textContent = ''; const em = (d.email || '').trim().toLowerCase();
+      if (S.cls.students.length >= 30) { er.textContent = L('Kelas sudah penuh (30 murid).', 'The class is full (30 students).'); return; }
+      try {
+        const u = await Sync.lookupEmail(em);
+        if (!u) { er.textContent = L('E-mel ini belum didaftarkan. Minta murid daftar dahulu sebagai “Murid”.', 'This email is not registered yet. Ask the student to sign up as “Student” first.'); return; }
+        if (u.role !== 'student') { er.textContent = L('Akaun ini bukan akaun Murid.', 'This is not a Student account.'); return; }
+        if (S.cls.students.includes(u.uid)) { er.textContent = L('Murid ini sudah ada dalam kelas.', 'This student is already in the class.'); return; }
+        S.cls.students.push(u.uid); S.cls.info = { ...(S.cls.info || {}), [u.uid]: { name: u.name || '', email: em } };
+        await Sync.saveClass(S.cls); await Sync.dropRequest(u.uid); S.clsReq = (S.clsReq || []).filter((r) => r.id !== u.uid);
+        toast(L(`✅ ${esc(u.name || em)} ditambah. Murid kini mendapat Premium.`, `✅ ${esc(u.name || em)} added. The student now gets Premium.`)); render();
+      } catch (e2) { er.textContent = e2.message; S.cls.students = S.cls.students.filter((x) => x !== undefined); }
+      return;
+    }
+    if (f.id === 'admPilot') { try { await Sync.adminSetPilot({ max: +d.max || 0, open: !!d.open, count: (S.adm.pilot && S.adm.pilot.count) || 0 }); toast('✅'); loadAdmin(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
     if (f.id === 'sfForm') { const Q = S.sfQuiz; if (!Q) return; const k = Q.qs[Q.i], ok = +String(d.ans).trim() === Q.n * k; if (ok) Q.ok++; Q.last = { ok, a: Q.n, b: k }; Q.i++; beep(ok); if (Q.i >= Q.qs.length) { S.p.xp += Q.ok * 3; Store.put(S.p); if (Q.ok === 10) { confetti(); award(0, L(`Hafal Sifir ${Q.n}`, `Knows the ${Q.n} times table`)); } } rerenderKeepScroll(); const i = $('#sfForm input'); if (i) i.focus(); return; }
     if (f.id === 'forgotForm') { const btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = L('Menghantar…', 'Sending…'); await sendForgot(d.email.trim()); if (btn.isConnected) { btn.disabled = false; btn.textContent = '📧 ' + L('Hantar pautan set semula', 'Send reset link'); } return; }
     if (f.id === 'testForm') { const u = d.u && unitOf(+d.t, d.u) ? d.u : ''; const code = makeCode(+d.t, +d.n, !!d.kbat, d.kind, u); if (startTest(code, !!d.timer)) go('#/ujian/jalan'); }
@@ -1399,11 +1609,22 @@
     if (a === 'kids') { openChildren(); return; }
     if (a === 'upgrade') { S.upgrade = S.p.id; S.loginTab = 'daftar'; S.p = null; Store.clearCurrent(); go('#/'); render(); return; }
     if (a === 'copycode') { const c = S.p.id; try { await navigator.clipboard.writeText(c); toast(L('📋 Kod Sync disalin', '📋 Sync Code copied')); } catch { toast(c); } }
-    if (a === 'logout') { if (S.p && S.p.owner || (!S.p && Sync.user)) { try { await Sync.signOut(); } catch { /* */ } } S.kids = null; S.p = null; S.session = null; S.test = null; Store.clearCurrent(); go('#/'); render(); }
+    if (a === 'logout') { if (S.p && S.p.owner || (!S.p && Sync.user)) { try { await Sync.signOut(); } catch { /* */ } } S.kids = null; S.p = null; S.session = null; S.test = null; S.cls = null; S.adm = null; S.clsErr = null; Store.clearCurrent(); go('#/'); render(); if (Sync.enabled) Sync.pilotInfo().then((x) => { S.pilot = x; if (!S.p) render(); }); }
     if (a === 'reset-data') { if (await ask(L(`Padam semua kemajuan untuk ${esc(S.p.name)}? Tindakan ini tidak boleh dibatalkan.`, `Erase all progress for ${esc(S.p.name)}? This cannot be undone.`), L('Padam', 'Erase'))) { const p = { ...newProfile(S.p.name, S.p.dob, S.p.tahun, S.p.tahunAuto !== false), id: S.p.id, owner: S.p.owner, streak: { last: today(), count: 0 } }; /* keep today so no new daily gift */ S.p = p; Store.put(p); toast(L('Kemajuan dipadam.', 'Progress erased.')); render(); } }
     if (a === 'export' && window.AndroidBridge) { const ok = window.AndroidBridge.saveText(`matemagik-${String(S.p.name).replace(/[^a-z0-9]/gi, '_')}-${S.p.id}.json`, JSON.stringify(S.p, null, 1)); if (!ok) toast(L('⚠️ Gagal menyimpan fail.', '⚠️ Could not save the file.')); return; }
     if (a === 'export') { const blob = new Blob([JSON.stringify(S.p, null, 1)], { type: 'application/json' }); const u = URL.createObjectURL(blob); const l = document.createElement('a'); l.href = u; l.download = `matemagik-${String(S.p.name).replace(/[^a-z0-9]/gi, '_')}-${S.p.id}.json`; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); }
     if (a === 'install') { openInstall(); return; }
+    if (a === 'feedback') { openFeedback(); return; }
+    if (a === 'signrole') { const f = $('#signupForm'), keep = f ? { email: f.email.value, pw: f.pw.value, pw2: f.pw2.value } : null; S.signRole = b.value; render(); const g = $('#signupForm'); if (g && keep) { g.email.value = keep.email; g.pw.value = keep.pw; g.pw2.value = keep.pw2; } return; }
+    if (a === 'clscopy') { try { await navigator.clipboard.writeText(S.cls.code); toast(L('📋 Kod disalin', '📋 Code copied')); } catch { toast(S.cls.code); } return; }
+    if (a === 'clsnewcode') { if (!(await ask(L('Buat kod kelas baharu? Kod lama tidak boleh digunakan lagi.', 'Make a new class code? The old code will stop working.')))) return; const old = S.cls.code; S.cls.code = newCode(); try { await Sync.saveClass(S.cls); await Sync.db.collection('classCodes').doc(old).delete().catch(() => {}); render(); } catch (e2) { S.cls.code = old; toast('⚠️ ' + esc(e2.message)); } return; }
+    if (a === 'clsok') { const r = (S.clsReq || []).find((x) => x.id === b.dataset.id); if (!r) return; if (S.cls.students.length >= 30) { toast(L('Kelas sudah penuh (30 murid).', 'The class is full (30 students).')); return; } S.cls.students = [...new Set([...S.cls.students, r.id])]; S.cls.info = { ...(S.cls.info || {}), [r.id]: { name: r.name || '', email: r.email || '' } }; try { await Sync.saveClass(S.cls); await Sync.dropRequest(r.id); S.clsReq = S.clsReq.filter((x) => x.id !== r.id); toast(L(`✅ ${esc(r.name || r.email)} diterima`, `✅ ${esc(r.name || r.email)} accepted`)); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
+    if (a === 'clsno') { await Sync.dropRequest(b.dataset.id); S.clsReq = (S.clsReq || []).filter((x) => x.id !== b.dataset.id); render(); return; }
+    if (a === 'clsrm') { const sid = b.dataset.id, nm = (((S.clsMembers || {})[sid] || {}).name) || ((S.cls.info || {})[sid] || {}).name || ''; if (!(await ask(L(`Keluarkan <b>${esc(nm)}</b> daripada kelas? Murid akan kehilangan Premium daripada kelas ini (kemajuannya tidak dipadam).`, `Remove <b>${esc(nm)}</b> from the class? The student loses Premium from this class (their progress is not deleted).`), L('Keluarkan', 'Remove')))) return; S.cls.students = S.cls.students.filter((x) => x !== sid); const inf = { ...(S.cls.info || {}) }; delete inf[sid]; S.cls.info = inf; try { await Sync.saveClass(S.cls); await Sync.dropMember(sid); toast(L('Murid dikeluarkan.', 'Student removed.')); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
+    if (a === 'clsreload') { e.preventDefault(); S.cls = null; S.clsErr = null; render(); return; }
+    if (a === 'admreload') { loadAdmin(); return; }
+    if (a === 'admdel') { if (!(await ask(L('Padam item ini?', 'Delete this item?')))) return; try { await Sync.adminDel(b.dataset.col, b.dataset.id); loadAdmin(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
+    if (a === 'admfbdone') { try { await Sync.adminUpdate('feedback', b.dataset.id, { status: 'selesai' }); loadAdmin(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
     if (a === 'kidnext' || a === 'kidprev' || a === 'kidgo') { if (!S.kid) return; S.kid.i = a === 'kidgo' ? +b.dataset.i : S.kid.i + (a === 'kidnext' ? 1 : -1); S.kid.pick = null; if (speechOK()) speechSynthesis.cancel(); if (window.SFX) SFX.flip(); rerenderKeepScroll(); const el = $('#kidTop'); if (el && el.getBoundingClientRect().top < 60) el.scrollIntoView({ behavior: 'smooth', block: 'start' }); return; }
     if (a === 'kidsay') { const x = KIDS(+S.kid.key.split('-')[0], S.kid.key.split('-').slice(1).join('-'))[S.kid.i]; if (!x) return; speak(x.say + (x.try ? ' ' + x.try.q : '')); return; }
     if (a === 'kidpick') { const [tt, uid] = [+S.kid.key.split('-')[0], S.kid.key.split('-').slice(1).join('-')]; const x = KIDS(tt, uid)[S.kid.i]; if (!x || !x.try) return; S.kid.pick = +b.dataset.i; const ok = S.kid.pick === x.try.a; beep(ok); if (ok) { S.p.lessons = S.p.lessons || {}; if (!S.p.lessons[S.kid.key]) { S.p.lessons[S.kid.key] = Date.now(); S.p.xp += 15; Store.put(S.p); confetti(); } } rerenderKeepScroll(); return; }
@@ -1449,6 +1670,9 @@
     try {
       await Sync.init();
       if (!Sync.user || Sync.user.uid !== S.p.owner) { S.p = null; Store.clearCurrent(); render(); return; } // signed out elsewhere
+      const before = JSON.stringify(Sync.plan);
+      if (!Sync.acct || Sync.acct.cached) await Sync.ensureAccount({ role: 'parent', profiles: [S.p.id] }); else { await Sync.loadClasses(); Sync.computePlan(); }
+      cachePlan(); if (JSON.stringify(Sync.plan) !== before) rerenderKeepScroll();
       const r = await Sync.pull(S.p.id); if (r) { S.p = syncTahun(Sync.merge(S.p, r)); Store.put(S.p); rerenderKeepScroll(); } else Sync.push(S.p);
     } catch (e) { console.warn('Sync failed (offline?)', e); }
   }
@@ -1456,11 +1680,12 @@
     Store.migrate();
     const cur = Store.current();
     if (cur) S.p = Store.get(cur);
+    if (S.p && S.p.owner) restorePlan(S.p.owner);
     if (S.p) { S.p.units = S.p.units || {}; S.p.tests = S.p.tests || []; S.p.streak = S.p.streak || { last: '', count: 0 }; S.p.games = S.p.games || {}; S.p.stickers = S.p.stickers || {}; S.p.certs = S.p.certs || {}; syncTahun(S.p); }
     render();
     if (Sync.enabled) {
       if (S.p && S.p.owner) pullLatest();
-      else if (!S.p) Sync.init().then(() => { if (Sync.user && !S.p) openChildren(); }).catch(() => {});
+      else if (!S.p) Sync.init().then(() => { if (Sync.user && !S.p) afterSignIn(); else Sync.pilotInfo().then((x) => { S.pilot = x; if (!S.p) render(); }); }).catch(() => {});
     }
     // refresh when the user comes back to this tab/app (progress made on another device appears)
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pullLatest(); });

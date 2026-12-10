@@ -795,3 +795,54 @@ button.sf-ans.hide::after{content:'?';position:absolute;inset:0;display:grid;pla
   .pnote .svbox .sv{max-width:330px!important}
   .xm-grid{display:block}
 }
+
+/* ===== accounts, plans, class, admin ===== */
+.lk{font-size:.8em;margin-left:4px;filter:grayscale(.2)}
+.gamecard.locked{opacity:.78}
+.pilotbar{margin:10px 0 4px;padding:10px 12px;border-radius:14px;background:linear-gradient(135deg,#fff3c4,#ffe1f0);border:1px solid #ffd377;font-size:14px;text-align:left}
+.rolepick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:6px}
+.rolepick label{margin:0;display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;padding:12px 6px;border-radius:16px;border:1.5px solid var(--line);background:#fff;cursor:pointer;transition:border-color .2s,box-shadow .2s,transform .15s}
+.rolepick label.on{border-color:#7c5cff;box-shadow:0 0 0 4px rgba(124,92,255,.15);transform:translateY(-2px)}
+.rolepick input{position:absolute;opacity:0;pointer-events:none}
+.rp-i{font-size:30px;line-height:1.1}
+.rolepick b{font-size:15px}.rolepick small{font-size:11px;color:var(--ink2);font-weight:600}
+.consent{font-size:13.5px;font-weight:600;align-items:flex-start!important;line-height:1.4}
+.consent input{margin-top:2px;flex:none}
+.planchip{display:inline-block;padding:2px 10px;border-radius:99px;background:#eee9de;font-weight:800;font-size:.92em}
+.planchip.on{background:linear-gradient(135deg,#ffe08a,#ffb648);color:#5a3a00}
+.pill.planpill{text-decoration:none;color:inherit}
+.pill.planpill.on{background:linear-gradient(135deg,#ffe08a,#ffb648);border:0;color:#5a3a00}
+.pill.fbpill{cursor:pointer;font:inherit;font-weight:700}
+@media (max-width:820px){.fbpill span,.planpill span{display:none}}
+.prem-hero{text-align:center;padding:26px 18px;border-radius:28px;margin-bottom:16px;background:linear-gradient(135deg,#1d1b4c,#5b3fd1 60%,#2ec5ff);color:#fff;box-shadow:0 24px 50px -24px rgba(59,47,143,.8)}
+.prem-hero h2{font-size:30px;margin:4px 0}
+.prem-star{font-size:54px;filter:drop-shadow(0 6px 14px rgba(255,200,80,.7))}
+.prem-why{background:rgba(255,255,255,.15);border-radius:14px;padding:8px 12px;display:inline-block}
+.prem-hero .planchip{color:#5a3a00}
+.prem-t td:not(:first-child),.prem-t th:not(:first-child){text-align:center;white-space:nowrap}
+.prem-t td:first-child{text-align:left}
+.prem-prices{padding-left:18px}
+.fb-c{text-align:left;max-width:460px}
+.fb-c textarea{display:block;width:100%;margin-top:5px;padding:12px;border-radius:14px;border:1.5px solid rgba(124,92,255,.25);font:inherit;resize:vertical}
+.fb-types{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 12px}
+.fb-types label{margin:0}
+.fb-types input{position:absolute;opacity:0}
+.fb-types span{display:inline-block;padding:8px 12px;border-radius:99px;border:1.5px solid var(--line);cursor:pointer;font-weight:700;font-size:14px;background:#fff}
+.fb-types input:checked+span{border-color:#7c5cff;background:#f1edff;color:#3b2f8f}
+.plancard{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px 14px;border-radius:16px;margin:10px 0;background:#f6f3ec;border:1px solid var(--line)}
+.plancard.on{background:linear-gradient(135deg,#fff6da,#fff);border-color:#ffd377}
+.plancard div{display:flex;flex-direction:column}
+.plancard small{color:var(--ink2);font-weight:600;font-size:12px}
+.codebig{font-size:40px;font-weight:900;letter-spacing:.12em;text-align:center;padding:10px;border-radius:18px;background:linear-gradient(135deg,#f1edff,#e3f6ff);color:#3b2f8f;font-family:ui-monospace,Menlo,monospace}
+.cls-count{display:flex;align-items:center;gap:10px;margin:12px 0 4px}
+.cls-count .ubar{flex:1;--uc:#7c5cff}
+.reqrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:#fff;margin:6px 0;flex-wrap:wrap}
+.cls-t td,.adm-t td{text-align:left;vertical-align:middle;font-size:14px}
+.cls-t small,.adm-t small{color:var(--ink2)}
+.admsel{padding:6px 8px;border-radius:10px;border:1px solid var(--line);font:inherit;font-size:13px}
+.fbrow{display:flex;justify-content:space-between;gap:12px;padding:12px;border-radius:14px;border:1px solid var(--line);background:#fff;margin:8px 0;font-size:14px}
+.fbrow p{margin:6px 0;font-size:15px;white-space:pre-wrap}
+.fbrow.done{opacity:.55}
+.stucls .subj-row input{font-size:18px}
+@media (max-width:560px){.rolepick{gap:6px}.rp-i{font-size:24px}.codebig{font-size:32px}}
+@media (max-width:560px){.stats .pill.fbpill,.stats .pill.planpill{display:inline-flex;align-items:center;padding:4px 9px}}

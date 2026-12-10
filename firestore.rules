@@ -115,7 +115,7 @@ service cloud.firestore {
     // email → account lookup (so a teacher can add a student by email)
     match /emails/{em} {
       allow get: if signedIn() && (resource.data.uid == me() || isAdmin()
-                                   || (exists(/databases/$(db)/documents/users/$(request.auth.uid)) && userOf(me()).role == 'teacher'));
+                                   || (exists(/databases/$(db)/documents/users/$(request.auth.uid)) && userOf(me()).role in ['teacher', 'parent']));
       allow create, update: if signedIn() && em == request.auth.token.email.lower() && request.resource.data.uid == me();
       allow delete: if signedIn() && (resource.data.uid == me() || isAdmin());
     }
@@ -144,6 +144,38 @@ service cloud.firestore {
         allow read: if signedIn() && (me() == tid || me() == sid || isAdmin());
         allow create, update: if signedIn() && me() == sid && request.resource.data.uid == sid;
         allow delete: if signedIn() && (me() == tid || me() == sid || isAdmin());
+      }
+    }
+
+    // ---------- families: a parent links a child's own Student account (child must accept) ----------
+    match /families/{pid} {
+      function myEmail() { return request.auth.token.email.lower(); }
+      function famOk(d) {
+        return d.parent == pid && d.students is list && d.invites is list
+          && d.students.size() + d.invites.size() + userOf(pid).get('profiles', []).size() <= 5
+          && (d.premium == false || premiumOf(userOf(pid)) || isAdmin());
+      }
+      allow read: if signedIn() && (me() == pid || me() in resource.data.students || myEmail() in resource.data.invites || isAdmin());
+      allow create: if signedIn() && me() == pid && userOf(pid).role == 'parent' && famOk(request.resource.data)
+        && request.resource.data.students.size() == 0;
+      // parent: may invite / cancel / remove, but can never add a child's account directly
+      allow update: if signedIn() && me() == pid && famOk(request.resource.data)
+          && request.resource.data.students.toSet().difference(resource.data.students.toSet()).size() == 0
+        // child: accept (add only myself, remove my e-mail), decline (remove my e-mail) or leave (remove only myself)
+        || signedIn() && me() != pid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['students', 'invites'])
+          && ((myEmail() in resource.data.invites
+               && request.resource.data.invites.toSet() == resource.data.invites.toSet().difference([myEmail()].toSet())
+               && (request.resource.data.students.toSet() == resource.data.students.toSet().union([me()].toSet())
+                   || request.resource.data.students.toSet() == resource.data.students.toSet()))
+            || (me() in resource.data.students
+               && request.resource.data.students.toSet() == resource.data.students.toSet().difference([me()].toSet())
+               && request.resource.data.invites.toSet() == resource.data.invites.toSet()))
+        || isAdmin();
+      allow delete: if signedIn() && (me() == pid || isAdmin());
+      match /members/{sid} {
+        allow read: if signedIn() && (me() == pid || me() == sid || isAdmin());
+        allow create, update: if signedIn() && me() == sid && sid in get(/databases/$(db)/documents/families/$(pid)).data.students;
+        allow delete: if signedIn() && (me() == pid || me() == sid || isAdmin());
       }
     }
 

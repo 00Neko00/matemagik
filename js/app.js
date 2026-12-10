@@ -571,22 +571,89 @@
     const map = new Map(); local.forEach((p) => map.set(p.id, p)); remote.forEach((r) => map.set(r.id, Sync.merge(map.get(r.id), r)));
     return [...map.values()].map(syncTahun).sort((a, b) => String(a.name).localeCompare(b.name));
   }
+  // ---- family links (parent ↔ child's own Student account) ----
+  async function loadFamily() {
+    if (!Sync.user) return;
+    const r = ROLE();
+    if (r === 'parent') { const [f, m] = await Promise.all([Sync.myFamily(), Sync.familyMembers()]); S.fam = f; S.famMem = m; Sync.familySyncPremium(); }
+    else if (r === 'student') { S.invites = await Sync.myInvites(); }
+    if (/^#\/(anak|profil|$)/.test(location.hash) || location.hash === '#/' || location.hash === '') rerenderKeepScroll();
+  }
+  const agoTxt = (t) => { if (!t) return '–'; const d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? L('hari ini', 'today') : d === 1 ? L('semalam', 'yesterday') : L(`${d} hari lalu`, `${d} days ago`); };
+  function inviteCards() {
+    const inv = S.invites || [], fams = Sync.families || [];
+    return `${inv.map((f) => `<div class="famcard invite"><div>👪 <b>${esc(f.parentEmail || '')}</b> ${L('(ibu bapa) mahu menyambung akaun anda sebagai <b>ibu bapa</b>. Mereka boleh melihat kemajuan anda', 'wants to link your account as your <b>parent</b>. They will see your progress')}${f.premium ? L(' dan anda mendapat <b>⭐ Premium</b>!', ' and you get <b>⭐ Premium</b>!') : '.'}</div>
+        <div class="actions-row"><button class="btn primary sm" data-act="famyes" data-id="${esc(f.id)}">✅ ${L('Terima', 'Accept')}</button><button class="btn sm" data-act="famno" data-id="${esc(f.id)}">${L('Tolak', 'Decline')}</button></div></div>`).join('')}
+      ${fams.map((f) => `<div class="famcard"><span>👪 ${L('Disambung dengan ibu bapa', 'Linked with parent')}: <b>${esc(f.parentEmail || '')}</b>${f.premium ? ' · ⭐ Premium' : ''}</span><button class="btn sm ghost" data-act="famleave" data-id="${esc(f.id)}">${L('Putuskan', 'Unlink')}</button></div>`).join('')}`;
+  }
+  // ---- family progress board ----
+  function kidStats(units, tests, tahun) {
+    const list = Object.entries(units || {}).map(([k, u]) => { const i0 = k.indexOf('-'), t = +k.slice(0, i0), id = k.slice(i0 + 1), un = unitOf(t, id); return { t, un, best: u.best ?? u.b ?? 0, n: u.n || 0 }; }).filter((x) => x.un && x.n > 0);
+    const strong = list.filter((x) => x.best >= 80).sort((a, b) => b.best - a.best).slice(0, 2);
+    const weak = list.filter((x) => x.best < 60).sort((a, b) => a.best - b.best).slice(0, 2);
+    return { tried: list.length, strong, weak, tests: (tests || []).slice(0, 5) };
+  }
+  function boardCard(o) {
+    const st = kidStats(o.units, o.tests, o.tahun);
+    const tag = (x) => `${x.un.icon} ${esc(x.un.title)} <b>${x.best}%</b>`;
+    return `<div class="bcard">${avHtml(o.av, 'lg', true)}<div class="bmain"><div class="bhead"><b>${esc(o.name)}</b>${o.linked ? '<span class="lockchip">📧</span>' : ''}<small>${o.tahun ? T(o.tahun) : ''}</small></div>
+      <div class="bstats"><span>⭐ ${o.xp || 0}</span><span>🔥 ${o.streak || 0}</span><span>📚 ${st.tried} ${L('topik', 'topics')}</span><span>🕒 ${agoTxt(o.last)}</span></div>
+      ${st.strong.length ? `<div class="bline">💪 ${st.strong.map(tag).join(' · ')}</div>` : ''}
+      ${st.weak.length ? `<div class="bline warn">⚠️ ${L('Perlu latih', 'Needs practice')}: ${st.weak.map(tag).join(' · ')}</div>` : st.tried ? '' : `<div class="bline">💡 ${L('Belum mula berlatih', 'Has not started practising')}</div>`}
+      ${st.tests.length ? `<div class="btests">${st.tests.map((x) => `<i style="height:${Math.max(8, x)}%" class="${x >= 80 ? 'hi' : x >= 50 ? 'mid' : 'lo'}" title="${x}%"></i>`).join('')}<small>${L('Ujian terkini', 'Recent tests')}</small></div>` : ''}
+      </div></div>`;
+  }
+  function familyBoard(kids) {
+    const rows = kids.map((k) => ({ name: k.name, tahun: k.tahun, xp: k.xp, streak: (k.streak && k.streak.count) || 0, last: k.updatedAt, units: k.units, tests: (k.tests || []).map((x) => pct(x.marks ?? x.score, x.maxMarks || x.n)), av: k }));
+    ((S.fam && S.fam.students) || []).forEach((id) => { const m = (S.famMem || {})[id]; if (m) rows.push({ name: m.name, tahun: m.tahun, xp: m.xp, streak: m.streak || 0, last: m.updatedAt, units: Object.fromEntries(Object.entries(m.units || {}).map(([k, u]) => [k, { best: u.b, n: u.n }])), tests: (m.tests || []).map((x) => x.s), av: { id, avatar: m.av }, linked: true }); });
+    if (!rows.length) return '';
+    return `<details class="board" ${S.boardOpen === false ? '' : 'open'}><summary>📊 ${L('Papan kemajuan keluarga', 'Family progress board')}</summary><div class="bgrid">${rows.map(boardCard).join('')}</div></details>`;
+  }
+  // ---- parent PIN (child lock) ----
+  async function pinHash(pin) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('mm-pin:' + (Sync.user && Sync.user.uid) + ':' + pin)); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); }
+  const pinOn = () => !!(Sync.acct && Sync.acct.pinHash) && ROLE() === 'parent';
+  function pinPad(title) {
+    return new Promise((res) => {
+      const d = document.createElement('div'); d.className = 'gover modal'; let v = '';
+      const paint = (msg) => { d.innerHTML = `<div class="gover-c pinpad"><h3>🔒 ${title}</h3><div class="pindots">${[0, 1, 2, 3].map((i) => `<i class="${i < v.length ? 'on' : ''}"></i>`).join('')}</div>${msg ? `<p class="err">${msg}</p>` : ''}<div class="pinkeys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, '✖', 0, '⌫'].map((k) => `<button data-k="${k}">${k}</button>`).join('')}</div></div>`; };
+      paint(); document.body.appendChild(d);
+      d.addEventListener('click', (ev) => { const b = ev.target.closest('button'); if (!b) { if (ev.target === d) { d.remove(); res(null); } return; }
+        const k = b.dataset.k; if (k === '✖') { d.remove(); res(null); return; } if (k === '⌫') v = v.slice(0, -1); else if (v.length < 4) v += k;
+        paint(); if (v.length === 4) setTimeout(() => { d.remove(); res(v); }, 150); });
+    });
+  }
+  async function needPin() {
+    if (!pinOn()) return true;
+    for (let i = 0; i < 3; i++) { const v = await pinPad(i ? L('PIN salah — cuba lagi', 'Wrong PIN — try again') : L('PIN ibu bapa', 'Parent PIN')); if (v == null) return false; if ((await pinHash(v)) === Sync.acct.pinHash) return true; }
+    toast(L('PIN salah.', 'Wrong PIN.')); return false;
+  }
   function viewChildren() {
     const kids = S.kids || [];
     return `<div class="login"><div class="login-card wide">
       <div class="hero-mark">👨‍👩‍👧</div>
       <h1>${ROLE() === 'teacher' ? L('Profil Guru', 'Teacher Profile') : ROLE() === 'student' ? L('Profil Saya', 'My Profile') : L('Pilih Anak', 'Choose a Child')}</h1>
       <p class="sub">☁️ ${esc(Sync.user ? Sync.user.email : '')} · ${roleName(ROLE())} · <span class="planchip ${PREM() ? 'on' : ''}">${planLabel()}</span></p>
-      ${ROLE() === 'parent' ? `<p class="fine">${kids.length}/5 ${L('anak', 'children')}</p>` : ''}
+      ${ROLE() === 'parent' ? `<p class="fine">${kids.length + ((S.fam && S.fam.students) || []).length + ((S.fam && S.fam.invites) || []).length}/5 ${L('anak', 'children')}</p>` : ''}
+      ${ROLE() === 'student' ? inviteCards() : ''}
+      ${ROLE() === 'parent' && !S.kidsLoading ? familyBoard(kids) : ''}
       ${S.kidsLoading ? `<p class="fine">${L('Memuatkan…', 'Loading…')}</p>` : kids.length ? `<div class="kids">${kids.map((k) => `<div class="kidwrap"><button class="kid" data-act="pickkid" data-id="${esc(k.id)}">${avHtml(k, 'md')}<b>${esc(k.name)}</b><span>${T(k.tahun)} · ⭐ ${k.xp || 0}</span></button><button class="kiddel" data-act="delkid" data-id="${esc(k.id)}" title="${L('Padam murid', 'Delete pupil')}" aria-label="${L('Padam', 'Delete')} ${esc(k.name)}">🗑️</button></div>`).join('')}</div>` : `<p class="fine">${L('Belum ada murid dalam akaun ini. Tambah anak anda di bawah.', 'No pupils in this account yet. Add your child below.')}</p>`}
-      ${kids.length >= Sync.profileLimit() ? '' : `<details class="linkbox" ${kids.length ? '' : 'open'}><summary>➕ ${ROLE() === 'parent' ? L('Tambah anak', 'Add a child') : L('Buat profil', 'Create profile')}</summary>
-        <form id="childForm" autocomplete="off">
+      ${ROLE() === 'parent' && S.fam && ((S.fam.students || []).length || (S.fam.invites || []).length) ? `<h3 class="famh">📧 ${L('Akaun anak sendiri (disambung)', 'Children\'s own accounts (linked)')}</h3><div class="kids">${(S.fam.students || []).map((id) => { const m = (S.famMem || {})[id] || {}; return `<div class="kidwrap"><button class="kid linked" data-act="famview" data-id="${esc(id)}">${avHtml({ id, avatar: m.av, frameShow: m.fr }, 'md', true)}<b>${esc(m.name || L('Anak', 'Child'))}</b><span>${m.tahun ? T(m.tahun) + ' · ' : ''}⭐ ${m.xp || 0}</span><small>📧 ${L('akaun sendiri', 'own account')} · ${agoTxt(m.updatedAt)}</small></button><button class="kiddel" data-act="famrm" data-id="${esc(id)}" title="${L('Putuskan sambungan', 'Unlink')}">🔗</button></div>`; }).join('')}
+        ${(S.fam.invites || []).map((em) => `<div class="kidwrap"><div class="kid pending"><span class="av md" style="background:#fff3b0">⏳</span><b>${esc(em)}</b><small>${L('Menunggu anak terima di app', 'Waiting for your child to accept in the app')}</small></div><button class="kiddel" data-act="famcancel" data-em="${esc(em)}" title="${L('Batal jemputan', 'Cancel invite')}">✖</button></div>`).join('')}</div>` : ''}
+      ${(kids.length + ((S.fam && S.fam.students) || []).length + ((S.fam && S.fam.invites) || []).length) >= Sync.profileLimit() ? '' : `<details class="linkbox" ${kids.length && !S.addOpen ? '' : 'open'}><summary>➕ ${ROLE() === 'parent' ? L('Tambah anak', 'Add a child') : L('Buat profil', 'Create profile')}</summary>
+        ${ROLE() === 'parent' ? `<div class="modesw addhow"><button type="button" data-act="addhow" data-h="here" class="${S.addHow !== 'email' ? 'on' : ''}">✍️ ${L('Buat profil di sini', 'Create a profile here')}</button><button type="button" data-act="addhow" data-h="email" class="${S.addHow === 'email' ? 'on' : ''}">📧 ${L('Sambung akaun anak (e-mel)', 'Link child\'s account (e-mail)')}</button></div>` : ''}
+        ${ROLE() === 'parent' && S.addHow === 'email' ? `<form id="famForm" autocomplete="off">
+          <p class="fine">${L('Sesuai jika anak ada telefon/tablet sendiri: anak log masuk dengan e-mel sendiri, anda lihat kemajuannya di sini.', 'Best when your child has their own phone/tablet: they log in with their own e-mail and you see their progress here.')}</p>
+          <ol class="famsteps"><li>${L('Anak <b>daftar sebagai “Murid”</b> dengan e-mel sendiri (di peranti anak).', 'Your child <b>signs up as a “Student”</b> with their own e-mail (on their device).')}</li><li>${L('Masukkan e-mel anak di bawah.', 'Enter your child\'s e-mail below.')}</li><li>${L('Anak tekan <b>✅ Terima</b> dalam app.', 'Your child taps <b>✅ Accept</b> in the app.')}</li></ol>
+          <label>${L('E-mel anak', 'Child\'s e-mail')}<input name="email" type="email" required placeholder="anak@gmail.com" autocomplete="off"></label>
+          ${PREM() ? `<p class="fine">⭐ ${L('Anak yang disambung turut mendapat Premium anda.', 'Linked children also get your Premium.')}</p>` : ''}
+          <button class="btn primary" type="submit">📨 ${L('Hantar jemputan', 'Send invite')}</button><div id="famErr" class="err"></div></form>` : `<form id="childForm" autocomplete="off">
           <label>${L('Nama murid', 'Pupil\'s name')}<input name="name" required maxlength="40"></label>
           ${dobPicker('')}
           <div class="tahun-detect" id="tahunDetect"></div>
           <label>${L('Tahun', 'Year')}<select name="tahun"><option value="auto">${L('Automatik (ikut umur)', 'Automatic (by age)')}</option>${[1, 2, 3, 4, 5, 6].map((t) => `<option value="${t}">${T(t)}</option>`).join('')}</select></label>
           <button class="btn primary" type="submit">${L('Tambah', 'Add')}</button><div id="childErr" class="err"></div>
-        </form></details>`}
+        </form>`}</details>`}
+      ${ROLE() === 'parent' ? `<div class="pinrow"><span>🔒 <b>${L('Kunci anak', 'Child lock')}</b> — ${pinOn() ? L('PIN aktif: anak perlu PIN untuk tukar anak, log keluar, padam & bayaran.', 'PIN on: children need the PIN to switch child, log out, erase & payments.') : L('letak PIN 4 digit supaya anak tidak boleh tukar anak, log keluar atau padam.', 'set a 4-digit PIN so children can\'t switch child, log out or erase.')}</span><button class="btn sm" data-act="pinset">${pinOn() ? L('Tukar / buang PIN', 'Change / remove PIN') : L('Letak PIN', 'Set PIN')}</button></div>` : ''}
       <div class="actions-row center"><button class="btn ghost" data-act="logout">🚪 ${L('Log keluar', 'Log out')}</button></div>
     </div></div>`;
   }
@@ -597,7 +664,7 @@
     const want = /^#\/live\?pin=\d{6}/.test(location.hash) ? location.hash : null; // opened from MateMagik Menengah to host a game
     const kids = await loadChildren();
     await Sync.ensureAccount({ role: 'parent', profiles: kids.map((k) => k.id), name: '' }); cachePlan();
-    S.kids = kids; S.kidsLoading = false;
+    S.kids = kids; S.kidsLoading = false; loadFamily();
     if (want && window.LIVE && window.LIVE.canHost()) { go(want); render(); return; }
     const r = ROLE();
     if ((r === 'student' || r === 'teacher') && kids.length === 1) { S.p = kids[0]; S.navFresh = true; Store.put(kids[0]); go(r === 'teacher' ? '#/kelas' : '#/'); render(); return; }
@@ -606,7 +673,7 @@
   async function openChildren() {
     S.p = null; Store.clearCurrent(); S.kidsLoading = true; S.kids = [];
     go('#/anak'); render();
-    S.kids = await loadChildren(); S.kidsLoading = false;
+    S.kids = await loadChildren(); S.kidsLoading = false; loadFamily();
     if (location.hash === '#/anak') render();
   }
 
@@ -618,6 +685,7 @@
     const h = new Date().getHours();
     const greet = h < 12 ? L('Selamat pagi', 'Good morning') : h < 19 ? L('Selamat petang', 'Good afternoon') : L('Selamat malam', 'Good evening');
     return shell(`
+      ${ROLE() === 'student' && ((S.invites || []).length) ? inviteCards() : ''}
       <section class="hello">
         <div><h2><a href="#/profil" class="hello-av" title="${L('Tukar gambar profil', 'Change profile picture')}">${avHtml(S.p, 'md')}</a>${greet}, ${esc(S.p.name || L('kawan', 'friend'))}! 👋</h2>
         <p>${L('Tahap', 'Level')} ${level(S.p.xp)} · ${L(`${done}/${units.length} topik Tahun ${t} sudah dicuba`, `${done}/${units.length} Year ${t} topics tried`)}${lastTest ? ` · ${L('Ujian terakhir', 'Last test')}: <b>${pct(lastTest.score, lastTest.n)}%</b>` : ''}</p></div>
@@ -1399,6 +1467,7 @@
     const p = S.p;
     return shell(`
       <h2 class="page-t">👤 ${L('Profil & Tetapan', 'Profile & Settings')}</h2>
+      ${ROLE() === 'student' ? inviteCards() : ''}
       <div class="grid2">
         <form class="card" id="profForm">
           <div class="profav"><button type="button" class="avbtn" data-act="avatar" title="${L('Tukar gambar profil', 'Change profile picture')}">${avHtml(p, 'xl')}<span>✏️</span></button><div><h3>${L('Maklumat murid', 'Pupil details')}</h3><button type="button" class="btn sm" data-act="avatar">🖼️ ${L('Tukar gambar profil', 'Change picture')}</button></div></div>
@@ -1608,6 +1677,11 @@
         toast(`☁️ ${esc(email)}`); await afterSignIn();
       } catch (e) { err.textContent = e.message; btn.disabled = false; btn.textContent = old; }
     }
+    if (f.id === 'famForm') {
+      const er = $('#famErr'), btn = f.querySelector('button[type=submit]'); er.textContent = ''; btn.disabled = true;
+      try { const who = await Sync.familyInvite(d.email, (S.kids || []).length); await loadFamily(); toast('📨 ' + L(`Jemputan dihantar kepada ${who.name || d.email}. Minta anak tekan Terima dalam app.`, `Invite sent to ${who.name || d.email}. Ask your child to tap Accept in the app.`)); }
+      catch (e2) { er.textContent = e2.message; } btn.disabled = false; return;
+    }
     if (f.id === 'childForm') {
       const name = (d.name || '').trim(), dob = d.dob || '';
       if (name.length < 2 || !/^\d{4}-\d{2}-\d{2}$/.test(dob)) { $('#childErr').textContent = L('Isi nama dan tarikh lahir.', 'Fill in the name and date of birth.'); return; }
@@ -1649,6 +1723,7 @@
       return;
     }
     if (f.id === 'rcptForm') {
+      if (!(await needPin())) return;
       const er = $('#rcptErr'), btn = f.querySelector('button[type=submit]'), file = f.file.files[0]; er.textContent = '';
       if (!file) { er.textContent = L('Pilih gambar resit dahulu.', 'Choose the receipt picture first.'); return; }
       const role = ROLE(), opt = planOptions(role).find((o) => o.id === S.pkg) || planOptions(role)[1];
@@ -1744,6 +1819,7 @@
     if (a === 'mus' && window.SFX) { SFX.music = !SFX.music; b.classList.toggle('on', SFX.music); if (SFX.music && SFX.enabled) SFX.startMusic(Math.floor(Math.random() * 3)); }
     if (a === 'print-cert') { printCert(+b.dataset.t); return; }
     if (a === 'stksnd') { STICKERS.sound(b.dataset.id); b.classList.remove('wiggle'); void b.offsetWidth; b.classList.add('wiggle'); return; }
+    if (a === 'delkid' && !(await needPin())) return;
     if (a === 'delkid') {
       const k = (S.kids || []).find((x) => x.id === b.dataset.id); if (!k) return;
       if (await deleteKidWithPassword(k)) { S.kids = S.kids.filter((x) => x.id !== k.id); render(); }
@@ -1777,10 +1853,12 @@
     if (a === 'forgot') { e.preventDefault(); S.forgotEmail = ($('#signinForm') && $('#signinForm').email.value.trim()) || S.forgotEmail || ''; S.forgotSent = null; S.loginTab = 'lupa'; render(); const i = $('#forgotForm input[name=email]'); if (i) i.focus(); return; }
     if (a === 'forgot-resend') { if (S.forgotSent) { b.disabled = true; await sendForgot(S.forgotSent); toast(L('📧 Pautan dihantar semula', '📧 Link sent again')); } return; }
     if (a === 'pickkid') { const k = (S.kids || []).find((x) => x.id === b.dataset.id); if (k) { S.p = k; S.navFresh = true; Store.put(k); go('#/'); render(); } return; }
-    if (a === 'kids') { openChildren(); return; }
+    if (a === 'kids') { if (S.p && !(await needPin())) return; openChildren(); return; }
     if (a === 'upgrade') { S.upgrade = S.p.id; S.loginTab = 'daftar'; S.p = null; Store.clearCurrent(); go('#/'); render(); return; }
     if (a === 'copycode') { const c = S.p.id; try { await navigator.clipboard.writeText(c); toast(L('📋 Kod Sync disalin', '📋 Sync Code copied')); } catch { toast(c); } }
+    if (a === 'logout' && S.p && S.p.owner && !(await needPin())) return;
     if (a === 'logout') { if (S.p && S.p.owner || (!S.p && Sync.user)) { try { await Sync.signOut(); } catch { /* */ } } S.kids = null; S.p = null; S.session = null; S.test = null; S.cls = null; S.adm = null; S.clsErr = null; Store.clearCurrent(); go('#/'); render(); if (Sync.enabled) Sync.pilotInfo().then((x) => { S.pilot = x; if (!S.p) render(); }); }
+    if (a === 'reset-data' && !(await needPin())) return;
     if (a === 'reset-data') { if (await ask(L(`Padam semua kemajuan untuk ${esc(S.p.name)}? Tindakan ini tidak boleh dibatalkan.`, `Erase all progress for ${esc(S.p.name)}? This cannot be undone.`), L('Padam', 'Erase'))) { const p = { ...newProfile(S.p.name, S.p.dob, S.p.tahun, S.p.tahunAuto !== false), id: S.p.id, owner: S.p.owner, streak: { last: today(), count: 0 } }; /* keep today so no new daily gift */ S.p = p; Store.put(p); toast(L('Kemajuan dipadam.', 'Progress erased.')); render(); } }
     if (a === 'export' && window.AndroidBridge) { const ok = window.AndroidBridge.saveText(`matemagik-${String(S.p.name).replace(/[^a-z0-9]/gi, '_')}-${S.p.id}.json`, JSON.stringify(S.p, null, 1)); if (!ok) toast(L('⚠️ Gagal menyimpan fail.', '⚠️ Could not save the file.')); return; }
     if (a === 'export') { const blob = new Blob([JSON.stringify(S.p, null, 1)], { type: 'application/json' }); const u = URL.createObjectURL(blob); const l = document.createElement('a'); l.href = u; l.download = `matemagik-${String(S.p.name).replace(/[^a-z0-9]/gi, '_')}-${S.p.id}.json`; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 2000); }
@@ -1798,6 +1876,28 @@
     if (a === 'avrand') { const A = AVATAR, lv = level(S.p.xp || 0), r = (n) => Math.floor(Math.random() * n), pick = (k, n) => { let v; do { v = r(n); } while (A.PART_LOCK[`${k}:${v}`] > lv); return v; };
       S.avD.c = { skin: r(A.SKIN.length), hair: pick('hair', A.PARTS.hair.length), hairC: r(A.HAIRC.length), eyes: pick('eyes', A.PARTS.eyes.length), mouth: r(A.PARTS.mouth.length), outfit: pick('outfit', A.PARTS.outfit.length), outC: r(A.OUTC.length), acc: pick('acc', A.PARTS.acc.length), bg: r(A.BG.length), blush: r(2) }; window.SFX && SFX.flip && SFX.flip(); rerenderKeepScroll(); return; }
     if (a === 'avsave') { const D = S.avD; S.p.avatar = D.mode === 'chibi' ? { chibi: { ...D.c }, bg: 'transparent' } : { e: D.e, bg: D.bg }; S.p.frame = PREM() ? D.frame : (S.p.frame || ''); Store.put(S.p); confetti(); toast('✨ ' + L('Gambar profil disimpan!', 'Profile picture saved!')); go('#/profil'); return; }
+    if (a === 'addhow') { S.addHow = b.dataset.h; S.addOpen = true; rerenderKeepScroll(); return; }
+    if (a === 'famcancel' && !(await needPin())) return;
+    if (a === 'famcancel') { try { await Sync.familyCancel(b.dataset.em); await loadFamily(); toast(L('Jemputan dibatalkan.', 'Invite cancelled.')); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
+    if (a === 'famrm' && !(await needPin())) return;
+    if (a === 'famrm') { const m = (S.famMem || {})[b.dataset.id] || {}; if (!(await ask(L(`Putuskan sambungan dengan akaun <b>${esc(m.name || '')}</b>? Akaun & kemajuan anak tidak dipadam.`, `Unlink <b>${esc(m.name || '')}</b>'s account? Your child's account and progress are not deleted.`), L('Putuskan', 'Unlink')))) return; try { await Sync.familyRemove(b.dataset.id); await loadFamily(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
+    if (a === 'famview') { const m = (S.famMem || {})[b.dataset.id] || {}, U = m.units || {};
+      const rows = Object.entries(U).map(([k, u]) => { const i0 = k.indexOf('-'), t = +k.slice(0, i0), id = k.slice(i0 + 1); const un = unitOf(t || m.tahun, id); return `<tr><td>${un ? un.icon + ' ' + esc(un.title) : esc(k)}</td><td>${u.b || 0}%</td><td>${u.n || 0}</td></tr>`; }).join('');
+      const d = document.createElement('div'); d.className = 'gover modal'; d.innerHTML = `<div class="gover-c famdetail"><div class="center">${avHtml({ id: b.dataset.id, avatar: m.av, frameShow: m.fr }, 'xl', true)}<h3>${esc(m.name || '')}</h3><p class="fine">${m.tahun ? T(m.tahun) + ' · ' : ''}⭐ ${m.xp || 0} XP · ${L('Aktif', 'Active')}: ${agoTxt(m.updatedAt)}</p></div>
+        ${rows ? `<table class="ntable"><tr><th>${L('Topik', 'Topic')}</th><th>${L('Terbaik', 'Best')}</th><th>${L('Set', 'Sets')}</th></tr>${rows}</table>` : `<p class="fine center">${L('Belum ada latihan direkodkan.', 'No practice recorded yet.')}</p>`}
+        ${m.tests && m.tests.length ? `<p><b>📝 ${L('Ujian terkini', 'Recent tests')}:</b> ${m.tests.slice(0, 6).map((t) => t.s + '%').join(' · ')}</p>` : ''}
+        <div class="actions-row center"><button class="btn" data-n>${L('Tutup', 'Close')}</button></div></div>`;
+      document.body.appendChild(d); d.querySelector('[data-n]').onclick = () => d.remove(); d.onclick = (ev) => { if (ev.target === d) d.remove(); }; return; }
+    if (a === 'famyes') { try { await Sync.acceptInvite(b.dataset.id); cachePlan(); S.invites = await Sync.myInvites(); if (S.p) Sync.pushSummary(S.p); confetti(); toast('👪 ' + L('Akaun disambung dengan ibu bapa!', 'Account linked with your parent!')); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
+    if (a === 'famno') { try { await Sync.declineInvite(b.dataset.id); S.invites = await Sync.myInvites(); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
+    if (a === 'famleave') { if (!(await ask(L('Putuskan sambungan dengan ibu bapa? Mereka tidak lagi melihat kemajuan anda.', 'Unlink from your parent? They will no longer see your progress.'), L('Putuskan', 'Unlink')))) return; try { await Sync.leaveFamily(b.dataset.id); cachePlan(); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
+    if (a === 'pinset') {
+      if (pinOn() && !(await needPin())) return;
+      const v1 = await pinPad(L('PIN baharu (4 digit)', 'New PIN (4 digits)') + (pinOn() ? `<br><small>${L('Tekan ✖ untuk buang PIN', 'Tap ✖ to remove the PIN')}</small>` : '')); 
+      if (v1 == null) { if (pinOn() && await ask(L('Buang kunci PIN?', 'Remove the PIN lock?'), L('Buang', 'Remove'))) { await Sync.setPin(null); toast(L('PIN dibuang.', 'PIN removed.')); render(); } return; }
+      const v2 = await pinPad(L('Taip sekali lagi', 'Type it again')); if (v2 !== v1) { toast(L('PIN tidak sama. Cuba lagi.', 'PINs do not match. Try again.')); return; }
+      try { await Sync.setPin(await pinHash(v1)); toast('🔒 ' + L('Kunci anak diaktifkan.', 'Child lock is on.')); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return;
+    }
     if (a === 'pickpkg') { S.pkg = b.value; rerenderKeepScroll(); return; }
     if (a === 'admok') { const r = (S.adm.reqs || []).find((x) => x.id === b.dataset.id); if (!r) return; if (!(await ask(L(`Luluskan <b>${esc(pkgName(r.pkg))}</b> (${money(r.amount || 0)}) untuk ${esc(r.email || '')}?`, `Approve <b>${esc(pkgName(r.pkg))}</b> (${money(r.amount || 0)}) for ${esc(r.email || '')}?`), L('Luluskan', 'Approve')))) return; try { const u = await Sync.adminApprove(r.id, r); toast('✅ Premium ' + L('hingga', 'until') + ' ' + fmtDate(u)); loadAdmin(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
     if (a === 'admno') { if (!(await ask(L('Tolak resit ini? Premium sementara pengguna akan tamat.', 'Reject this receipt? The user\'s temporary Premium ends.'), L('Tolak', 'Reject')))) return; try { await Sync.adminReject(b.dataset.id); toast(L('Resit ditolak.', 'Receipt rejected.')); loadAdmin(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
@@ -1858,7 +1958,7 @@
       await Sync.init();
       if (!Sync.user || Sync.user.uid !== S.p.owner) { S.p = null; Store.clearCurrent(); render(); return; } // signed out elsewhere
       const before = JSON.stringify(Sync.plan);
-      if (!Sync.acct || Sync.acct.cached) await Sync.ensureAccount({ role: 'parent', profiles: [S.p.id] }); else { await Sync.loadClasses(); Sync.computePlan(); }
+      if (!Sync.acct || Sync.acct.cached) await Sync.ensureAccount({ role: 'parent', profiles: [S.p.id] }); else { await Sync.loadClasses(); Sync.computePlan(); } loadFamily();
       cachePlan(); if (JSON.stringify(Sync.plan) !== before) rerenderKeepScroll();
       const r = await Sync.pull(S.p.id); if (r) { S.p = syncTahun(Sync.merge(S.p, r)); Store.put(S.p); rerenderKeepScroll(); } else Sync.push(S.p);
     } catch (e) { console.warn('Sync failed (offline?)', e); }

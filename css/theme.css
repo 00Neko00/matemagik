@@ -536,3 +536,35 @@ html.lite .fr-legenda::after{animation:none}
 @media (max-width:700px){.avmaker{grid-template-columns:1fr}.avstage{position:static}}
 .login-foot{display:flex;justify-content:center;margin-top:14px}
 .login-foot button{border:0;background:none;color:#4a3cf0;font-weight:800;font-size:15px;font-family:inherit;cursor:pointer;padding:6px 10px}
+
+/* sambung akaun anak */
+.addhow{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 12px}
+.addhow button{flex:1 1 180px;border:0;background:none;padding:10px;border-radius:14px;font-weight:700;font-family:inherit;cursor:pointer}
+.addhow button.on{background:#7c5cff;color:#fff}
+.famsteps{text-align:left;margin:6px 0 10px;padding-left:22px;line-height:1.6}
+.famh{margin:16px 0 8px;font-size:1.05em}
+.kid.linked{border:2px dashed #7c5cff}.kid.pending{opacity:.8;border:2px dashed #ffb84d;display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px;border-radius:20px;background:#fffaf0;word-break:break-all}
+.kid small{font-size:11px;color:var(--ink2)}
+.famcard{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:14px 16px;border-radius:18px;background:#fff;border:1px solid var(--line);margin:10px 0;text-align:left}
+.famcard.invite{background:linear-gradient(135deg,#fff7e0,#ffeef5);border:2px solid #ffb84d}
+.famdetail table{width:100%;margin:10px 0}
+
+/* Mod Lancar row (was squashed into columns) */
+label.check.litesw{display:flex!important;flex-wrap:wrap;align-items:center;gap:4px 8px;grid-template-columns:none}
+label.check.litesw small{flex-basis:100%;padding-left:32px;font-weight:500;color:var(--ink2)}
+/* family board */
+.board{margin:12px 0 16px;text-align:left}.board>summary{font-weight:800;font-size:1.05em;cursor:pointer;margin-bottom:10px}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:10px}
+.bcard{display:flex;gap:12px;padding:14px;border-radius:18px;background:#fff;border:1px solid var(--line);text-align:left;min-width:0}
+.bmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.bhead{display:flex;align-items:center;gap:6px}.bhead small{margin-left:auto;color:var(--ink2)}
+.bstats{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:.88em;font-weight:700}
+.bline{font-size:.85em;line-height:1.4}.bline.warn{color:#c2410c}
+.btests{display:flex;align-items:flex-end;gap:4px;height:38px;margin-top:2px}.btests i{width:14px;border-radius:4px 4px 0 0;background:#7c5cff}
+.btests i.hi{background:#3cc27a}.btests i.mid{background:#ffb84d}.btests i.lo{background:#ff6b6b}.btests small{margin-left:6px;font-size:.75em;color:var(--ink2);align-self:center}
+.pinrow{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:14px 0 4px;padding:12px 14px;border-radius:16px;background:#f6f4ff;text-align:left;font-size:.92em}
+.pinpad{text-align:center;max-width:300px}.pindots{display:flex;justify-content:center;gap:14px;margin:14px 0}
+.pindots i{width:16px;height:16px;border-radius:50%;border:2px solid #7c5cff}.pindots i.on{background:#7c5cff}
+.pinkeys{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.pinkeys button{height:58px;border-radius:16px;border:0;background:#f3f0ff;font-size:24px;font-weight:800;font-family:inherit;cursor:pointer}
+.pinkeys button:active{background:#dcd6ff}

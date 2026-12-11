@@ -105,7 +105,9 @@
     stopAll(LV.h);
     const db = live(), h = (LV.h = { pin, db, g: null, players: {}, answers: {}, key: null, unsub: [], roles: {} });
     h.unsub.push(gref(db, pin).onSnapshot((s) => { if (!s.exists) { h.g = { gone: true }; draw(); return; } h.g = s.data(); draw(); hostTick(); }, (e) => { h.err = e.message; draw(); }));
-    h.unsub.push(gref(db, pin).collection('players').onSnapshot((s) => { h.players = {}; s.forEach((d) => (h.players[d.id] = d.data())); updLobby(); }));
+    h.seen = {};
+    h.unsub.push(gref(db, pin).collection('players').onSnapshot((s) => { h.players = {}; s.forEach((d) => (h.players[d.id] = d.data())); const now = Date.now(); s.docChanges().forEach((c) => { if (c.type !== 'removed') h.seen[c.doc.id] = now; }); updLobby(); }));
+    const hb = setInterval(() => { if (LV.h === h) updLobby(); }, 5000); h.unsub.push(() => clearInterval(hb)); // re-check who went offline
     gref(db, pin).collection('secret').doc('key').get().then((s) => { h.key = s.exists ? s.data() : { qs: [], roles: {} }; draw(); }).catch((e) => { h.err = e.message; draw(); });
   }
   function listenAnswers(key) {
@@ -117,10 +119,21 @@
   }
   function updLobby() {
     const h = LV.h; if (!h || !h.g) return;
-    if (h.g.state === 'lobby') { const el = $('#lvPlayers'); if (el) { el.innerHTML = playerChips(h.players, true); const c = $('#lvPc'); if (c) c.textContent = Object.keys(h.players).length; } else draw(); }
-    else updCount();
+    if (h.g.state === 'lobby') { const el = $('#lvPlayers'); if (el) { el.innerHTML = playerChips(h.players, true); const c = $('#lvPc'); if (c) c.textContent = Object.keys(h.players).length; const sb = $('#lvStartWrap'); if (sb) sb.innerHTML = startBtn(); } else draw(); }
+    else { updCount(); const pl = $('#lvPlist'); if (pl) pl.innerHTML = playerChips(h.players, true); }
   }
-  const playerChips = (P, kick) => Object.entries(P).sort((a, b) => (a[1].at || 0) - (b[1].at || 0)).map(([id, p]) => `<span class="lv-chip">${avatar(id)} ${esc(p.name)}${kick ? ` <button data-lv="kick" data-id="${esc(id)}" title="${L('Keluarkan', 'Remove')}">✕</button>` : ''}</span>`).join('') || `<p class="fine">${L('Menunggu pemain…', 'Waiting for players…')}</p>`;
+  // 🟢 online = this player's phone checked in during the last 20 s; ✅ = pressed "Ready". Demo players are always both.
+  const ONLINE_MS = 20000;
+  const isOn = (id) => isBot(id) || !!(LV.h && LV.h.seen && LV.h.seen[id] && Date.now() - LV.h.seen[id] < ONLINE_MS);
+  const isReady = (id) => isBot(id) || !!(LV.h && LV.h.players[id] && LV.h.players[id].ready);
+  const notReady = () => Object.keys(LV.h.players).filter((id) => !(isOn(id) && isReady(id)));
+  const playerChips = (P, kick) => Object.entries(P).sort((a, b) => (a[1].at || 0) - (b[1].at || 0)).map(([id, p]) => `<span class="lv-chip ${p.status || ''} ${isOn(id) ? '' : 'off'}" title="${isOn(id) ? L('Dalam talian', 'Online') : L('Luar talian', 'Offline')}">${isOn(id) ? '🟢' : '🔴'} ${avatar(id)} ${esc(p.name)}${LV.h && LV.h.g && LV.h.g.state === 'lobby' ? (isReady(id) ? ' ✅' : ' ⏳') : ''}${kick ? ` <button data-lv="kick" data-id="${esc(id)}" title="${L('Keluarkan', 'Remove')}">✕</button>` : ''}</span>`).join('') || `<p class="fine">${L('Menunggu pemain…', 'Waiting for players…')}</p>`;
+  function startBtn() {
+    const h = LV.h, n = Object.keys(h.players).length, wait = n ? notReady().length : 0;
+    if (!n) return `<button class="btn primary big" disabled>⏳ ${L('Menunggu pemain…', 'Waiting for players…')}</button>`;
+    if (wait) return `<button class="btn primary big" disabled>⏳ ${L(`Menunggu ${wait} pemain sedia`, `Waiting for ${wait} player(s) to be ready`)}</button><p class="fine">${L('Semua pemain mesti 🟢 dalam talian dan tekan ✅ Sedia. Keluarkan sesiapa yang tidak bersedia dengan ✕.', 'Every player must be 🟢 online and press ✅ Ready. Remove anyone who isn\'t with ✕.')}</p>`;
+    return `<button class="btn primary big" data-lv="start">▶ ${L('Mula — semua sedia!', 'Start — everyone is ready!')}</button>`;
+  }
   function activeIds() { const h = LV.h; return Object.keys(h.players); }
   function awakeIds() { const h = LV.h; return Object.keys(h.players).filter((id) => (h.players[id].status || 'awake') === 'awake'); }
   function updCount() {
@@ -144,6 +157,7 @@
   async function hostStart() {
     const h = LV.h, g = h.g, ids = activeIds();
     if (!ids.length) return M().toast(L('Belum ada pemain.', 'No players yet.'));
+    if (notReady().length) return M().toast(L('Tunggu semua pemain dalam talian dan tekan Sedia, atau keluarkan mereka.', 'Wait until every player is online and Ready, or remove them.'));
     if (g.kind === 'quiz') return quizNext();
     if (ids.length < 4) return M().toast(L('Serigala Nombor perlukan sekurang-kurangnya 4 pemain (paling seronok 6+).', 'Number Wolf needs at least 4 players (best with 6+).'));
     // deal secret roles
@@ -290,8 +304,8 @@
     const pin = params.get('pin');
     if (!pin) return hostSetup(params);
     hostOpen(pin);
-    const h = LV.h, g = h.g;
-    const top = `<div class="lv-bar"><a class="btn ghost sm" href="#/live" data-lv="leave">✕ ${L('Tutup', 'Close')}</a><span class="lv-pinsm">PIN <b>${pin}</b></span><button class="btn ghost sm" data-lv="mute">${LV.mute ? '🔇' : '🔊'}</button><button class="btn ghost sm" data-lv="fs">⛶</button></div>`;
+    const h = LV.h, g = h.g, g0 = g && !g.gone ? g : null;
+    const top = `<div class="lv-bar"><a class="btn ghost sm" href="#/live" data-lv="leave">✕ ${L('Tutup', 'Close')}</a><span class="lv-pinsm">PIN <b>${pin}</b></span><button class="btn ghost sm" data-lv="mute">${LV.mute ? '🔇' : '🔊'}</button><button class="btn ghost sm" data-lv="fs">⛶</button>${g0 && g0.state !== 'lobby' ? `<button class="btn ghost sm" data-lv="plist">👥 ${Object.keys(LV.h.players).length}</button>` : ''}</div>${g0 && g0.state !== 'lobby' && LV.h.showP ? `<div class="lv-plist"><b>👥 ${L('Pemain — tekan ✕ untuk keluarkan', 'Players — tap ✕ to remove')}</b><div id="lvPlist" class="lv-chips">${playerChips(LV.h.players, true)}</div></div>` : ''}`;
     if (h.err) return `<div class="lv-stage">${top}<div class="notice">⚠️ ${esc(h.err)}</div></div>`;
     if (!g || !h.key) return `<div class="lv-stage">${top}<p class="fine center">${L('Memuatkan…', 'Loading…')}</p></div>`;
     if (g.gone) return `<div class="lv-stage">${top}<p class="center">${L('Permainan ini sudah tiada.', 'This game no longer exists.')}</p></div>`;
@@ -300,7 +314,7 @@
     if (g.state === 'lobby') {
       body = `<div class="lv-lobby"><div class="lv-join"><small>${L('Sertai di', 'Join at')}</small><b>${esc(joinUrl().replace(/^https?:\/\//, ''))}</b><small>${L('PIN permainan', 'Game PIN')}</small><div class="lv-pin">${pin.slice(0, 3)} ${pin.slice(3)}</div><div id="lvQr" class="lv-qr"></div></div>
         <div class="lv-who"><h3>${W ? '🐺 Serigala Nombor' : '⚡ ' + L('Kuiz Langsung', 'Live Quiz')} · ${lvl(g)}${W ? '' : ` · ${g.n} ${L('soalan', 'questions')}`}</h3><p><b id="lvPc">${np}</b> ${L('pemain', 'players')}</p><div id="lvPlayers" class="lv-chips">${playerChips(h.players, true)}</div>
-        <div class="actions-row"><button class="btn primary big" data-lv="start">▶ ${L('Mula', 'Start')}</button><button class="btn" data-lv="bots">🤖 +5 ${L('pemain demo', 'demo players')}</button></div>
+        <div id="lvStartWrap">${startBtn()}</div><div class="actions-row"><button class="btn" data-lv="bots">🤖 +5 ${L('pemain demo', 'demo players')}</button></div>
         <p class="fine">🤖 ${L('Pemain demo menjawab sendiri — untuk cikgu mencuba permainan tanpa murid. Buang dengan ✕.', 'Demo players answer by themselves — for teachers to try a game without pupils. Remove with ✕.')}</p></div></div>`;
       setTimeout(qr, 0);
     } else if (g.state === 'q') {
@@ -407,9 +421,16 @@
     playerOpen(pin); const p = LV.p; if (p.uid || p.starting) return; p.starting = true;
     const lv = await window.Sync.liveApp(); p.uid = lv.uid; p.db = lv.db; const ref = gref(lv.db, pin);
     p.unsub.push(ref.onSnapshot((s) => { const old = p.g; p.g = s.exists ? s.data() : { gone: true }; if (!old || old.i !== p.g.i || old.state !== p.g.state) { p.pick = null; p.localStart = Date.now(); if (['q', 'night', 'vote'].includes(p.g.state)) beep('tick'); } draw(); playerTick(); }, () => { p.g = { gone: true }; draw(); }));
-    p.unsub.push(ref.collection('players').doc(lv.uid).onSnapshot((s) => { p.me = s.exists ? s.data() : null; if (!s.exists && p.g && !p.g.gone) p.kicked = true; draw(); }));
+    p.unsub.push(ref.collection('players').doc(lv.uid).onSnapshot((s) => { const first = !p.me && s.exists; p.me = s.exists ? s.data() : null; if (first) setTimeout(pBeat, 0); if (!s.exists && p.g && !p.g.gone) p.kicked = true; draw(); }));
     p.unsub.push(ref.collection('players').onSnapshot((s) => { p.all = {}; s.forEach((d) => (p.all[d.id] = d.data())); if (p.g && p.g.state === 'lobby') draw(); }));
     p.unsub.push(ref.collection('roles').doc(lv.uid).onSnapshot((s) => { p.role = s.exists ? s.data() : null; draw(); }, () => {}));
+    // heartbeat: tells the teacher's screen this phone is still online (every 8 s)
+    pBeat(); const hb = setInterval(() => { if (LV.p === p) pBeat(); }, 8000); p.unsub.push(() => clearInterval(hb));
+  }
+  async function pBeat() {
+    const p = LV.p; if (!p || !p.db || !p.me) return;
+    try { await gref(p.db, p.pin).collection('players').doc(p.uid).update({ hb: Date.now(), ready: !!p.ready }); if (p.rdErr) { p.rdErr = ''; draw(); } }
+    catch (e) { if (/permission/i.test(e.message || '') && !p.rdErr) { p.rdErr = L('Butang Sedia belum aktif — admin perlu Publish peraturan Firestore terkini.', 'The Ready button is not active yet — the admin must Publish the latest Firestore rules.'); draw(); } }
   }
   function playerTick() {
     const p = LV.p; clearInterval(p.tick); const g = p.g;
@@ -442,7 +463,7 @@
     if (p.kicked) body = `<div class="lv-wait">🚪<h2>${L('Kamu telah dikeluarkan oleh cikgu.', 'You were removed by the teacher.')}</h2><a class="btn" href="#/sertai" data-lv="forget">${L('Sertai semula', 'Join again')}</a></div>`;
     else if (!g || !me) body = `<div class="lv-wait">⏳<p>${L('Menyambung…', 'Connecting…')}</p></div>`;
     else if (g.gone) body = `<div class="lv-wait">👋<h2>${L('Permainan sudah tamat.', 'The game has ended.')}</h2><a class="btn" href="#/sertai" data-lv="forget">${L('Sertai permainan lain', 'Join another game')}</a></div>`;
-    else if (g.state === 'lobby') body = `<div class="lv-wait"><div class="lv-av big">${avatar(p.uid)}</div><h2>${L('Kamu sudah masuk!', 'You\'re in!')}</h2><p>${L('Lihat nama kamu di skrin. Tunggu cikgu mula…', 'See your name on the screen. Wait for the teacher to start…')}</p><p class="fine">${Object.keys(p.all || {}).length} ${L('pemain', 'players')}</p></div>`;
+    else if (g.state === 'lobby') body = `<div class="lv-wait"><div class="lv-av big">${avatar(p.uid)}</div><h2>${L('Kamu sudah masuk!', 'You\'re in!')}</h2><p>${L('Lihat nama kamu di skrin. Tekan <b>Sedia</b>, kemudian tunggu cikgu mula…', 'See your name on the screen. Press <b>Ready</b>, then wait for the teacher to start…')}</p><button class="btn ${p.ready ? '' : 'primary'} big" data-lv="ready">${p.ready ? '✅ ' + L('Saya sedia! (tekan untuk batal)', "I'm ready! (tap to undo)") : '✋ ' + L('Saya sedia!', "I'm ready!")}</button>${p.rdErr ? `<p class="notice">⚠️ ${esc(p.rdErr)}</p>` : ''}<p class="fine">${Object.keys(p.all || {}).length} ${L('pemain', 'players')}</p></div>`;
     else if (g.kind === 'quiz') body = quizPlayer(g, p, me);
     else body = wolfPlayer(g, p, me);
     return `<div class="lv-phone ${g && g.kind === 'serigala' && ['night', 'role'].includes(g.state) ? 'dark' : ''}">${head}${body}</div>`;
@@ -496,6 +517,8 @@
       if (a === 'start') return await hostStart();
       if (a === 'bots') return await addBots();
       if (a === 'kick') return await gref(h.db, h.pin).collection('players').doc(b.dataset.id).delete();
+      if (a === 'plist') { h.showP = !h.showP; draw(); return; }
+      if (a === 'ready') { p.ready = !p.ready; draw(); return await pBeat(); }
       if (a === 'skip') return await hostResolve();
       if (a === 'board') return await gref(h.db, h.pin).update({ state: 'board' });
       if (a === 'next') return await quizNext();

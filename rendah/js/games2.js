@@ -336,9 +336,11 @@
       : t === 2 ? [[L('gandaan 5', 'multiples of 5'), (v) => v % 5 === 0, (v) => L(`Gandaan 5 berakhir dengan 0 atau 5; ${v} ${v % 5 ? 'bukan' : 'ya'}`, `Multiples of 5 end in 0 or 5; ${v} ${v % 5 ? 'does not' : 'does'}`), 60], [L('nombor ganjil', 'odd numbers'), (v) => v % 2 === 1, (v) => L(`${v} ialah nombor ${v % 2 ? 'ganjil' : 'genap'}`, `${v} is ${v % 2 ? 'odd' : 'even'}`), 60]]
       : [[L('gandaan 3', 'multiples of 3'), (v) => v % 3 === 0, (v) => `${v} ÷ 3 = ${Math.floor(v / 3)} ${L('baki', 'r')} ${v % 3}`, 60], [L('gandaan 4', 'multiples of 4'), (v) => v % 4 === 0, (v) => `${v} ÷ 4 = ${Math.floor(v / 4)} ${L('baki', 'r')} ${v % 4}`, 60], [L('nombor perdana', 'prime numbers'), isPrime, (v) => { for (let i = 2; i * i <= v; i++) if (v % i === 0) return `${v} = ${i} × ${v / i} (${L('bukan perdana', 'not prime')})`; return L(`${v} hanya boleh dibahagi dengan 1 dan dirinya (perdana)`, `${v} divides only by 1 and itself (prime)`); }, 40]];
     const [rname, ok, why, max] = pick(rules);
-    let x = 50; const fruits = []; let last = performance.now(), spawn = 0;
-    const api = frame(el, done, { time: 60, lives: 3, manual: true, intro: L(`Tangkap <b>${rname}</b> sahaja! Gunakan ← → atau seret bakul.`, `Catch <b>${rname}</b> only! Use ← → or drag the basket.`) }, (api) => {
-      api.stage.innerHTML = `<div class="rule">${L('Tangkap', 'Catch')}: <b>${rname}</b></div><div class="orchard"><div class="basket">🧺</div></div><div class="gopts two mobile-move"><button class="gopt" data-m="-1">◀</button><button class="gopt" data-m="1">▶</button></div>`;
+    // Starts slow and sparse, then speeds up. A fruit counts only if it is over the basket when it reaches the rim (in pixels, the basket's real width), so a dodged fruit never lands in it.
+    let x = 50; const fruits = []; let last = performance.now(), spawn = 0.6, elapsed = 0, stage = 0;
+    const RAMP = 40; // seconds from gentle to full speed
+    const api = frame(el, done, { time: 60, lives: 3, manual: true, intro: L(`Tangkap <b>${rname}</b> sahaja! Gunakan ← → atau seret bakul. Mula perlahan, kemudian makin laju.`, `Catch <b>${rname}</b> only! Use ← → or drag the basket. It starts slow, then speeds up.`) }, (api) => {
+      api.stage.innerHTML = `<div class="rule">${L('Tangkap', 'Catch')}: <b>${rname}</b></div><div class="orchard"><div class="basket${t <= 2 ? ' big' : ''}">🧺</div></div><div class="gopts two mobile-move"><button class="gopt" data-m="-1">◀</button><button class="gopt" data-m="1">▶</button></div>`;
     });
     const orch = el.querySelector('.orchard'), bk = el.querySelector('.basket');
     const move = (d) => { x = Math.max(5, Math.min(95, x + d)); bk.style.left = x + '%'; };
@@ -349,13 +351,32 @@
     orch.addEventListener('pointermove', (e) => { if (e.buttons || e.pointerType === 'touch') { const r = orch.getBoundingClientRect(); x = Math.max(5, Math.min(95, ((e.clientX - r.left) / r.width) * 100)); bk.style.left = x + '%'; } });
     const loop = (now) => {
       if (api.over || !document.body.contains(el)) { document.removeEventListener('keydown', key); return; }
-      const dt = Math.min(0.05, (now - last) / 1000); last = now; spawn -= dt;
-      if (spawn <= 0) { spawn = 1.1; const good = Math.random() < 0.5; let v; let g = 0; do v = rnd(1, max); while (ok(v) !== good && g++ < 50); const f = document.createElement('div'); f.className = 'fruit'; f.innerHTML = `${pick(['🍎', '🍊', '🍐', '🍑', '🥭'])}<b>${v}</b>`; f.style.left = rnd(5, 92) + '%'; orch.appendChild(f); fruits.push({ el: f, v, y: -40, x: parseFloat(f.style.left), sp: 70 + rnd(0, 40) }); }
-      const H = orch.clientHeight;
+      const dt = Math.min(0.05, (now - last) / 1000); last = now; spawn -= dt; elapsed += dt;
+      const k = Math.min(1, elapsed / RAMP); // 0 = gentle start, 1 = full speed
+      if (stage === 0 && elapsed > RAMP / 2) { stage = 1; api.msg(L('⚡ Buah makin laju!', '⚡ The fruit is speeding up!')); }
+      else if (stage === 1 && elapsed > RAMP) { stage = 2; api.msg(L('🔥 Kelajuan penuh! Fokus!', '🔥 Full speed! Focus!')); }
+      if (spawn <= 0) {
+        spawn = 2.1 - 1.2 * k; // one fruit every 2.1 s at first, every 0.9 s at full speed
+        const good = Math.random() < 0.7 - 0.2 * k; // more "right" fruit early on
+        let v; let g = 0; do v = rnd(1, max); while (ok(v) !== good && g++ < 50);
+        const f = document.createElement('div'); f.className = 'fruit'; f.innerHTML = `${pick(['🍎', '🍊', '🍐', '🍑', '🥭'])}<b>${v}</b>`; f.style.left = rnd(8, 92) + '%'; orch.appendChild(f);
+        fruits.push({ el: f, v, y: -60, x: parseFloat(f.style.left), sp: 45 + 50 * k + rnd(0, 15 + 25 * k), done: false });
+      }
+      const W = orch.clientWidth, H = orch.clientHeight;
+      const bw = bk.offsetWidth, rim = H - 4 - bk.offsetHeight * 0.55, bx = (x / 100) * W;
       for (let i = fruits.length - 1; i >= 0; i--) {
         const f = fruits[i]; f.y += f.sp * dt; f.el.style.top = f.y + 'px';
-        if (f.y > H - 60 && f.y < H - 20 && Math.abs(f.x - x) < 9) { f.el.remove(); fruits.splice(i, 1); if (ok(f.v)) { window.SFX && SFX.pop(); api.score += 1; api.msg(L(`✅ ${f.v} ialah ${rname}!`, `✅ ${f.v} fits: ${rname}!`), true); } else api.wrong(`${why(f.v)} — ${L('bukan', 'not')} ${rname}.`, false); }
-        else if (f.y > H) { f.el.remove(); fruits.splice(i, 1); }
+        const bottom = f.y + f.el.offsetHeight;
+        if (!f.done && bottom >= rim) {
+          f.done = true; // decided once, at the rim: a fruit that passes beside the basket can't be caught later
+          if (Math.abs((f.x / 100) * W - bx) <= bw * 0.5) {
+            f.el.remove(); fruits.splice(i, 1);
+            if (ok(f.v)) { window.SFX && SFX.pop(); api.score += 1; api.msg(L(`✅ ${f.v} ialah ${rname}!`, `✅ ${f.v} fits: ${rname}!`), true); } else api.wrong(`${why(f.v)} — ${L('bukan', 'not')} ${rname}.`, false);
+            continue;
+          }
+          f.el.style.opacity = '0.45';
+        }
+        if (f.y > H) { f.el.remove(); fruits.splice(i, 1); }
       }
       G.timers.push(requestAnimationFrame(loop));
     };

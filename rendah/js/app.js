@@ -1667,6 +1667,7 @@
     return shell(`
       <h2 class="page-t">🎮 ${L('Sudut Permainan', 'Games Corner')}</h2>
       <p class="lead">${L('Belajar sambil bermain! Setiap kali tersilap, permainan akan menerangkan jawapan supaya anda faham.', 'Learn while you play! Whenever you slip up, the game explains the answer so you understand.')}</p>
+      <p class="paper-note">✏️ ${L('<b>Tiada kalkulator.</b> Kira dalam kepala, atau sediakan <b>kertas conteng &amp; pensel</b> untuk soalan nombor besar.', '<b>No calculator.</b> Work it out in your head, or keep <b>scrap paper &amp; a pencil</b> handy for big-number questions.')}</p>
       <div class="duelbanner"><a class="duelbtn two" href="#/duel2?t=${t}">📲 <b>${L('Duel 2 Peranti', '2-Device Duel')}</b><small>${L('Lawan ibu bapa / kawan dari telefon masing-masing', 'Play a parent or friend, each on their own phone')}</small></a><a class="duelbtn" href="#/duel?t=${t}">⚔️ <b>${L('Duel Keluarga', 'Family Duel')}</b><small>${L('2 pemain, 1 peranti — lawan ibu, ayah atau adik-beradik!', '2 players, 1 device — challenge mum, dad or siblings!')}</small></a>
         <a class="duelbtn live" href="#/sertai">⚡ <b>${L('Sertai permainan kelas', 'Join a class game')}</b><small>${L('Ada PIN daripada cikgu?', 'Got a PIN from your teacher?')}</small></a></div>
       ${tahunTabs(t, '#/main?t=')}

@@ -1078,3 +1078,9 @@ button.lv-ch{cursor:pointer;font-family:inherit}button.lv-ch:active{transform:tr
 .idgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px 12px;align-items:end}
 .tlist .hi{background:#e3f8ec}.tlist .mid{background:#fff4d6}.tlist .lo{background:#ffe3e3}
 .emrow{display:flex;gap:8px;flex-wrap:wrap}.emrow input{flex:1;min-width:220px}
+
+/* Phones: long text (e-mails, IDs, codes) must never push the page wider than the screen */
+.wrap,.card{min-width:0}
+.grid2>*,.kpis>*,.plan-pick>*,.lv-kinds>*,.lv-choices>*,.avmaker>*,.famacts>*,.playas>*,.dch>*{min-width:0}
+.card p,.card b,.card small,.card span,.card h3,.synccode b,.credrow b{overflow-wrap:anywhere}
+input,select,textarea{max-width:100%}

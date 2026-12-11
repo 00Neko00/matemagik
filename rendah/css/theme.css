@@ -701,3 +701,9 @@ label.check.litesw small{flex-basis:100%;padding-left:32px;font-weight:500;color
 .admin-page .wrap{max-width:1180px}
 .orph-act{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.orph-act input[type=email]{min-width:220px;padding:8px;border-radius:10px}.orph-act select{padding:8px;border-radius:10px}
 .playas.one{grid-template-columns:1fr}
+
+/* Phones: long text (e-mails, IDs, codes) must never push the page wider than the screen */
+.wrap,.card{min-width:0}
+.grid2>*,.kpis>*,.plan-pick>*,.lv-kinds>*,.lv-choices>*,.avmaker>*,.famacts>*,.playas>*,.dch>*{min-width:0}
+.card p,.card b,.card small,.card span,.card h3,.synccode b,.credrow b{overflow-wrap:anywhere}
+input,select,textarea{max-width:100%}

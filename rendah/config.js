@@ -12,6 +12,8 @@
    ========================================================= */
 window.MM_CONFIG = {
   appName: 'MateMagik',
+  // Versi laman web (tukar setiap kali ada kemas kini; dipaparkan di Profil)
+  webVersion: '2026.12.11',
   // Alamat laman web (untuk pautan 'kembali ke app' selepas set semula kata laluan)
   siteUrl: 'https://00neko00.github.io/matemagik/rendah/',
   // Laman rasmi (harga, tentang kami, hubungi) & app Menengah

@@ -60,7 +60,9 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['name', 'score', 'at', 'ok', 'streak', 'status'])
           && request.resource.data.name is string && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 16
           && request.resource.data.score == 0;
-        allow update: if isHost();
+        // the host changes anything; a player may only say "I'm here" (hb) and "I'm ready" (ready) on their own entry
+        allow update: if isHost() || (signedIn() && me() == uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hb', 'ready']));
         allow delete: if isHost() || (signedIn() && me() == uid);
       }
       // one answer per player per question/phase; the time is the server's own clock
@@ -91,6 +93,9 @@ service cloud.firestore {
       allow update: if signedIn() && (
           (resource.data.host == me() && request.resource.data.host == me() && request.resource.data.guest == resource.data.guest
             && request.resource.data.qs.size() <= 15)
+          // the room owner removes the other player (frees the seat)
+          || (resource.data.host == me() && request.resource.data.host == me() && request.resource.data.guest == null
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guest', 'guestName', 'state']))
           // the second player takes the free seat (only the seat)
           || (resource.data.guest == null && request.resource.data.guest == me() && resource.data.host != me()
             && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['guest', 'guestName'])));

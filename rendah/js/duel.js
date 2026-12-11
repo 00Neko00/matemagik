@@ -23,6 +23,7 @@
     const kid = (S.p && S.p.name) || L('Pemain 2', 'Player 2');
     return M().shell(`<h2 class="page-t">⚔️ ${L('Duel Keluarga', 'Family Duel')}</h2>
       <p class="lead">${L('Dua pemain, <b>satu telefon atau tablet</b>. Soalan sama — siapa tekan jawapan betul dahulu, dia dapat mata! Sesuai untuk ibu bapa vs anak, adik-beradik atau kawan.', 'Two players, <b>one phone or tablet</b>. Same question — whoever taps the right answer first scores! Great for parent vs child, siblings or friends.')}</p>
+      <a class="duelbtn two" style="display:block;margin:0 0 14px" href="#/duel2?t=${t}">🌐 <b>${L('Nak main di telefon masing-masing? Battle Online', 'Want to play on separate phones? Online Battle')}</b><small>${L('Satu buat bilik & dapat kod, seorang lagi taip kod di telefonnya', 'One makes a room & gets a code, the other types the code on their phone')}</small></a>
       <form id="duelForm" class="card duelform">
         <div class="duelnames"><label>🔵 ${L('Pemain 1', 'Player 1')}<input name="a" maxlength="14" value="${esc(S.duelA || L('Ibu/Ayah', 'Mum/Dad'))}"></label><span class="vs">VS</span><label>🟠 ${L('Pemain 2', 'Player 2')}<input name="b" maxlength="14" value="${esc(S.duelB || kid)}"></label></div>
         <div class="lv-row"><label>${L('Tahun soalan', 'Question year')}<select name="t" onchange="location.hash='#/duel?t='+this.value">${[1, 2, 3, 4, 5, 6].map((y) => `<option value="${y}" ${y === t ? 'selected' : ''}>${L('Tahun', 'Year')} ${y}</option>`).join('')}</select></label>

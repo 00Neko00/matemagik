@@ -226,12 +226,16 @@
   const appVersion = () => { try { return (window.AndroidBridge && AndroidBridge.appVersion && AndroidBridge.appVersion()) || CFG.version || ''; } catch (e) { return CFG.version || ''; } };
   function modal(html) { const d = document.createElement('div'); d.className = 'gover modal'; d.innerHTML = `<div class="gover-c install-c">${html}</div>`; document.body.appendChild(d); d.addEventListener('click', (e) => { if (e.target === d || e.target.closest('[data-close]')) d.remove(); }); return d; }
   function installCard() {
-    const apk = !IS_NATIVE && !IS_IOS && CFG.apkUrl ? `<a class="btn primary" href="${esc(CFG.apkUrl)}" download data-act="apk">🤖 ${L('Muat turun APK Android', 'Download Android APK')}</a>` : '';
+    const apk = !IS_NATIVE && !IS_IOS && CFG.apkUrl ? `<a class="btn primary" href="${esc(CFG.apkUrl)}" download data-act="apk">🤖 ${L('Muat turun APK Android', 'Download Android APK')}<small class="apk-ver" style="display:block;font-size:12px;font-weight:700;opacity:.9">${CFG.apkVersion ? L('Versi ', 'Version ') + esc(CFG.apkVersion) : L('Menyemak versi…', 'Checking version…')}</small></a>` : '';
+    if (apk && !CFG.apkVersion && CFG.versionUrl && !installCard.busy) { // latest APK version, read live so it is right after every release
+      installCard.busy = true;
+      fetch(CFG.versionUrl + '?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((info) => { if (info && info.version) CFG.apkVersion = info.version; }).catch(() => {}).then(() => { const el = document.querySelector('.apk-ver'); if (el) { if (CFG.apkVersion) el.textContent = L('Versi ', 'Version ') + CFG.apkVersion; else el.remove(); } });
+    }
     const pwa = !IS_NATIVE && S.deferredInstall ? `<button class="btn" data-act="install">🌐 ${L('Pasang sebagai web app', 'Install as web app')}</button>` : '';
     const upd = IS_NATIVE ? `<button class="btn" data-act="check-update">🔄 ${L('Semak kemas kini', 'Check for updates')}</button>` : '';
     return `<div class="card"><h3>📱 ${L('Pasang aplikasi', 'Install the app')} <span class="pill">v${esc(appVersion())}${IS_NATIVE ? ' · Android' : ''}</span></h3>
       ${IS_NATIVE ? `<p class="fine">${L('Anda menggunakan app Android. Kemas kini diperiksa secara automatik.', 'You are using the Android app. Updates are checked automatically.')}</p>` : `<p class="fine"><b>Android:</b> ${L('muat turun APK (berfungsi tanpa internet), atau menu ⋮ → <i>Pasang aplikasi</i>.', 'download the APK (works offline), or menu ⋮ → <i>Install app</i>.')}<br><b>iPhone / iPad (Safari):</b> ${L('butang Kongsi → <i>Add to Home Screen</i>', 'Share → <i>Add to Home Screen</i>')}<br><b>${L('Komputer', 'Computer')} (Chrome/Edge):</b> ${L('ikon pasang ⊕ di bar alamat', 'the install ⊕ icon in the address bar')}</p>`}
-      <div class="actions-row">${apk}${pwa}${upd}</div></div>`;
+      <div class="actions-row">${apk}${pwa}${upd}</div><p class="fine">🌐 ${L('Versi laman', 'Site version')}: <b>${esc(CFG.webVersion || '-')}</b></p></div>`;
   }
   const UPD = { checking: false, modal: null };
   async function checkUpdate(manual) {

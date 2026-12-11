@@ -8,6 +8,7 @@
    ========================================================= */
 window.MM_CONFIG = {
   appName: 'MateMagik Menengah',
+  webVersion: '2026.12.11a', // versi laman web — naikkan setiap kali laman dikemas kini
   version: '1.0.1', // mesti sama dengan versionName dalam android-app/android/app/build.gradle
   // Alamat laman web (pautan selepas set semula kata laluan)
   siteUrl: 'https://00neko00.github.io/matemagik/menengah/',

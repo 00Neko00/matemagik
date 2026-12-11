@@ -1084,3 +1084,9 @@ button.lv-ch{cursor:pointer;font-family:inherit}button.lv-ch:active{transform:tr
 .grid2>*,.kpis>*,.plan-pick>*,.lv-kinds>*,.lv-choices>*,.avmaker>*,.famacts>*,.playas>*,.dch>*{min-width:0}
 .card p,.card b,.card small,.card span,.card h3,.synccode b,.credrow b{overflow-wrap:anywhere}
 input,select,textarea{max-width:100%}
+
+/* 🌐 Battle Online lobby: who is online / ready */
+.rd-pls { display: grid; gap: 8px; margin: 12px 0; }
+.rd-pl { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px; background: rgba(0,0,0,.04); border: 2px solid transparent; font-size: 14px; }
+.rd-pl.go { border-color: #36b37e; background: #e6f8ee; }
+@media (max-width: 420px) { .rd-pl { grid-template-columns: 1fr 1fr; } .rd-pl b { grid-column: 1 / -1; } }

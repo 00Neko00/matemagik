@@ -1,4 +1,4 @@
-/* MateMagik Menengah — 📲 Duel 2 Peranti (Tingkatan 1–5 questions): parent and child (or friends) each on their OWN device, same questions, live scores.
+/* MateMagik Menengah — 🌐 Battle Online (Duel 2 Peranti) (Tingkatan 1–5 questions): parent and child (or friends) each on their OWN device, same questions, live scores.
    One player makes a room and gets a 6-letter code; the other types the code. Both need to be logged in
    (a child's login ID works). Each answers at their own pace; the other's score and progress update live.
    Highest score wins; on a draw the one who finished first wins.
@@ -38,22 +38,38 @@
       if (!s.exists) { R.gone = true; redraw(); return; }
       const d = s.data();
       R.d = d;
+      if (!R.host && d.guest !== myUid()) { R.kicked = true; stop(); redraw(); return; }
+      if (d.state === 'lobby' && R.lobbyRound !== d.round) { R.lobbyRound = d.round; R.ready = false; R.me = null; R.starting = false; R.celebrated = null; push(); }
       if (d.state === 'play' && R.playRound !== d.round) { R.playRound = d.round; R.me = { i: 0, s: 0, done: false, fb: null }; R.countUntil = Date.now() + 3000; setTimeout(redraw, 1000); setTimeout(redraw, 2000); setTimeout(redraw, 3050); push(); }
       redraw();
     }, (e) => { R && (R.err = e.message); redraw(); }));
     offs.push(room(code).collection('p').onSnapshot((q) => {
       if (!R || R.code !== code) return;
       R.ps = Object.fromEntries(q.docs.map((x) => [x.id, x.data()]));
+      R.seen = R.seen || {}; const now = Date.now();
+      q.docChanges().forEach((c) => { if (c.type !== 'removed') R.seen[c.doc.id] = now; else delete R.seen[c.doc.id]; });
+      autoStart();
       // mid-question: only refresh the score bars, so a tap on an answer is never lost to a re-draw
       const el = document.querySelector('.rd-bars');
       if (el && R.d && R.d.state === 'play' && R.me && !R.me.done && document.querySelector('.rd-q')) { el.outerHTML = bars(players()); return; }
       redraw();
     }, () => {}));
+    // heartbeat: every 5 s each phone says "I'm here", so the other phone can show 🟢 online / 🔴 offline
+    const hb = setInterval(() => { if (!R || R.code !== code) return; push(); if (R.d && R.d.state === 'lobby') { autoStart(); redraw(); } }, 5000);
+    offs.push(() => clearInterval(hb));
+  }
+  const ONLINE_MS = 15000;
+  const isOnline = (uid) => uid === myUid() || (R && R.seen && R.seen[uid] && Date.now() - R.seen[uid] < ONLINE_MS);
+  // the battle starts by itself once both players are online and have pressed Ready (the room owner's phone starts it)
+  function autoStart() {
+    if (!R || !R.host || R.starting || !R.d || R.d.state !== 'lobby' || !R.d.guest) return;
+    const pl = players();
+    if (pl.length === 2 && pl.every((p) => p.ready && isOnline(p.uid))) { R.starting = true; startRound(false).catch((x) => { R.starting = false; R.err = x.message; redraw(); }); }
   }
   function push() {
     if (!R || !R.d) return;
     const m = R.me || {};
-    room(R.code).collection('p').doc(myUid()).set({ name: myName(), round: R.d.round || 1, i: m.i || 0, s: m.s || 0, done: !!m.done, fin: m.fin || null, at: Date.now() }).catch((e) => { R.err = e.message; redraw(); });
+    room(R.code).collection('p').doc(myUid()).set({ name: myName(), round: R.d.round || 1, i: m.i || 0, s: m.s || 0, done: !!m.done, fin: m.fin || null, ready: !!R.ready, at: Date.now() }).catch((e) => { R.err = e.message; redraw(); });
   }
 
   async function create(cfg) {
@@ -81,8 +97,7 @@
   }
   async function startRound(fresh) {
     const d = R.d; if (!d || !R.host) return;
-    const x = { state: 'play', startedAt: Date.now() };
-    if (fresh) { x.qs = makeQs(d.t, d.u, d.n); x.round = (d.round || 1) + 1; }
+    const x = fresh ? { state: 'lobby', qs: makeQs(d.t, d.u, d.n), round: (d.round || 1) + 1 } : { state: 'play', startedAt: Date.now() };
     await room(R.code).update(x);
   }
   async function leave() {
@@ -128,7 +143,7 @@
   // ---------- views ----------
   function page(inner) {
     const back = '#/';
-    return `<div class="rduel-page"><div class="rduel-top"><a class="btn ghost sm" href="${back}" data-act="rdquit">← ${L('Kembali', 'Back')}</a><b>📲 ${L('Duel 2 Peranti', '2-Device Duel')}</b></div>${inner}</div>`;
+    return `<div class="rduel-page"><div class="rduel-top"><a class="btn ghost sm" href="${back}" data-act="rdquit">← ${L('Kembali', 'Back')}</a><b>🌐 ${L('Battle Online', 'Online Battle')}</b></div>${inner}</div>`;
   }
   function setupView(params) {
     const S = M().S;
@@ -150,20 +165,26 @@
       </div>`);
   }
   function lobbyView() {
-    const d = R.d, link = location.href.split('#')[0] + '#/duel2?kod=' + R.code;
-    const guest = d.guest ? `<div class="rd-ready">✅ <b>${esc(d.guestName || L('Lawan', 'Opponent'))}</b> ${L('sudah masuk!', 'has joined!')}</div>` : `<p class="fine rd-wait">⏳ ${L('Menunggu lawan menyertai…', 'Waiting for the other player…')}</p>`;
+    const d = R.d, link = location.href.split('#')[0] + '#/duel2?kod=' + R.code, pl = players();
+    const row = (p) => { const on = isOnline(p.uid), me = p.uid === myUid();
+      return `<div class="rd-pl ${p.ready && on ? 'go' : ''}"><b>${me ? '🔵' : '🟠'} ${esc(me ? L('Saya', 'Me') : p.name)}${R.host && !me ? ` <button class="btn ghost sm" data-act="rdkick" title="${L('Keluarkan', 'Remove')}">✕ ${L('Keluarkan', 'Remove')}</button>` : ''}</b><span>${on ? '🟢 ' + L('Dalam talian', 'Online') : '🔴 ' + L('Luar talian', 'Offline')}</span><span>${p.ready ? '✅ ' + L('Sedia', 'Ready') : '⏳ ' + L('Belum sedia', 'Not ready')}</span></div>`; };
+    const slots = pl.map(row).join('') + (d.guest ? '' : `<div class="rd-pl"><b>🟠 …</b><span class="fine">⏳ ${L('Menunggu lawan menyertai…', 'Waiting for the other player…')}</span></div>`);
+    const both = pl.length === 2 && pl.every((p) => p.ready && isOnline(p.uid));
+    const status = both ? `<p class="rd-ready">⚔️ ${L('Kedua-dua pemain sedia — battle bermula!', 'Both players ready — the battle is starting!')}</p>`
+      : !d.guest ? '' : `<p class="fine">${L('Battle bermula sendiri bila <b>kedua-dua pemain dalam talian dan tekan Sedia</b>.', 'The battle starts by itself when <b>both players are online and press Ready</b>.')}</p>`;
     return page(`<div class="card rd-lobby">
-      <p>${R.host ? L('Di telefon lawan: buka <b>MateMagik Menengah</b> → <b>📲 Main bersama</b> → Sertai, dan taip kod ini:', 'On the other phone: open <b>MateMagik Menengah</b> → <b>📲 Play together</b> → Join, and type this code:') : L('Anda dalam bilik', 'You are in room')}</p>
+      <p>${R.host ? L('Di telefon lawan: buka <b>MateMagik Menengah</b> → <b>🌐 Battle Online</b> → Sertai, dan taip kod ini:', 'On the other phone: open <b>MateMagik Menengah</b> → <b>🌐 Online Battle</b> → Join, and type this code:') : L('Anda dalam bilik', 'You are in room')}</p>
       <div class="codebig">${esc(R.code)}</div>
-      ${R.host ? `<div class="actions-row center"><button class="btn sm" data-act="rdcopy" data-t="${esc(L(`Jom duel Matematik dengan saya! Kod: ${R.code}\n${link}`, `Let's have a maths duel! Code: ${R.code}\n${link}`))}">📋 ${L('Salin jemputan', 'Copy invite')}</button></div>` : ''}
-      <p class="fine">${L('Tingkatan', 'Form')} ${d.t} · ${d.n} ${L('soalan', 'questions')}</p>
-      ${guest}
-      ${R.host ? `<button class="btn primary big" data-act="rdstart" ${d.guest ? '' : 'disabled'}>⚔️ ${L('Mula!', 'Start!')}</button>` : `<p class="fine">${L('Tunggu tuan bilik tekan Mula…', 'Wait for the room owner to press Start…')}</p>`}
+      ${R.host ? `<div class="actions-row center"><button class="btn sm" data-act="rdcopy" data-t="${esc(L(`Jom battle Matematik dengan saya! Kod: ${R.code}\n${link}`, `Let's have a maths battle! Code: ${R.code}\n${link}`))}">📋 ${L('Salin jemputan', 'Copy invite')}</button></div>` : ''}
+      <p class="fine">${L('Tingkatan', 'Form')} ${d.t} · ${d.n} ${L('soalan', 'questions')}${(d.round || 1) > 1 ? ` · ${L('Pusingan', 'Round')} ${d.round}` : ''}</p>
+      <div class="rd-pls">${slots}</div>
+      ${status}
+      <button class="btn ${R.ready ? '' : 'primary'} big" data-act="rdready" ${both ? 'disabled' : ''}>${R.ready ? '✋ ' + L('Batal sedia', 'Not ready') : '✅ ' + L('Saya sedia!', "I'm ready!")}</button>
     </div>`);
   }
   function bars(pl) {
     const n = R.d.qs.length;
-    return `<div class="rd-bars">${pl.map((p) => `<div class="rd-bar ${p.uid === myUid() ? 'me' : ''}"><span>${p.uid === myUid() ? '🔵' : '🟠'} <b>${esc(p.uid === myUid() ? L('Saya', 'Me') : p.name)}</b></span><div class="ubar"><i style="width:${Math.round((Math.min(p.i, n) / n) * 100)}%"></i></div><b class="rd-s">${p.s}</b>${p.done ? '🏁' : ''}</div>`).join('')}</div>`;
+    return `<div class="rd-bars">${pl.map((p) => `<div class="rd-bar ${p.uid === myUid() ? 'me' : ''}"><span>${p.uid === myUid() ? '🔵' : '🟠'} <b>${esc(p.uid === myUid() ? L('Saya', 'Me') : p.name)}</b></span><div class="ubar"><i style="width:${Math.round((Math.min(p.i, n) / n) * 100)}%"></i></div><b class="rd-s">${p.s}</b>${p.done ? '🏁' : ''}${!isOnline(p.uid) ? ' 🔴' : ''}</div>`).join('')}</div>`;
   }
   function playView() {
     const d = R.d, m = R.me || { i: 0, s: 0 }, pl = players();
@@ -175,7 +196,7 @@
       finishCheck();
       const w = winner(pl), meWin = w && w.uid === myUid();
       return page(`${bars(pl)}<div class="card rd-end"><div class="dmsg">${meWin ? '🏆' : w ? '👏' : '🤝'}<b>${meWin ? L('Anda menang!', 'You win!') : w ? L(`${esc(w.name)} menang!`, `${esc(w.name)} wins!`) : L('Seri!', 'A draw!')}</b><small>${pl.map((p) => `${esc(p.name)} ${p.s}${p.fin ? ` (${Math.round(p.fin / 1000)}s)` : ''}`).join(' · ')}</small></div>
-        <div class="actions-row center">${R.host ? `<button class="btn primary" data-act="rdagain">🔁 ${L('Lagi!', 'Again!')}</button>` : `<span class="fine">${L('Tuan bilik boleh tekan Lagi untuk pusingan baharu.', 'The room owner can press Again for a new round.')}</span>`}<a class="btn ghost" href="#/" data-act="rdquit">${L('Keluar', 'Leave')}</a></div></div>`);
+        <div class="actions-row center">${R.host ? `<button class="btn primary" data-act="rdagain">🔁 ${L('Lagi! (kedua-dua tekan Sedia semula)', 'Again! (both press Ready again)')}</button>` : `<span class="fine">${L('Tuan bilik boleh tekan Lagi untuk pusingan baharu.', 'The room owner can press Again for a new round.')}</span>`}<a class="btn ghost" href="#/" data-act="rdquit">${L('Keluar', 'Leave')}</a></div></div>`);
     }
     const q = d.qs[m.i];
     return page(`${bars(pl)}<div class="card rd-q"><div class="rd-n">${L('Soalan', 'Question')} ${m.i + 1}/${d.qs.length}</div><div class="dq">${q.h}</div>
@@ -183,6 +204,7 @@
   }
   function view(parts, params) {
     if (!R) return setupView(params);
+    if (R.kicked) { R = null; return page(`<div class="card"><p>🚪 ${L('Anda telah dikeluarkan oleh tuan bilik.', 'You were removed by the room owner.')}</p><a class="btn primary" href="#/duel2">${L('Bilik baharu', 'New room')}</a></div>`); }
     if (R.gone) { R = null; stop(); return page(`<div class="card"><p>${L('Bilik telah ditutup.', 'The room was closed.')}</p><a class="btn primary" href="#/duel2">${L('Bilik baharu', 'New room')}</a></div>`); }
     if (!R.d) return page(`<p class="fine">${L('Menyambung…', 'Connecting…')}</p>${R.err ? `<div class="notice">⚠️ ${esc(R.err)}</div>` : ''}`);
     return (R.d.state === 'play' ? playView() : lobbyView()) + (R.err ? `<div class="notice">⚠️ ${esc(R.err)}</div>` : '');
@@ -204,8 +226,11 @@
     const b = e.target.closest('[data-act^="rd"]'); if (!b) return;
     const a = b.dataset.act; e.stopPropagation();
     if (a === 'rdans') { e.preventDefault(); answer(+b.dataset.c); }
+    if (a === 'rdkick') { e.preventDefault(); const g = R.d && R.d.guest; if (!g) return; b.disabled = true;
+      try { await room(R.code).collection('p').doc(g).delete().catch(() => {}); await room(R.code).update({ guest: null, guestName: '', state: 'lobby' }); if (R.seen) delete R.seen[g]; } catch (x) { R.err = /permission/i.test(x.message || '') ? L('Belum boleh keluarkan — admin perlu Publish peraturan Firestore terkini.', 'Cannot remove yet — the admin must Publish the latest Firestore rules.') : x.message; redraw(); } return; }
+    if (a === 'rdready') { e.preventDefault(); R.ready = !R.ready; push(); redraw(); return; }
     if (a === 'rdstart') { e.preventDefault(); b.disabled = true; startRound(false).catch((x) => { R.err = x.message; redraw(); }); }
-    if (a === 'rdagain') { e.preventDefault(); b.disabled = true; R.celebrated = null; startRound(true).catch((x) => { R.err = x.message; redraw(); }); }
+    if (a === 'rdagain') { e.preventDefault(); b.disabled = true; R.celebrated = null; startRound(true).catch((x) => { b.disabled = false; R.err = x.message; redraw(); }); }
     if (a === 'rdcopy') { e.preventDefault(); try { await navigator.clipboard.writeText(b.dataset.t); M().toast('📋 ' + L('Disalin — hantar melalui WhatsApp', 'Copied — send it by WhatsApp')); } catch (x) { M().toast(L('Tidak dapat salin.', 'Could not copy.')); } }
     if (a === 'rdquit') { leave(); }
   }, true);

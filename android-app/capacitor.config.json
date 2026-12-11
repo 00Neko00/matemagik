@@ -2,5 +2,10 @@
   "appId": "com.matemagik.matematik",
   "appName": "MateMagik",
   "webDir": "www",
+  "server": {
+    "url": "https://00neko00.github.io/matemagik/rendah/",
+    "errorPath": "offline.html",
+    "allowNavigation": ["00neko00.github.io"]
+  },
   "android": { "backgroundColor": "#fef8ee", "allowMixedContent": false }
 }

@@ -1,6 +1,6 @@
 {
-  "version": "1.0.7",
-  "apk": "https://github.com/00Neko00/matemagik/releases/download/v1.0.7/MateMagik.apk",
-  "notes_ms": "Butang mata 👁 untuk tunjuk kata laluan.",
-  "notes_en": "Eye button 👁 to show the password."
+  "version": "1.1.0",
+  "apk": "https://00neko00.github.io/matemagik/download/MateMagik.apk",
+  "notes_ms": "App kini ikut laman web secara terus (termasuk fungsi Guru). PENTING: buang (uninstall) app lama dahulu, kemudian pasang versi ini. Akaun & kemajuan di awan tidak hilang — log masuk semula.",
+  "notes_en": "The app now follows the website directly (including Teacher features). IMPORTANT: uninstall the old app first, then install this version. Cloud accounts & progress are kept — just log in again."
 }

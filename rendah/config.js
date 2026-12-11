@@ -13,14 +13,14 @@
 window.MM_CONFIG = {
   appName: 'MateMagik',
   // Versi laman web (tukar setiap kali ada kemas kini; dipaparkan di Profil)
-  webVersion: '2026.12.11',
+  webVersion: '2026.12.11b',
   // Alamat laman web (untuk pautan 'kembali ke app' selepas set semula kata laluan)
   siteUrl: 'https://00neko00.github.io/matemagik/rendah/',
   // Laman rasmi (harga, tentang kami, hubungi) & app Menengah
   homeUrl: 'https://00neko00.github.io/matemagik/',
   secondaryUrl: '../menengah/',
   // Pautan APK Android terkini (GitHub Release). Kosongkan jika tiada.
-  apkUrl: 'https://github.com/00Neko00/matemagik/releases/download/v1.0.7/MateMagik.apk',
+  apkUrl: 'https://00neko00.github.io/matemagik/download/MateMagik.apk',
   // Fail versi untuk semakan kemas kini APK (dalam repo GitHub, dipaparkan oleh GitHub Pages).
   versionUrl: 'https://00neko00.github.io/matemagik/version.json',
   schoolName: '', // contoh: 'SK Pangkalan TLDM Kota Kinabalu' (dipaparkan pada kertas cetakan)

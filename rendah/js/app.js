@@ -72,14 +72,16 @@
   const canInstall = () => !IS_NATIVE && ((IS_ANDROID && CFG.apkUrl) || S.deferredInstall);
   function openInstall() {
     const d = document.createElement('div'); d.className = 'gover modal';
-    const apk = CFG.apkUrl ? `<a class="btn primary big" href="${CFG.apkUrl}" data-apk>🤖 ${L('Muat turun APK Android (terkini)', 'Download Android APK (latest)')}</a>
+    const apk = CFG.apkUrl ? `<a class="btn primary big" href="${CFG.apkUrl}" data-apk>🤖 ${L('Muat turun APK Android (terkini)', 'Download Android APK (latest)')}<small class="apk-ver" style="display:block;font-size:13px;font-weight:700;opacity:.9">${CFG.apkVersion ? L('Versi ', 'Version ') + esc(CFG.apkVersion) : L('Menyemak versi…', 'Checking version…')}</small></a>
       <p class="fine">${L('Selepas muat turun, buka fail <b>MateMagik.apk</b> dan tekan <b>Pasang</b>. Jika diminta, benarkan <i>Pasang apl tidak diketahui</i>. Log masuk dengan e-mel yang sama untuk teruskan kemajuan.', 'After downloading, open <b>MateMagik.apk</b> and tap <b>Install</b>. If asked, allow <i>Install unknown apps</i>. Sign in with the same email to continue your progress.')}</p>` : '';
     const pwa = S.deferredInstall ? `<button class="btn" data-pwa>🌐 ${L('Pasang sebagai web app', 'Install as web app')}</button>` : '';
     const ios = IS_IOS ? `<p class="fine">${L('<b>iPhone / iPad:</b> tekan butang Kongsi → <i>Add to Home Screen</i>.', '<b>iPhone / iPad:</b> tap Share → <i>Add to Home Screen</i>.')}</p>` : '';
-    d.innerHTML = `<div class="gover-c install-c"><p style="font-weight:800;font-size:19px">📱 ${L('Pasang MateMagik', 'Install MateMagik')}</p>${IS_IOS ? '' : apk}${pwa}${ios}<div class="actions-row center"><button class="btn" data-n>${L('Tutup', 'Close')}</button></div></div>`;
+    d.innerHTML = `<div class="gover-c install-c"><p style="font-weight:800;font-size:19px">📱 ${L('Pasang MateMagik', 'Install MateMagik')}</p>${IS_IOS ? '' : apk}${pwa}${ios}<p class="fine" style="text-align:center">🌐 ${L('Versi laman', 'Site version')}: <b>${esc(CFG.webVersion || '-')}</b></p><div class="actions-row center"><button class="btn" data-n>${L('Tutup', 'Close')}</button></div></div>`;
     document.body.appendChild(d);
     d.addEventListener('click', (e) => { if (e.target === d) d.remove(); });
     d.querySelector('[data-n]').onclick = () => d.remove();
+    const vEl = d.querySelector('.apk-ver');
+    if (vEl && CFG.versionUrl) fetch(CFG.versionUrl + '?t=' + Date.now(), { cache: 'no-store' }).then((r) => r.json()).then((info) => { if (info && info.version) { CFG.apkVersion = info.version; vEl.textContent = L('Versi ', 'Version ') + info.version; } else vEl.remove(); }).catch(() => { if (!CFG.apkVersion) vEl.remove(); });
     const a = d.querySelector('[data-apk]'); if (a) a.onclick = () => { setTimeout(() => d.remove(), 300); toast(L('⬇ Memuat turun MateMagik.apk…', '⬇ Downloading MateMagik.apk…')); };
     const w = d.querySelector('[data-pwa]'); if (w) w.onclick = async () => { d.remove(); S.deferredInstall.prompt(); await S.deferredInstall.userChoice; S.deferredInstall = null; render(); };
   }

@@ -48,7 +48,7 @@
         <h1 data-en="Maths becomes <em>magical</em> for every Malaysian child">Matematik jadi <em>magik</em> untuk setiap anak Malaysia</h1>
         <p class="lead" data-en="Notes, unlimited practice, tests, HOTS and games for Year 1–6 and Form 1–5 — in Bahasa Melayu and English. For pupils, parents and teachers.">Nota, latihan tanpa had, ujian, KBAT dan permainan untuk Tahun 1–6 dan Tingkatan 1–5 — dalam Bahasa Melayu dan English. Untuk murid, ibu bapa dan guru.</p>
         <div class="cta">
-          <a class="btn big primary" href="rendah/#/langgan?baru=1" data-en="🚀 Try free">🚀 Cuba percuma</a>
+          <a class="btn big primary" href="#pilih-tahap" data-pick data-en="🚀 Try free">🚀 Cuba percuma</a>
           <a class="btn big" href="#harga" data-en="See prices">Lihat harga</a>
         </div>
         <div class="levels">
@@ -208,8 +208,19 @@
 
     <section class="final">
       <h2 data-en="Ready to make maths magical?">Sedia jadikan matematik magik?</h2>
-      <div class="cta"><a class="btn big primary" href="rendah/#/langgan?baru=1" data-en="🚀 Start free — Year 1–6">🚀 Mula percuma — Tahun 1–6</a><a class="btn big" href="menengah/" data-en="🎓 Form 1–5">🎓 Tingkatan 1–5</a></div>
+      <div class="cta"><a class="btn big primary" href="rendah/#/langgan?baru=1" data-en="🚀 Start free — Year 1–6">🚀 Mula percuma — Tahun 1–6</a><a class="btn big primary" href="menengah/#/?baru=1" data-en="🎓 Start free — Form 1–5">🎓 Mula percuma — Tingkatan 1–5</a></div>
     </section>
+
+  <!-- "Try free": choose the level first -->
+  <div class="pick-modal" id="pilih-tahap" hidden>
+    <div class="pick-box" role="dialog" aria-modal="true" aria-labelledby="pickTitle">
+      <h3 id="pickTitle" data-en="Which level is it for?">Untuk tahap mana?</h3>
+      <a class="lvl" href="rendah/#/langgan?baru=1"><span>🧒</span><b data-en="Primary">Sekolah Rendah</b><small data-en="Year 1–6 · KSSR">Tahun 1–6 · KSSR</small></a>
+      <a class="lvl" href="menengah/#/?baru=1"><span>🎓</span><b data-en="Secondary">Sekolah Menengah</b><small data-en="Form 1–5 · KSSM & SPM">Tingkatan 1–5 · KSSM & SPM</small></a>
+      <p class="fine" data-en="One account works for both apps.">Satu akaun boleh guna untuk kedua-dua app.</p>
+      <button class="btn" type="button" data-pick-close data-en="Cancel">Batal</button>
+    </div>
+  </div>
   </main>
 
   <footer class="foot">

@@ -31,6 +31,7 @@
   const newId = () => 'P' + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();
   const newProfile = (name, form) => ({ id: newId(), name, form: +form, xp: 0, streak: { last: '', count: 0 }, ch: {}, tests: [], papers: [], games: {}, badges: {}, kbatRight: 0, qTotal: 0, createdAt: Date.now() });
   const S = { p: null, session: null, test: null, paper: null, deferredInstall: null };
+  if (/[?&]baru=1\b/.test(location.hash)) { S.authTab = 'up'; history.replaceState(null, '', location.pathname + location.search + '#/'); } // from the website's "Try free": open on Sign up
 
   // ---------------- helpers ----------------
   function toast(msg) { const t = $('#toast'); t.innerHTML = msg; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2800); }

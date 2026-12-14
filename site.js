@@ -57,6 +57,14 @@
   $('#yr').textContent = new Date().getFullYear();
   // the old site-wide service worker is replaced by one that removes itself
   if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => { if (/\/matemagik\/$/.test(new URL(r.scope).pathname)) r.update(); })).catch(() => {});
+  // "Try free" asks Primary or Secondary first
+  const pick = document.getElementById('pilih-tahap');
+  document.addEventListener('click', (e) => {
+    if (!pick) return;
+    if (e.target.closest('[data-pick]')) { e.preventDefault(); pick.hidden = false; return; }
+    if (e.target.closest('[data-pick-close]') || e.target === pick) pick.hidden = true;
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pick) pick.hidden = true; });
   const nav = $('.nav'); window.addEventListener('scroll', () => nav.classList.toggle('scrolled', window.scrollY > 10), { passive: true });
   applyLang();
 })();

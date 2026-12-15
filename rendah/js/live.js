@@ -432,7 +432,7 @@
   async function playerListen(pin) {
     playerOpen(pin); const p = LV.p; if (p.uid || p.starting) return; p.starting = true;
     const lv = await window.Sync.liveApp(); p.uid = lv.uid; p.db = lv.db; const ref = gref(lv.db, pin);
-    p.unsub.push(ref.onSnapshot((s) => { const old = p.g; p.g = s.exists ? s.data() : { gone: true }; if (!old || old.i !== p.g.i || old.state !== p.g.state) { p.pick = null; p.bg = {}; p.localStart = Date.now(); if (['q', 'night', 'vote'].includes(p.g.state)) beep('tick'); } draw(); playerTick(); }, () => { p.g = { gone: true }; draw(); }));
+    p.unsub.push(ref.onSnapshot((s) => { const old = p.g; p.g = s.exists ? s.data() : { gone: true }; if (!old || old.i !== p.g.i || old.state !== p.g.state) { if (p.g.kind === 'blackgate' && window.BG && old && old.state !== p.g.state) window.BG.cue(p.g); p.pick = null; p.bg = {}; p.localStart = Date.now(); if (['q', 'night', 'vote'].includes(p.g.state)) beep('tick'); } draw(); playerTick(); }, () => { p.g = { gone: true }; draw(); }));
     p.unsub.push(ref.collection('players').doc(lv.uid).onSnapshot((s) => { const first = !p.me && s.exists; p.me = s.exists ? s.data() : null; if (first) setTimeout(pBeat, 0); if (!s.exists && p.g && !p.g.gone) p.kicked = true; draw(); }));
     p.unsub.push(ref.collection('players').onSnapshot((s) => { p.all = {}; s.forEach((d) => (p.all[d.id] = d.data())); if (p.g && p.g.state === 'lobby') draw(); }));
     p.unsub.push(ref.collection('roles').doc(lv.uid).onSnapshot((s) => { p.role = s.exists ? s.data() : null; draw(); }, () => {}));

@@ -56,8 +56,11 @@
       <div class="lv-kinds">
         <a href="#/live?k=quiz&t=${t}" class="lv-kind ${kind === 'quiz' ? 'on' : ''}"><span>⚡</span><b>${L('Kuiz Langsung', 'Live Quiz')}</b><small>${L('Seperti Kahoot: soalan di projektor, murid jawab di telefon. Laju + betul = mata lebih!', 'Like Kahoot: questions on the projector, pupils answer on phones. Fast + correct = more points!')}</small></a>
         <a href="#/live?k=serigala&t=${t}" class="lv-kind ${kind === 'serigala' ? 'on' : ''}"><span>🐺</span><b>Serigala Nombor</b><small>${L('Misteri matematik! Peranan rahsia — jawab betul untuk guna kuasa & mengundi. Paling sesuai 6–30 pemain.', 'A maths mystery! Secret roles — answer correctly to use powers & vote. Best for 6–30 players.')}</small></a>
-        <a href="#/live?k=blackgate&t=${t}" class="lv-kind bgk ${kind === 'blackgate' ? 'on' : ''}"><span>🌑</span><b>Blackgate</b><small>${L('Perintah Berkurung Sumpahan — permainan parti peranan rahsia di penjara berhantu. Tanpa soalan matematik. 4–30 pemain.', 'Curfew of the Cursed — a hidden-role party game in a haunted prison. No maths questions. 4–30 players.')}</small></a>
       </div>
+      <details class="lv-notrec" ${kind === 'blackgate' ? 'open' : ''}><summary>⚠️ ${L('Senarai tidak digalakkan', 'Not recommended')}</summary>
+        <p class="fine">${L('Permainan di bawah tiada unsur matematik dan bertema seram. Tidak digalakkan untuk pembelajaran — guna atas budi bicara cikgu sahaja.', 'The games below have no maths and a spooky theme. Not recommended for learning — use at the teacher\'s discretion only.')}</p>
+        <div class="lv-kinds"><a href="#/live?k=blackgate&t=${t}" class="lv-kind bgk ${kind === 'blackgate' ? 'on' : ''}"><span>🌑</span><b>Blackgate <em class="lv-nr">${L('Tidak digalakkan', 'Not recommended')}</em></b><small>${L('Perintah Berkurung Sumpahan — permainan parti peranan rahsia di penjara berhantu. Tanpa soalan matematik. 4–30 pemain.', 'Curfew of the Cursed — a hidden-role party game in a haunted prison. No maths questions. 4–30 players.')}</small></a></div>
+      </details>
       <form id="lvSetup" class="card lv-form">
         <input type="hidden" name="kind" value="${kind}">
         <label ${kind === 'blackgate' ? 'hidden' : ''}>${L('Tahun', 'Year')}<select name="t" onchange="location.hash='#/live?k=${kind}&t='+this.value">${[1, 2, 3, 4, 5, 6].map((y) => `<option value="${y}" ${y === t ? 'selected' : ''}>${L('Tahun', 'Year')} ${y}</option>`).join('')}</select></label>

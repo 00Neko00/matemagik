@@ -814,3 +814,8 @@ input,select,textarea{max-width:100%}
 .bgp-back .bg-moon{--s:34mm;animation:none}.bgp-back b{font:900 13px Georgia,serif;color:#f0e6e6;letter-spacing:2px}.bgp-flip{transform:rotate(180deg)}
 .lv-stage.bg .btn.primary,.lv-phone.bg .btn.primary{background:linear-gradient(135deg,#b81d1d,#5e0b0b);color:#fff;border:1px solid #ff6b6b;box-shadow:0 8px 24px rgba(184,29,29,.45)}
 .lv-phone.bg .btn.primary:disabled{opacity:.45}
+
+/* "Not recommended" list (Blackgate) */
+.lv-notrec{margin:10px 0 16px;background:rgba(0,0,0,.18);border:1px dashed rgba(255,255,255,.45);border-radius:14px;padding:8px 14px}
+.lv-notrec summary{cursor:pointer;font-weight:800}
+.lv-nr{font-style:normal;font-size:.62em;background:#e5384f;color:#fff;border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:middle;letter-spacing:0}

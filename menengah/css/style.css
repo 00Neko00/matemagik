@@ -1094,3 +1094,6 @@ input,select,textarea{max-width:100%}
 /* link to 🌑 Blackgate (runs on the Tahun 1–6 live-game screen) */
 .bg-promo{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;align-items:center;text-decoration:none;background:linear-gradient(150deg,#2a0808,#141212 70%);color:#f2ece4;border:1px solid #8a1c1c;margin-top:12px}
 .bg-promo span{grid-row:span 2;font-size:38px}.bg-promo b{font-size:1.2em;letter-spacing:2px}.bg-promo small{color:#c9b9ae}
+
+.bg-notrec{margin-top:12px}.bg-notrec summary{cursor:pointer;font-weight:800}
+.lv-nr{font-style:normal;font-size:.62em;background:#e5384f;color:#fff;border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:middle;letter-spacing:0}

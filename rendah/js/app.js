@@ -1695,6 +1695,7 @@
       <p class="paper-note">✏️ ${L('<b>Tiada kalkulator.</b> Kira dalam kepala, atau sediakan <b>kertas conteng &amp; pensel</b> untuk soalan nombor besar.', '<b>No calculator.</b> Work it out in your head, or keep <b>scrap paper &amp; a pencil</b> handy for big-number questions.')}</p>
       <div class="duelbanner"><a class="duelbtn two" href="#/duel2?t=${t}">🌐 <b>${L('Battle Online', 'Online Battle')}</b><small>${L('Lawan ibu bapa / kawan — setiap orang di telefon sendiri', 'Battle a parent or friend — each on their own phone')}</small></a><a class="duelbtn" href="#/duel?t=${t}">⚔️ <b>${L('Duel Keluarga', 'Family Duel')}</b><small>${L('2 pemain, 1 peranti — lawan ibu, ayah atau adik-beradik!', '2 players, 1 device — challenge mum, dad or siblings!')}</small></a>
         <a class="duelbtn live" href="#/sertai">⚡ <b>${L('Sertai permainan kelas', 'Join a class game')}</b><small>${L('Ada PIN daripada cikgu?', 'Got a PIN from your teacher?')}</small></a></div>
+      <a class="kb-banner" href="#/kubus"><span class="kb-cube sm"><i></i><i></i><i></i></span><b>🧊 ${L('Pulau Kubus 3D', 'Cube Island 3D')} <em>${L('BAHARU', 'NEW')}</em></b><small>${L('Jelajah dunia blok 3D, lombong & bina — jawab soalan matematik untuk buka peti harta!', 'Explore a 3D block world, mine & build — answer maths questions to open treasure chests!')}</small></a>
       ${tahunTabs(t, '#/main?t=')}
       <section class="units games">${window.GAMES.list.map((x) => `
         <a class="unit gamecard ${PREM() || FREE().games.includes(x.id) ? '' : 'locked'}" href="#/main/${x.id}?t=${t}">
@@ -1907,6 +1908,7 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
       case 'kelas': html = locked ? viewPremium(locked) : viewClass(); break;
       case 'live': html = !window.LIVE ? viewHome() : window.LIVE.canHost() ? window.LIVE.hostView(params) : viewPremium(ROLE() === 'teacher' ? 'live' : 'liveteacher'); break;
       case 'premium': html = viewPremium(params.get('f') || ''); break;
+      case 'kubus': html = window.KUBUS ? window.KUBUS.view(params) : viewHome(); break;
       case 'main': html = locked ? viewPremium(locked) : parts[1] ? viewGame(parts[1], params) : viewGames(params); break;
       case 'cetak': html = viewPrint(params); break;
       case 'sifir': html = viewSifir(params); break;

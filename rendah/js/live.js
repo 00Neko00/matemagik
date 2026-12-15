@@ -455,16 +455,24 @@
     catch (e) { p.sent[g.i] = 'late'; draw(); }
   }
 
+  function randomNick() {
+    const A = window.LANG && window.LANG() === 'en' ? ['Happy', 'Swift', 'Brave', 'Clever', 'Lucky', 'Mighty', 'Shiny', 'Jolly'] : ['Ceria', 'Pantas', 'Berani', 'Bijak', 'Tuah', 'Gagah', 'Kilat', 'Riang'];
+    const N = window.LANG && window.LANG() === 'en' ? ['Tiger', 'Panda', 'Owl', 'Turtle', 'Fox', 'Koala', 'Eagle', 'Dolphin'] : ['Harimau', 'Panda', 'Burung', 'Penyu', 'Musang', 'Koala', 'Helang', 'Lumba'];
+    const a = A[Math.floor(Math.random() * A.length)], n = N[Math.floor(Math.random() * N.length)];
+    return (window.LANG && window.LANG() === 'en' ? `${a} ${n}` : `${n} ${a}`).slice(0, 13) + Math.floor(10 + Math.random() * 90);
+  }
   function playerView(params) {
     const pin = params.get('pin') || '';
     const p = LV.p && LV.p.pin === pin ? LV.p : null;
     if (!pin || !p) {
       if (pin && localStorage.getItem('mm_lv_pin') === pin) { setTimeout(() => playerListen(pin), 0); }
-      const nm = (() => { try { return localStorage.getItem('mm_lv_name') || ''; } catch (e) { return ''; } })();
+      // nickname: the last one used here, else the profile / account name, else a fun random one
+      const prof = (M().S && M().S.p && M().S.p.kind !== 'parent' && M().S.p.name) || (window.Sync && window.Sync.acct && window.Sync.acct.name) || '';
+      const nm = (() => { try { return localStorage.getItem('mm_lv_name') || ''; } catch (e) { return ''; } })() || String(prof).trim().split(/\s+/).slice(0, 2).join(' ').slice(0, 16) || randomNick();
       return `<div class="lv-phone"><div class="lv-logo">✦ MateMagik <small>Live</small></div>
         <form id="lvJoin" class="card lv-joinf"><h2>🎮 ${L('Sertai permainan', 'Join a game')}</h2>
           <input name="pin" inputmode="numeric" maxlength="7" placeholder="PIN" value="${esc(pin)}" autocomplete="off" class="lv-pinin" required>
-          <input name="name" maxlength="16" placeholder="${L('Nama panggilan', 'Nickname')}" value="${esc(nm)}" autocomplete="off" required>
+          <div class="lv-nick"><input name="name" maxlength="16" placeholder="${L('Nama panggilan', 'Nickname')}" value="${esc(nm)}" autocomplete="off" required><button type="button" class="btn" data-lv="nick" title="${L('Nama rawak', 'Random name')}">🎲</button></div>
           <button class="btn primary big" type="submit">${L('Masuk!', 'Enter!')}</button><div class="err" id="lvErr"></div>
           <p class="fine">${L('Gunakan nama panggilan yang sopan. Tiada akaun diperlukan.', 'Use a polite nickname. No account needed.')}</p></form>
         <p class="center"><a href="#/">← MateMagik</a></p></div>`;
@@ -548,6 +556,7 @@
       if (a === 'target') return await send(p.pick, b.dataset.id);
       if (a === 'flip') { p.flip = !p.flip; draw(); return; }
       if (a.startsWith('bg') && window.BG) return await window.BG.click(a, b, e);
+      if (a === 'nick') { const i = document.querySelector('#lvJoin input[name=name]'); if (i) { i.value = randomNick(); i.focus(); } return; }
       if (a === 'forget') { stopAll(LV.p); LV.p = null; try { localStorage.removeItem('mm_lv_pin'); } catch (x) { /* */ } return; }
     } catch (x) { M().toast('⚠️ ' + esc(x.message)); }
   });

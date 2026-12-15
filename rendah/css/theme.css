@@ -869,3 +869,5 @@ body.kb-on{overflow:hidden}
 .kb-ch button.ok{border-color:#22a35a;background:#e6f8ee}.kb-ch button.no{border-color:#e5384f;background:#fdecee}.kb-ch button.dim{opacity:.5}
 .kb-later{margin-top:12px;width:100%;padding:10px;border:0;background:none;color:#6b6890;font-weight:700;cursor:pointer}
 .kb-ex{margin-top:12px;background:#fff8e1;border-radius:12px;padding:10px 12px}.kb-ex ol{margin:6px 0;padding-left:20px}
+
+.lv-nick{display:grid;grid-template-columns:1fr auto;gap:8px}.lv-nick .btn{font-size:22px;padding:0 16px}

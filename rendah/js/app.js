@@ -936,7 +936,7 @@
             <span class="utitle">${u.title}</span>
             <span class="ustars">${stars(pr.best)}</span>
             <span class="ubar"><i style="width:${pr.best}%"></i></span>
-            <span class="umeta">${pr.n ? L(`${pr.n} soalan · ${pr.pct}% betul`, `${pr.n} questions · ${pr.pct}% correct`) : L('Belum dicuba', 'Not tried yet')}</span>
+            <span class="umeta">${pr.n ? L(`${pr.n} soalan · terbaik ${pr.best}%`, `${pr.n} questions · best ${pr.best}%`) : L('Belum dicuba', 'Not tried yet')}</span>
             ${pr.n ? `<span class="umodes">${MODES().filter(([k]) => pr[k] != null).map(([k, i]) => `<i title="${k}">${i} ${pr[k]}%</i>`).join('')}</span>` : ''}
           </a>`; }).join('')}
       </section>`, '#/');

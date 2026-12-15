@@ -1055,3 +1055,13 @@ button.bg-dchip{cursor:pointer;font:inherit;font-weight:700;transition:transform
 .bg-gcard .bg-stamp{top:38px;right:6px;font-size:9px;padding:1px 5px;letter-spacing:2px}
 .mature .bg-gcard .bg-case{font-size:8px;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mature .bg-gcard.big .bg-case{font-size:10px}
+/* Blackgate cells on phones: flat grid that fits the screen (the 3D tilt overflowed and covered the button) */
+@media (max-width:760px){
+  .bg-cells{transform:none;transform-style:flat;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+  .bg-cell{padding:8px 4px 6px;transform:none!important}
+  .bg-cell b{font-size:.85em}
+}
+.bg-go{position:relative;z-index:2;margin-top:14px}
+.bg-home-btn{background:linear-gradient(135deg,#2a0d12,#120a0c);color:#f0d79c;border:1px solid #6b4f2a}
+.bg-modnote{background:linear-gradient(135deg,#1b1012,#2a0d12);color:#eadfcf;border:1px solid #6b4f2a}
+.bg-cell{animation:none}

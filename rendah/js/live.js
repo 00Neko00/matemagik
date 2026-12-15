@@ -81,14 +81,16 @@
   // ================= HOST (teacher, projector) =================
   function hostSetup(params) {
     const S = M().S, C = window.CURRICULUM, t = +(params.get('t') || (S.lvT) || (S.p && S.p.tahun) || 4);
-    const kind = params.get('k') || S.lvKind || 'quiz';
+    const Sy = window.Sync, teach = Sy.isAdmin() || (Sy.acct && Sy.acct.role) === 'teacher';
+    const kind = teach ? params.get('k') || S.lvKind || 'quiz' : 'blackgate';
     const units = C[t].units;
     return `<div class="lv-wrap"><div class="lv-head"><a class="btn ghost" href="#/">← ${L('Utama', 'Home')}</a><h2>🎮 ${L('Permainan Kelas Langsung', 'Live Class Games')}</h2></div>
-      <div class="lv-kinds">
+      ${teach ? '' : `<div class="notice bg-modnote">🌑 <b>Blackgate Online</b> — ${L('Sebagai ahli Premium, kamu boleh menjadi <b>Moderator (Overseer)</b>. Kawan-kawan sertai dengan PIN di telefon masing-masing (percuma, tanpa akaun). Moderator tidak bermain — skrin kamu menjadi pencerita. Main dari jauh? Kongsi skrin melalui Google Meet/Zoom.', 'As a Premium member you can be the <b>Moderator (Overseer)</b>. Friends join with the PIN on their own phones (free, no account). The moderator doesn\'t play — your screen is the narrator. Playing remotely? Share your screen on Google Meet/Zoom.')}</div>`}
+      <div class="lv-kinds" ${teach ? '' : 'hidden'}>
         <a href="#/live?k=quiz&t=${t}" class="lv-kind ${kind === 'quiz' ? 'on' : ''}"><span>⚡</span><b>${L('Kuiz Langsung', 'Live Quiz')}</b><small>${L('Seperti Kahoot: soalan di projektor, murid jawab di telefon. Laju + betul = mata lebih!', 'Like Kahoot: questions on the projector, pupils answer on phones. Fast + correct = more points!')}</small></a>
         <a href="#/live?k=serigala&t=${t}" class="lv-kind ${kind === 'serigala' ? 'on' : ''}"><span>🐺</span><b>Serigala Nombor</b><small>${L('Misteri matematik! Peranan rahsia — jawab betul untuk guna kuasa & mengundi. Paling sesuai 6–30 pemain.', 'A maths mystery! Secret roles — answer correctly to use powers & vote. Best for 6–30 players.')}</small></a>
       </div>
-      <details class="lv-notrec" ${kind === 'blackgate' ? 'open' : ''}><summary>⚠️ ${L('Senarai tidak digalakkan', 'Not recommended')}</summary>
+      <details class="lv-notrec" ${kind === 'blackgate' ? 'open' : ''} ${teach ? '' : 'hidden'}><summary>⚠️ ${L('Senarai tidak digalakkan', 'Not recommended')}</summary>
         <p class="fine">${L('Permainan di bawah tiada unsur matematik dan bertema seram. Tidak digalakkan untuk pembelajaran — guna atas budi bicara cikgu sahaja.', 'The games below have no maths and a spooky theme. Not recommended for learning — use at the teacher\'s discretion only.')}</p>
         <div class="lv-kinds"><a href="#/live?k=blackgate&t=${t}" class="lv-kind bgk ${kind === 'blackgate' ? 'on' : ''}"><span>🌑</span><b>Blackgate <em class="lv-nr">${L('Tidak digalakkan', 'Not recommended')}</em></b><small>${L('Perintah Berkurung Sumpahan — permainan parti peranan rahsia di penjara berhantu. Tanpa soalan matematik. 4–30 pemain.', 'Curfew of the Cursed — a hidden-role party game in a haunted prison. No maths questions. 4–30 players.')}</small></a></div>
       </details>
@@ -596,5 +598,5 @@
   try { M() && (M().S.lvLast = localStorage.getItem('mm_lv_last')); } catch (e) { /* */ }
 
   window.LIVE_CORE = { LV, gref, say, beep, esc, avatar, isBot, draw, send };
-  window.LIVE = { _lv: window.MM_EMU ? LV : undefined, hostView, playerView, canHost: () => !!(window.Sync.user && (window.Sync.isAdmin() || ((window.Sync.acct && window.Sync.acct.role) === 'teacher' && window.Sync.plan && window.Sync.plan.premium))) };
+  window.LIVE = { _lv: window.MM_EMU ? LV : undefined, hostView, playerView, canHost: (params) => { const Sy = window.Sync; if (!Sy.user) return false; const prem = !!(Sy.plan && Sy.plan.premium), a = Sy.acct || {}, now = Date.now(), own = Sy.isAdmin() || !!a.pilot || (a.plan === 'premium' && (!a.planUntil || a.planUntil > now)) || (a.tempUntil > now); /* Blackgate: the account's own Premium (Rendah or Menengah) — matches the Firestore rule */ if (Sy.isAdmin() || ((Sy.acct && Sy.acct.role) === 'teacher' && prem)) return true; const k = params && params.get ? params.get('k') : /k=blackgate/.test(location.hash) ? 'blackgate' : ''; const pin = params && params.get ? params.get('pin') : /pin=\d{6}/.test(location.hash); return own && (k === 'blackgate' || !!pin); } };
 })();

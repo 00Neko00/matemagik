@@ -887,12 +887,12 @@
   /** after logging in: make sure the account document exists, then go to the right place for the role */
   function takeAfter() { try { const a = localStorage.getItem('mm_after'); localStorage.removeItem('mm_after'); if (a) { const m = a.match(/pkg=([a-z]+-[my])/); if (m) S.pkg = m[1].replace(/^(parent|student|teacher)/, ROLE()); } return a && a.startsWith('#/') ? a.replace(/pkg=[a-z]+-/, 'pkg=' + ROLE() + '-') : ''; } catch (e) { return ''; } }
   async function afterSignIn() {
-    const want = /^#\/live\?pin=\d{6}/.test(location.hash) ? location.hash : null; // opened from MateMagik Menengah to host a game
+    const want = /^#\/live\?(pin=\d{6}|k=blackgate)/.test(location.hash) ? location.hash : null; // opened from MateMagik Menengah to host a game
     const kids = await loadChildren();
     await Sync.ensureAccount({ profiles: kids.map((k) => k.id), name: '' }); cachePlan(); // no role here: only the sign-up form decides it
     if (Sync.acct && Sync.acct.offline) toast('⚠️ ' + L('Akaun belum dapat disimpan di awan. Semak internet; jika berterusan, hubungi admin (Rules Firestore).', 'Your account could not be saved to the cloud yet. Check the internet; if it continues, contact the admin (Firestore Rules).'));
     S.kids = kids; S.kidsLoading = false; loadFamily();
-    if (want && window.LIVE && window.LIVE.canHost()) { go(want); render(); return; }
+    if (want && window.LIVE && window.LIVE.canHost(new URLSearchParams(want.split('?')[1] || ''))) { go(want); render(); return; }
     const r = ROLE();
     if ((r === 'student' || r === 'teacher') && kids.length === 1) { S.p = kids[0]; S.navFresh = true; Store.put(kids[0]); go(takeAfter() || (r === 'teacher' ? '#/kelas' : '#/')); render(); return; }
     go('#/anak'); render();
@@ -919,7 +919,7 @@
         <div><h2><a href="#/profil" class="hello-av" title="${L('Tukar gambar profil', 'Change profile picture')}">${avHtml(S.p, 'md')}</a>${greet}, ${esc(S.p.name || L('kawan', 'friend'))}! 👋</h2>
         <p>${L('Tahap', 'Level')} ${level(S.p.xp)} · ${L(`${done}/${units.length} topik Tahun ${t} sudah dicuba`, `${done}/${units.length} Year ${t} topics tried`)}${lastTest ? ` · ${L('Ujian terakhir', 'Last test')}: <b>${pct(lastTest.score, lastTest.n)}%</b>` : ''}</p></div>
         <div class="hello-actions">
-          ${ROLE() === 'teacher' ? `<a class="btn primary" href="#/kelas">🏫 ${L('Kelas Saya', 'My Class')}</a><a class="btn live-btn" href="#/live">⚡ ${L('Permainan Kelas Langsung', 'Live Class Games')}${lockTag(PREM())}</a>` : `<a class="btn live-btn" href="#/sertai">⚡ ${L('Sertai permainan kelas', 'Join a class game')}</a>${Sync.user ? `<a class="btn duel2-btn" href="#/duel2">🌐 ${L('Battle Online', 'Online Battle')}</a>` : ''}`}
+          ${ROLE() === 'teacher' ? `<a class="btn primary" href="#/kelas">🏫 ${L('Kelas Saya', 'My Class')}</a><a class="btn live-btn" href="#/live">⚡ ${L('Permainan Kelas Langsung', 'Live Class Games')}${lockTag(PREM())}</a>` : `<a class="btn live-btn" href="#/sertai">⚡ ${L('Sertai permainan kelas', 'Join a class game')}</a>${Sync.user ? `<a class="btn duel2-btn" href="#/duel2">🌐 ${L('Battle Online', 'Online Battle')}</a><a class="btn bg-home-btn" href="#/live?k=blackgate">🌑 Blackgate Online${lockTag(PREM())}</a>` : ''}`}
           <a class="btn ${ROLE() === 'teacher' ? '' : 'primary'}" href="#/ujian?t=${t}">📝 ${L('Ujian Rawak', 'Random Test')}${lockTag(PREM())}</a>
           <a class="btn dark" href="#/latihan/${t}/kbat">🧠 ${L('Cabaran KBAT', 'HOTS Challenge')}${lockTag(PREM())}</a>
           <a class="btn game-btn" href="#/main?t=${t}">🎮 ${L('Jom Main!', 'Play!')}</a>
@@ -1001,7 +1001,7 @@
   }
   function viewPremium(why) {
     const pl = Sync.plan || {}, acct = !!(S.p && S.p.owner), r = ROLE();
-    const msg = { test: L('Ujian Rawak & Ujian Bab', 'Random & Chapter Tests'), kbat: L('Latihan KBAT', 'HOTS practice'), cert: L('Sijil Tamat Tahun', 'Year certificates'), game: L('Semua 20 permainan', 'All 20 games'), print: L('Cetak nota, lembaran kerja & kertas ujian', 'Printing notes, worksheets & test papers'), class: L('Kelas guru', 'Teacher class'), live: L('Permainan Kelas Langsung (Kuiz & Serigala Nombor)', 'Live Class Games (Quiz & Number Wolf)'), liveteacher: L('Menganjurkan Permainan Kelas Langsung (akaun Guru Premium)', 'Hosting Live Class Games (Premium Teacher account)'), practice: L(`Latihan tanpa had (Percuma: ${FREE().practicePerDay} set sehari)`, `Unlimited practice (Free: ${FREE().practicePerDay} sets a day)`) }[why];
+    const msg = { test: L('Ujian Rawak & Ujian Bab', 'Random & Chapter Tests'), kbat: L('Latihan KBAT', 'HOTS practice'), cert: L('Sijil Tamat Tahun', 'Year certificates'), game: L('Semua 20 permainan', 'All 20 games'), print: L('Cetak nota, lembaran kerja & kertas ujian', 'Printing notes, worksheets & test papers'), class: L('Kelas guru', 'Teacher class'), live: L('Permainan Kelas Langsung (Kuiz & Serigala Nombor)', 'Live Class Games (Quiz & Number Wolf)'), blackgate: L('Menjadi Moderator Blackgate Online (mana-mana akaun Premium)', 'Moderating Blackgate Online (any Premium account)'), liveteacher: L('Menganjurkan Permainan Kelas Langsung (akaun Guru Premium)', 'Hosting Live Class Games (Premium Teacher account)'), practice: L(`Latihan tanpa had (Percuma: ${FREE().practicePerDay} set sehari)`, `Unlimited practice (Free: ${FREE().practicePerDay} sets a day)`) }[why];
     const rows = [
       [L('Nota, Belajar dengan Momo, Contoh, Sifir', 'Notes, Learn with Momo, Examples, Times tables'), true, true],
       [L('Latihan objektif & subjektif', 'Objective & subjective practice'), L(`${FREE().practicePerDay} set / hari`, `${FREE().practicePerDay} sets / day`), L('Tanpa had', 'Unlimited')],
@@ -1872,7 +1872,7 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
     if (parts[0] === 'pantau' && Sync.user) { app.innerHTML = viewPantau(); enter(); return; }
     if (parts[0] === 'duel2' && window.RDUEL && Sync.user) { app.innerHTML = window.RDUEL.view(parts, params); enter(); return; } // works from the parent page too (no child open)
     if (parts[0] === 'sertai' && window.LIVE) { app.innerHTML = window.LIVE.playerView(params); enter(); return; } // live game: no account needed
-    if (!S.p && parts[0] === 'live' && params.get('pin') && window.LIVE && Sync.user && window.LIVE.canHost()) { app.innerHTML = window.LIVE.hostView(params); enter(); return; } // a game made in MateMagik Menengah: the teacher needs no Tahun 1–6 profile
+    if (!S.p && parts[0] === 'live' && (params.get('pin') || params.get('k') === 'blackgate') && window.LIVE && Sync.user && window.LIVE.canHost(params)) { app.innerHTML = window.LIVE.hostView(params); enter(); return; } // a game made in MateMagik Menengah: the teacher needs no Tahun 1–6 profile
     if (!S.p && Sync.user && parts[0] === 'anak' && (!Sync.acct || Sync.acct.cached || Sync.acct.offline) && S.acctFixFor !== Sync.user.uid) { S.acctFixFor = Sync.user.uid; Sync.ensureAccount({}).then(() => { cachePlan(); rerenderKeepScroll(); }).catch(() => {}); } // a stale account (e.g. an old cached role) is refreshed once
     if (!S.p) { app.innerHTML = Sync.user && parts[0] === 'anak' ? viewChildren() : viewLogin(); S.navFresh = false; enter(); return; }
     if (S.p.streak && S.p.streak.last !== today()) { touchStreak(); Store.put(S.p); } // daily gift when the app is opened
@@ -1906,7 +1906,7 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
       case 'avatar': html = window.AVATAR ? viewAvatarMaker(params) : viewProfile(); break;
       case 'sijil': html = locked ? viewPremium(locked) : viewCerts(); break;
       case 'kelas': html = locked ? viewPremium(locked) : viewClass(); break;
-      case 'live': html = !window.LIVE ? viewHome() : window.LIVE.canHost() ? window.LIVE.hostView(params) : viewPremium(ROLE() === 'teacher' ? 'live' : 'liveteacher'); break;
+      case 'live': html = !window.LIVE ? viewHome() : window.LIVE.canHost(params) ? window.LIVE.hostView(params) : viewPremium(params.get('k') === 'blackgate' ? 'blackgate' : ROLE() === 'teacher' ? 'live' : 'liveteacher'); break;
       case 'premium': html = viewPremium(params.get('f') || ''); break;
       case 'kubus': html = window.KUBUS ? window.KUBUS.view(params) : viewHome(); break;
       case 'main': html = locked ? viewPremium(locked) : parts[1] ? viewGame(parts[1], params) : viewGames(params); break;

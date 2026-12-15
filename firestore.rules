@@ -50,7 +50,8 @@ service cloud.firestore {
       allow list: if false;
       allow create: if signedIn() && pin.matches('^[0-9]{6}$') && request.resource.data.host == me()
         && request.resource.data.kind in ['quiz', 'serigala', 'blackgate']
-        && (isAdmin() || (userOf(me()).role == 'teacher' && premiumOf(userOf(me()))));
+        && (isAdmin() || (userOf(me()).role == 'teacher' && premiumOf(userOf(me())))
+            || (request.resource.data.kind == 'blackgate' && premiumOf(userOf(me()))));
       allow update, delete: if signedIn() && resource.data.host == me();
 
       match /players/{uid} {

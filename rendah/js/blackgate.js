@@ -35,7 +35,15 @@
   // each role has an animal companion and a rarity (sets the border & sparkle)
   const PET = { weaver: ['🐺', 'rare'], patriarch: ['🦇', 'legend'], silence: ['🐍', 'epic'], turncoat: ['🦎', 'epic'], trick: ['🦝', 'epic'], iron: ['🐢', 'rare'], seer: ['🦉', 'epic'], gate: ['🐻', 'rare'], bone: ['🐘', 'rare'], inv: ['🐕', 'rare'], rat: ['🐀', 'epic'], smoke: ['🦨', 'rare'], sapper: ['🦫', 'epic'], terror: ['🐈‍⬛', 'epic'], caged: ['🐑', 'common'], leech: ['🪼', 'epic'], preacher: ['🦚', 'legend'], ferry: ['🦦', 'legend'], tether: ['🐧', 'legend'] };
   const RAR = { common: ['Biasa', 'Common', 1], rare: ['Jarang', 'Rare', 2], epic: ['Epik', 'Epic', 3], legend: ['Legenda', 'Legendary', 4] };
-  const petHtml = (r) => { const [a, rar] = PET[r] || ['✨', 'common']; return `<div class="bg-pet"><i class="bg-aura"></i><span class="bg-ani">${a}</span><span class="bg-rbadge">${R[r] ? R[r].i : ''}</span></div><div class="bg-stars">${'★'.repeat(RAR[rar][2])}<small>${L(RAR[rar][0], RAR[rar][1])}</small></div>`; };
+  const petHtml = (r) => { if (MAT) return matPet(r); const [a, rar] = PET[r] || ['✨', 'common']; return `<div class="bg-pet"><i class="bg-aura"></i><span class="bg-ani">${a}</span><span class="bg-rbadge">${R[r] ? R[r].i : ''}</span></div><div class="bg-stars">${'★'.repeat(RAR[rar][2])}<small>${L(RAR[rar][0], RAR[rar][1])}</small></div>`; };
+  // Mature Mode (Menengah): a cinematic noir dossier look — sigil rings, clearance levels, CLASSIFIED stamp, film grain
+  let MAT = false;
+  const TIER = { common: ['TAHAP I', 'LEVEL I', 1], rare: ['TAHAP II', 'LEVEL II', 2], epic: ['TAHAP III', 'LEVEL III', 3], legend: ['OMEGA', 'OMEGA', 4] };
+  const code = (r) => 'BG-' + String(Object.keys(R).indexOf(r) + 1).padStart(3, '0');
+  const sigilSvg = '<svg class="bg-ring" viewBox="0 0 100 100" aria-hidden="true"><g class="r1"><circle cx="50" cy="50" r="47"/><circle cx="50" cy="50" r="43" class="tk"/></g><g class="r2"><polygon points="50,12 83,69 17,69"/><polygon points="50,88 17,31 83,31"/><circle cx="50" cy="50" r="33" class="tk2"/></g></svg>';
+  const matPet = (r) => { const [a, rar] = PET[r] || ['✨', 'common'], t = TIER[rar]; return `<div class="bg-pet sig">${sigilSvg}<span class="bg-ani">${a}</span><span class="bg-rbadge">${R[r] ? R[r].i : ''}</span></div><div class="bg-tier"><i>${'▰'.repeat(t[2])}${'▱'.repeat(4 - t[2])}</i><small>${L('KELULUSAN', 'CLEARANCE')} · ${L(t[0], t[1])}</small></div>`; };
+  const caseHead = (r) => (MAT ? `<i class="bg-scanl"></i><small class="bg-case">BLACKGATE PENITENTIARY // ${L('FAIL', 'FILE')} ${code(r)}</small><i class="bg-stamp">${L('SULIT', 'CLASSIFIED')}</i>` : '<small class="bg-case">BLACKGATE // CASE FILE</small>');
+  const FX = (g) => `<div class="bg-mfx s-${g.state || ''}" aria-hidden="true"><i class="fog f1"></i><i class="fog f2"></i><i class="beam"></i><i class="vig"></i></div>`;
   const sparks = '<i class="bg-spark"></i><i class="bg-spark"></i><i class="bg-spark"></i><i class="bg-spark"></i><i class="bg-spark"></i><i class="bg-spark"></i>';
   const FACT = { c: { ms: 'Banduan', en: 'The Condemned', cls: 'condemned' }, s: { ms: 'Pemburu Bayang', en: 'The Stalkers', cls: 'stalker' }, o: { ms: 'Orang Buangan', en: 'The Outcasts', cls: 'outcast' } };
   const HOW = { shadow: ['🌑 Bayang (Pemburu)', '🌑 Shadows (Stalkers)'], leech: ['🌀 Sumpahan (Lintah)', '🌀 Curse (Leech)'], smoke: ['💨 Asap (Suis Asap)', '💨 Smoke (Smoke Switch)'], tether: ['🔗 Ikatan jiwa terputus', '🔗 Soul-tether broke'], vote: ['🗼 Menara', '🗼 Tower'] };
@@ -95,7 +103,8 @@
     const counts = {}; cards.forEach((r) => (counts[r] = (counts[r] || 0) + 1));
     b.update(bs, { state: 'role', round: 1, count: ids.length, deck: counts, news: null, only: null });
     await b.commit(); h.key = { ...(h.key || {}), roles, bg };
-    K().say(L('Selamat datang ke Blackgate. Perintah berkurung hampir bermula… Setiap banduan, lihat kad peranan rahsia kamu di telefon. Jangan tunjuk kepada sesiapa!', 'Welcome to Blackgate. Curfew is about to begin… Every prisoner, look at your secret role card on your phone. Don\'t show anyone!'));
+    if (H().g.mature) K().say(L('Blackgate Penitentiary. Fail sulit telah dibuka. Malam ini lampu akan padam dan pintu besi akan terkunci. Baca fail rahsia kamu di telefon. Jangan percaya sesiapa.', 'Blackgate Penitentiary. The classified files are open. Tonight the lights go out and the iron doors lock. Read your secret file on your phone. Trust no one.'));
+    else K().say(L('Selamat datang ke Blackgate. Perintah berkurung hampir bermula… Setiap banduan, lihat kad peranan rahsia kamu di telefon. Jangan tunjuk kepada sesiapa!', 'Welcome to Blackgate. Curfew is about to begin… Every prisoner, look at your secret role card on your phone. Don\'t show anyone!'));
   }
 
   // ---------- phases ----------
@@ -105,7 +114,10 @@
     const i = (kind === 'night' ? 'n' : only ? 'r' : 'v') + r;
     await base().update({ state: kind, i, dur: durOf(g, kind), t0: firebase.firestore.FieldValue.serverTimestamp(), only: only || null, q: null });
     K().beep('tick');
-    K().say(kind === 'night'
+    if (g.mature) K().say(kind === 'night'
+      ? L(`Malam ${r}. Siren berbunyi. Lampu padam. Pintu besi dikunci. Yang ada kuasa, bertindak dalam diam. Yang lain, tekan tidur.`, `Night ${r}. The sirens wail. The lights die. The iron doors lock. If you hold a power, act in silence. Everyone else, tap sleep.`)
+      : only ? L('Undian semula. Hanya antara yang seri. Pilih dengan teliti.', 'Revote. Only between the tied. Choose carefully.') : L('Mahkamah Menara bersidang. Kemukakan bukti, buat tuduhan, kemudian undi.', 'The Tower court is in session. Present your evidence, make your accusation, then vote.'));
+    else K().say(kind === 'night'
       ? L(`Malam ${r}. Perintah berkurung bermula! Semua banduan, tutup mata dan gunakan telefon. Yang ada kuasa, gunakan sekarang. Yang tiada kuasa, tekan tidur.`, `Night ${r}. Curfew begins! Every prisoner, close your eyes and use your phone. If you have a power, use it now. If not, tap sleep.`)
       : only ? L('Undian semula! Hanya antara pemain yang seri.', 'Revote! Only between the tied players.') : L('Masa mengundi! Siapa yang patut dikurung di Menara?', 'Time to vote! Who should be locked in the Tower?'));
   }
@@ -289,7 +301,8 @@
   const dayMins = (n) => (n <= 6 ? 2 : n <= 15 ? 3 : 4);
 
   function hostBody(g, h) {
-    return hostBody0(g, h) + (h.bgShow ? `<div class="bg-gal big" data-lv="bggalx"><div class="bg-galc one">${miniCard(h.bgShow, (g.deck || {})[h.bgShow])}<button class="btn" data-lv="bggalx">✕ ${L('Tutup', 'Close')}</button></div></div>` : h.bgGal ? gallery(g, h.bgGal === 2) : '');
+    MAT = !!g.mature;
+    return (MAT ? FX(g) : '') + hostBody0(g, h) + (h.bgShow ? `<div class="bg-gal big" data-lv="bggalx"><div class="bg-galc one">${miniCard(h.bgShow, (g.deck || {})[h.bgShow], 0, true)}<button class="btn" data-lv="bggalx">✕ ${L('Tutup', 'Close')}</button></div></div>` : h.bgGal ? gallery(g, h.bgGal === 2) : '');
   }
   function hostBody0(g, h) {
     const n = alive().length, np = Object.keys(h.players).length;
@@ -350,14 +363,14 @@
     const Rr = p.role; if (!Rr || !R[Rr.role]) return '';
     const d = R[Rr.role], fac = FACT[Rr.team || d.f], hunt = (Rr.team === 's' && Rr.role !== 'trick');
     return `<div class="bg-card ${p.flip ? 'flip' : ''}" data-lv="flip" data-tilt><div class="bg-card-in">
-      <div class="bg-face bg-back legend"><i class="bg-holo"></i><div class="bg-frame"><small class="bg-rar">★ ${L('LEGENDA', 'LEGENDARY')} ★</small>${moon()}<b>BLACKGATE</b><small class="bg-sub">${L('Perintah Berkurung Sumpahan', 'Curfew of the Cursed')}</small><small class="bg-tap">👆 ${L('Tekan untuk lihat (tutup skrin!)', 'Tap to see (hide your screen!)')}</small></div></div>
-      <div class="bg-face bg-front wow ${fac.cls} rar-${(PET[Rr.role] || [])[1] || 'common'}"><i class="bg-foil"></i>${sparks}<small class="bg-case">BLACKGATE // CASE FILE</small><span class="bg-badge ${fac.cls}">${L(fac.ms, fac.en)}</span>${petHtml(Rr.role)}<div class="bg-rname">${L(d.ms, d.en)}</div>
+      ${MAT ? `<div class="bg-face bg-back legend mat"><i class="bg-holo"></i><div class="bg-frame"><small class="bg-rar">BLACKGATE PENITENTIARY</small><div class="bg-seal">B</div><b>${L('DOSIER', 'DOSSIER')} Ω</b><small class="bg-sub">${L('SULIT · HANYA UNTUK MATA KAMU', 'CLASSIFIED · FOR YOUR EYES ONLY')}</small><small class="bg-tap">👆 ${L('Tekan untuk buka fail (tutup skrin!)', 'Tap to open the file (hide your screen!)')}</small></div></div>` : `<div class="bg-face bg-back legend"><i class="bg-holo"></i><div class="bg-frame"><small class="bg-rar">★ ${L('LEGENDA', 'LEGENDARY')} ★</small>${moon()}<b>BLACKGATE</b><small class="bg-sub">${L('Perintah Berkurung Sumpahan', 'Curfew of the Cursed')}</small><small class="bg-tap">👆 ${L('Tekan untuk lihat (tutup skrin!)', 'Tap to see (hide your screen!)')}</small></div></div>`}
+      <div class="bg-face bg-front wow ${fac.cls} rar-${(PET[Rr.role] || [])[1] || 'common'}"><i class="bg-foil"></i>${sparks}${caseHead(Rr.role)}<span class="bg-badge ${fac.cls}">${L(fac.ms, fac.en)}</span>${petHtml(Rr.role)}<div class="bg-rname">${L(d.ms, d.en)}</div>
         <div class="bg-ability">${L(...d.d)}</div><div class="bg-quote">${L(...d.q)}</div>
         ${Rr.mates && Rr.mates.length ? `<div class="bg-info">${Rr.role === 'tether' ? '🔗 ' + L('Pasangan jiwa', 'Soul partner') : '🌑 ' + L('Rakan Pemburu', 'Fellow Stalkers')}: <b>${Rr.mates.map(esc).join(', ')}</b></div>` : hunt ? `<div class="bg-info">🌑 ${L('Kamu satu-satunya Pemburu!', 'You are the only Stalker!')}</div>` : ''}
         ${(Rr.notes || []).length ? `<div class="bg-notes">${Rr.notes.map((x) => `<div>${noteHtml(x)}</div>`).join('')}</div>` : ''}</div></div></div>`;
   }
   // every role card, face up — the roles in this game first, or all 20
-  const miniCard = (r, n, k) => { const d = R[r], f = FACT[d.f], rar = (PET[r] || [])[1] || 'common'; return `<div class="bg-gcard wow ${f.cls} rar-${rar}" data-tilt style="--k:${k || 0}"><i class="bg-foil"></i>${sparks}<small class="bg-case">BLACKGATE // CASE FILE</small><span class="bg-badge ${f.cls}">${L(f.ms, f.en)}</span>${petHtml(r)}<div class="bg-rname">${L(d.ms, d.en)}${n > 1 ? ` <em>×${n}</em>` : ''}</div><div class="bg-ability">${L(...d.d)}</div><div class="bg-quote">${L(...d.q)}</div></div>`; };
+  const miniCard = (r, n, k, big) => { const d = R[r], f = FACT[d.f], rar = (PET[r] || [])[1] || 'common'; return `<div class="bg-gcard wow ${f.cls} rar-${rar}${big ? ' big' : ''}" ${big ? 'data-tilt' : ''} style="--k:${k || 0}"><i class="bg-foil"></i>${big ? sparks : ''}${caseHead(r)}<span class="bg-badge ${f.cls}">${L(f.ms, f.en)}</span>${petHtml(r)}<div class="bg-rname">${L(d.ms, d.en)}${n > 1 ? ` <em>×${n}</em>` : ''}</div><div class="bg-ability">${L(...d.d)}</div><div class="bg-quote">${L(...d.q)}</div></div>`; };
   function gallery(g, all) {
     const order = Object.keys(R).sort((a, b) => 'sco'.indexOf(R[a].f) - 'sco'.indexOf(R[b].f)), inGame = g && g.deck ? order.filter((r) => g.deck[r]) : order;
     const list = all ? order : inGame;
@@ -366,7 +379,7 @@
       <div class="bg-galg">${list.map((r, k) => miniCard(r, g && g.deck ? g.deck[r] : 0, k)).join('')}</div></div></div>`;
   }
   const plain = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
-  function speak(txt) { try { if (!('speechSynthesis' in window)) return; const u = new SpeechSynthesisUtterance(plain(txt)), en = window.LANG() === 'en', vs = speechSynthesis.getVoices(); const v = en ? vs.find((x) => /^en/i.test(x.lang)) : vs.find((x) => /^ms/i.test(x.lang)) || vs.find((x) => /^id/i.test(x.lang)); if (v) u.voice = v; u.lang = v ? v.lang : en ? 'en-GB' : 'ms-MY'; u.rate = 0.95; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { /* */ } }
+  function speak(txt) { K().say(plain(txt)); }
   // ---------- background soundscape on phones (made live with WebAudio, no sound files) ----------
   const ambOn = () => { try { return localStorage.getItem('mm_bg_amb') !== '0'; } catch (e) { return true; } };
   const AMB = { ctx: null, master: null, nodes: [], timers: [], mode: '' };
@@ -381,12 +394,25 @@
   function ambSet(state) {
     if (!ambOn() || !AMB.ctx) { if (AMB.ctx && AMB.mode) ambStop(); return; }
     const mode = { night: 'night', role: 'mystery', day: 'day', vote: 'vote', verdict: 'mystery', end: 'end', lobby: '' }[state] || '';
-    if (mode === AMB.mode) return; ambStop(); AMB.mode = mode; if (!mode) return;
-    const c = AMB.ctx, t = c.currentTime;
+    const key = mode + (AMB.mat ? '+m' : '');
+    if (key === AMB.mode) return; ambStop(); AMB.mode = mode ? key : ''; if (!mode) return;
+    const c = AMB.ctx, t = c.currentTime, M = AMB.mat;
     const tone = (type, f, vol, det) => { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f; if (det) o.detune.value = det; g.gain.value = 0; g.gain.setTargetAtTime(vol, t, 1.2); o.connect(g).connect(AMB.master); o.start(); AMB.nodes.push({ n: o, g }); return o; };
     const noise = (vol, freq, q) => { const len = c.sampleRate * 2, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0); let last = 0; for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; } const s = c.createBufferSource(); s.buffer = b; s.loop = true; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; const g = c.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(vol, t, 1.5); const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.12; lg.gain.value = freq * 0.5; lfo.connect(lg).connect(f.frequency); lfo.start(); s.connect(f).connect(g).connect(AMB.master); s.start(); AMB.nodes.push({ n: s, g }, { n: lfo, g: lg }); };
     const blip = (f1, f2, dur, vol, type) => { const now = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f1, now); o.frequency.exponentialRampToValueAtTime(f2, now + dur); g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(vol, now + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, now + dur); o.connect(g).connect(AMB.master); o.start(now); o.stop(now + dur + 0.05); };
     const every = (ms, f, chance) => AMB.timers.push(setInterval(() => { if (Math.random() < (chance || 1)) f(); }, ms));
+    if (M) {
+      // Mature: lower, colder, more cinematic
+      const siren = () => { const o = tone('sine', 560, 0.011), l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 0.09; lg.gain.value = 150; l.connect(lg).connect(o.frequency); l.start(); AMB.nodes.push({ n: l, g: lg }); };
+      const clank = () => { blip(190, 60, 0.3, 0.035, 'square'); setTimeout(() => blip(150, 50, 0.4, 0.025, 'square'), 180); };
+      const bell = () => { blip(659, 655, 3, 0.03); blip(1318, 1310, 2.2, 0.012); };
+      if (mode === 'night') { noise(0.45, 260, 0.7); tone('sine', 41.2, 0.07); tone('sawtooth', 55, 0.006, 6); siren(); every(6500, clank, 0.45); every(9000, () => blip(110, 70, 2.4, 0.05, 'triangle'), 0.5); }
+      if (mode === 'mystery') { tone('sine', 73.4, 0.045); tone('sine', 110, 0.025, -6); tone('triangle', 155.6, 0.01, 5); every(5200, bell, 0.7); }
+      if (mode === 'day') { noise(0.12, 900, 0.5); tone('sine', 220, 0.022); tone('sine', 261.6, 0.018); tone('sine', 329.6, 0.012, 4); every(4800, bell, 0.35); }
+      if (mode === 'vote') { noise(0.16, 200, 0.8); tone('sine', 36.7, 0.05); every(1100, () => { blip(62, 38, 0.22, 0.14, 'sine'); setTimeout(() => blip(58, 36, 0.2, 0.1, 'sine'), 260); }); every(1000, () => blip(1800, 1750, 0.04, 0.025, 'square')); }
+      if (mode === 'end') { [440, 523.3, 659.3, 880].forEach((f, k) => setTimeout(() => blip(f, f, 0.9, 0.05, 'triangle'), k * 220)); tone('sine', 110, 0.03); tone('sine', 164.8, 0.02); }
+      return;
+    }
     if (mode === 'night') { noise(0.5, 400, 0.6); tone('sine', 55, 0.05); tone('sine', 82.4, 0.03, 7); every(900, () => { for (let k = 0; k < 3; k++) setTimeout(() => blip(4200, 4000, 0.05, 0.015, 'square'), k * 70); }, 0.45); every(7000, () => blip(160, 90, 1.6, 0.05, 'triangle'), 0.5); }
     if (mode === 'mystery') { tone('sine', 110, 0.035); tone('sine', 164.8, 0.025, -5); tone('triangle', 220, 0.012, 4); every(2600, () => blip(880 + Math.random() * 440, 660, 0.9, 0.02), 0.6); }
     if (mode === 'day') { tone('sine', 261.6, 0.025); tone('sine', 329.6, 0.02); tone('sine', 392, 0.015); every(1300, () => { const b = 2200 + Math.random() * 1600; blip(b, b * 1.4, 0.12, 0.03); setTimeout(() => blip(b * 1.2, b * 0.9, 0.1, 0.025), 140); }, 0.6); }
@@ -394,18 +420,19 @@
     if (mode === 'end') { [523, 659, 784, 1047, 1319].forEach((f, k) => setTimeout(() => blip(f, f, 0.5, 0.06, 'triangle'), k * 140)); tone('sine', 261.6, 0.02); tone('sine', 392, 0.015); }
   }
   // the first tap anywhere in the game is allowed to start sound (browsers require a tap)
-  document.addEventListener('pointerdown', () => { const p = K() && K().LV.p; if (p && p.g && p.g.kind === 'blackgate') { ambUnlock(); ambSet(p.g.state); } }, true);
+  document.addEventListener('pointerdown', () => { const p = K() && K().LV.p; if (p && p.g && p.g.kind === 'blackgate') { ambUnlock(); AMB.mat = !!p.g.mature; ambSet(p.g.state); } }, true);
   const voiceOn = () => { try { return localStorage.getItem('mm_bg_voice') === '1'; } catch (e) { return false; } };
   // phone: a chime + buzz when the phase changes, and the narrator's short line if the player turned voice on
   function cue(g) {
     try { navigator.vibrate && navigator.vibrate(g.state === 'night' ? [120, 80, 120] : g.state === 'end' ? [200, 100, 200, 100, 300] : [90]); } catch (e) { /* */ }
-    K().beep(g.state === 'end' ? 'win' : 'tick'); ambSet(g.state);
+    K().beep(g.state === 'end' ? 'win' : 'tick'); AMB.mat = !!g.mature; ambSet(g.state);
     if (!voiceOn()) return;
     const line = { role: L('Lihat kad peranan rahsia kamu. Jangan tunjuk kepada sesiapa.', 'Look at your secret role card. Don\'t show anyone.'), night: L('Malam tiba. Tutup mata dan gunakan kuasa kamu secara rahsia.', 'Night falls. Close your eyes and use your power in secret.'), day: L('Pagi tiba. Lihat skrin cikgu untuk berita.', 'Morning comes. Look at the teacher\'s screen for the news.'), vote: L('Masa mengundi. Siapa patut dikurung di Menara?', 'Time to vote. Who should be locked in the Tower?'), verdict: L('Keputusan undian ada di skrin.', 'The vote result is on the screen.'), end: L('Permainan tamat!', 'The game is over!') }[g.state];
     if (line) setTimeout(() => speak(line), 250);
   }
   const phoneBtns = (p) => `<div class="bg-pbtns"><button class="btn sm" data-lv="bggal" data-all="0">📖 ${L('Semua kad', 'All cards')}</button>${p.role ? `<button class="btn sm" data-lv="bgread">🔊 ${L('Dengar kad saya', 'Read my card')}</button>` : ''}<button class="btn sm ${ambOn() ? 'primary' : ''}" data-lv="bgamb">${ambOn() ? '🎵 ' + L('Latar: buka', 'Music: on') : '🔇 ' + L('Latar: tutup', 'Music: off')}</button><button class="btn sm ${voiceOn() ? 'primary' : ''}" data-lv="bgvoice">${voiceOn() ? '🔊 ' + L('Suara: buka', 'Voice: on') : '🔈 ' + L('Suara: tutup', 'Voice: off')}</button></div><p class="fine center">🎧 ${L('Guna fon telinga supaya rahsia kad kamu tidak didengar orang lain.', 'Use earphones so nobody else hears your secret card.')}</p>`;
-  function playerBody(g, p, me) {
+  function playerBody(g, p, me) { MAT = !!g.mature; return (MAT ? FX(g) : '') + playerBody0(g, p, me); }
+  function playerBody0(g, p, me) {
     const Rr = p.role, out = (me.status || 'awake') === 'out', mine = card(p) + phoneBtns(p) + (p.gal ? gallery(g, p.gal === 2) : '');
     const outNote = out ? `<p class="bg-outnote">${me.out && me.out.when === 'vote' ? '🗼 ' + L('Kamu dikurung di Menara.', 'You are locked in the Tower.') : '🌑 ' + L('Kamu telah dibawa ke Sel Gelap.', 'You were taken into the Dark Cell.')} ${L('Perhatikan sahaja — jangan dedahkan rahsia! 🤐', 'Just watch — don\'t give away any secrets! 🤐')}</p>` : '';
     if (g.state === 'role') return `<div class="bg-phone">${mine}<p class="fine center">${L('Tunggu Overseer memulakan malam…', 'Wait for the Overseer to begin the night…')}</p></div>`;

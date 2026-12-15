@@ -967,3 +967,91 @@ button.bg-dchip{cursor:pointer;font:inherit;font-weight:700;transition:transform
 @media (max-width:520px){.bg-pet{height:64px}.bg-ani{font-size:40px}.bg-aura{width:60px;height:60px}.bg-rbadge{width:24px;height:24px;font-size:14px;right:calc(50% - 38px)}.bg-stars{font-size:10px}}
 @media (prefers-reduced-motion:reduce){.wow::before,.bg-foil,.bg-spark,.bg-ani,.bg-aura{animation:none!important}}
 .bg-galg .bg-gcard{aspect-ratio:auto;min-height:260px;overflow:hidden}.bg-galg .bg-gcard .bg-quote{margin-top:auto}
+/* ===== Blackgate Mature Mode (Menengah): cinematic noir dossier ===== */
+.bg-matopt{display:block;margin:10px 0;padding:10px 12px;border-radius:12px;background:linear-gradient(135deg,#17110f,#2a0d12);color:#eadfcf;border:1px solid #6b4f2a}
+.lv-stage.bg.mature,.lv-phone.bg.mature{background:radial-gradient(ellipse at 50% -10%,#2a0f14 0,#0d0b0d 52%,#050506 100%);color:#e9e1d3}
+.lv-stage.bg.mature::after,.lv-phone.bg.mature::after{content:"";position:fixed;inset:-50%;pointer-events:none;z-index:6;opacity:.09;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");animation:bgGrain .5s steps(4) infinite}
+.lv-phone.bg.mature{position:relative;isolation:isolate}
+@keyframes bgGrain{0%{transform:translate(0,0)}25%{transform:translate(-4%,3%)}50%{transform:translate(3%,-2%)}75%{transform:translate(-2%,-4%)}100%{transform:translate(0,0)}}
+.bg-mfx{position:fixed!important;inset:0;z-index:0!important;pointer-events:none;overflow:hidden}
+.lv-phone.bg.mature>*:not(.bg-mfx){position:relative;z-index:1}
+.bg-mfx i{position:absolute;display:block}
+.bg-mfx .fog{width:160%;height:60%;left:-30%;bottom:-12%;background:radial-gradient(ellipse at 30% 60%,rgba(190,180,170,.16),transparent 60%),radial-gradient(ellipse at 75% 40%,rgba(160,150,150,.12),transparent 55%);filter:blur(18px);animation:bgFogA 26s ease-in-out infinite alternate}
+.bg-mfx .fog.f2{bottom:auto;top:-18%;opacity:.6;animation:bgFogB 34s ease-in-out infinite alternate}
+@keyframes bgFogA{to{transform:translateX(14%) scale(1.08)}}
+@keyframes bgFogB{to{transform:translateX(-12%) scale(1.12)}}
+.bg-mfx .beam{left:50%;top:-12%;width:240vmax;height:240vmax;margin-left:-120vmax;transform-origin:50% 0;background:conic-gradient(from 168deg at 50% 0,transparent 0deg,rgba(255,236,200,.11) 9deg,rgba(255,236,200,.04) 16deg,transparent 24deg);animation:bgBeam 11s ease-in-out infinite alternate}
+@keyframes bgBeam{0%{transform:rotate(-34deg)}100%{transform:rotate(34deg)}}
+.bg-mfx .vig{inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.78) 100%)}
+.bg-mfx.s-night .vig{animation:bgSiren 3.2s ease-in-out infinite}
+.bg-mfx.s-night .beam{animation-duration:6s}
+@keyframes bgSiren{0%,100%{box-shadow:inset 0 0 0 rgba(200,16,46,0)}50%{box-shadow:inset 0 0 160px rgba(200,16,46,.38)}}
+.bg-mfx.s-vote .vig{animation:bgPulseV 1.1s ease-in-out infinite}
+@keyframes bgPulseV{0%,100%{box-shadow:inset 0 0 60px rgba(120,0,10,.2)}30%{box-shadow:inset 0 0 120px rgba(160,0,18,.45)}}
+.bg-mfx.s-day .beam,.bg-mfx.s-end .beam{opacity:.5}
+.mature .bg-title{background:linear-gradient(180deg,#f6e7c1,#b8945a 60%,#6f5226);-webkit-background-clip:text;background-clip:text;color:transparent;letter-spacing:8px;filter:drop-shadow(0 3px 6px #000)}
+.mature .bg-title small{-webkit-text-fill-color:#a9998a;letter-spacing:4px}
+/* dossier cards */
+.mature .wow{--g1:#8e0d1f;--g2:#c9a45c;--glow:#c8102e}
+.mature .wow.condemned{--g1:#3f5b73;--g2:#c9a45c;--glow:#7fa7c9}.mature .wow.outcast{--g1:#5c3b78;--g2:#c9a45c;--glow:#a27bd1}
+.mature .wow.rar-legend{--g1:#c9a45c;--g2:#fff0c9;--glow:#e0b85c}
+.mature .wow::before{animation-duration:9s;background:conic-gradient(from var(--ang,0deg),var(--g1),#0000 18%,var(--g2) 26%,#0000 34%,var(--g1) 50%,#0000 68%,var(--g2) 76%,#0000 84%,var(--g1))}
+.mature .wow::after,.mature .wow.condemned::after,.mature .wow.outcast::after{background:repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 22px),radial-gradient(circle at 50% 28%,rgba(201,164,92,.09),transparent 55%),linear-gradient(165deg,#161214,#0a0809 60%,#140a0c)}
+.mature .bg-case{color:#9c8a70;border-bottom:1px solid rgba(201,164,92,.3);letter-spacing:2px}
+.mature .bg-badge{background:transparent;border-radius:2px;letter-spacing:2px;font-family:'Courier New',monospace}
+.bg-stamp{position:absolute;top:24px;right:8px;z-index:5;font:900 12px 'Courier New',monospace;font-style:normal;letter-spacing:3px;color:#d4213d;border:2px solid #d4213d;padding:2px 7px;border-radius:3px;transform:rotate(12deg);opacity:.8;text-shadow:0 0 6px rgba(212,33,61,.5);animation:bgStamp .5s .5s cubic-bezier(.3,1.6,.5,1) both}
+@keyframes bgStamp{0%{transform:rotate(12deg) scale(2.4);opacity:0}100%{transform:rotate(12deg) scale(1);opacity:.8}}
+.bg-scanl{position:absolute;left:0;right:0;top:-30%;height:30%;z-index:2;pointer-events:none;background:linear-gradient(180deg,transparent,rgba(201,164,92,.08) 60%,rgba(255,240,200,.16) 50%,transparent);animation:bgScan 5.5s linear infinite}
+@keyframes bgScan{to{top:110%}}
+.bg-pet.sig{height:112px}
+.bg-ring{position:absolute;width:112px;height:112px;left:50%;top:50%;margin:-56px 0 0 -56px;z-index:1;overflow:visible;filter:drop-shadow(0 0 6px rgba(201,164,92,.45))}
+.bg-ring circle,.bg-ring polygon{fill:none;stroke:#c9a45c;stroke-width:.9;opacity:.75}
+.bg-ring .tk{stroke-dasharray:1.2 4.2;stroke-width:3;opacity:.55}
+.bg-ring .tk2{stroke-dasharray:6 3 1 3;opacity:.45}
+.bg-ring polygon{stroke:#8e0d1f;opacity:.7;stroke-width:1.1}
+.bg-ring .r1,.bg-ring .r2{transform-origin:50px 50px}
+.bg-ring .r1{animation:bgRot 30s linear infinite}.bg-ring .r2{animation:bgRot 20s linear infinite reverse}
+@keyframes bgRot{to{transform:rotate(360deg)}}
+.mature .bg-aura{display:none}
+.mature .bg-ani{font-size:54px;filter:grayscale(1) contrast(1.45) brightness(.85) drop-shadow(0 0 1px #e8cf94) drop-shadow(0 0 14px rgba(200,16,46,.75));animation:bgBreath 4.5s ease-in-out infinite}
+@keyframes bgBreath{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+.mature .bg-rbadge{background:#0b0909;border-color:#c9a45c;box-shadow:0 0 10px rgba(201,164,92,.5)}
+.bg-tier{position:relative;z-index:3;text-align:center}
+.bg-tier i{display:block;font-style:normal;color:var(--g2);letter-spacing:3px;font-size:12px;text-shadow:0 0 8px var(--glow)}
+.bg-tier small{font:700 9px 'Courier New',monospace;letter-spacing:2.5px;color:#a9998a}
+.mature .bg-rname{font-family:Georgia,'Times New Roman',serif;letter-spacing:3px;background:linear-gradient(180deg,#f6e7c1,#b8945a);-webkit-background-clip:text;background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 2px 2px #000)}
+.mature .bg-ability{background:rgba(255,255,255,.035);border-left-color:#c9a45c;color:#e4dccd}
+.mature .bg-ability b{color:#f0d79c}
+.mature .bg-quote{font-family:Georgia,serif;color:#9d8f80;border-top-color:rgba(201,164,92,.25)}
+.mature .bg-spark{background:#d8d0c2;box-shadow:none;width:2px;height:2px;opacity:0;animation-duration:7s}
+.mature .bg-foil{opacity:.3}
+/* sealed dossier back */
+.bg-back.mat{background:repeating-linear-gradient(135deg,rgba(255,255,255,.015) 0 2px,transparent 2px 7px),radial-gradient(circle at 50% 40%,#1d1517,#0b0909 70%);box-shadow:0 0 0 2px #c9a45c,0 0 0 4px #3b2d14,0 0 26px rgba(201,164,92,.35),0 18px 40px rgba(0,0,0,.75)}
+.bg-back.mat .bg-frame{border-color:#c9a45c;background:none}
+.bg-back.mat .bg-frame::before,.bg-back.mat .bg-frame::after{content:"— ◆ —";color:#c9a45c}
+.bg-seal{width:74px;height:74px;border-radius:50%;display:grid;place-items:center;font:900 34px Georgia,serif;color:#f3c9c9;background:radial-gradient(circle at 35% 30%,#d43a4a,#8e0d1f 55%,#4d0610);box-shadow:0 0 0 4px rgba(142,13,31,.55),0 0 0 8px rgba(142,13,31,.25),0 6px 16px rgba(0,0,0,.7),inset -6px -8px 14px rgba(0,0,0,.45);text-shadow:0 -1px 0 #4d0610,0 1px 1px rgba(255,255,255,.25);animation:bgSealGlow 3.5s ease-in-out infinite}
+@keyframes bgSealGlow{50%{box-shadow:0 0 0 4px rgba(142,13,31,.55),0 0 0 10px rgba(142,13,31,.18),0 0 30px rgba(212,33,61,.55),inset -6px -8px 14px rgba(0,0,0,.45)}}
+.mature .bg-gal{background:rgba(4,3,4,.9)}
+@media (prefers-reduced-motion:reduce){.bg-mfx i,.lv-stage.bg.mature::after,.lv-phone.bg.mature::after,.bg-ring g,.bg-scanl,.bg-seal{animation:none!important}}
+/* ===== performance: the gallery shows up to 20 cards, so keep each one light (phones run out of GPU memory) ===== */
+.bg-galg .bg-gcard.wow{transform:none;transition:none;will-change:auto;content-visibility:auto;contain-intrinsic-size:auto 320px}
+.bg-galg .bg-gcard:hover{transform:none}
+.bg-galg .wow::before{animation:none;background:linear-gradient(135deg,var(--g1),transparent 40%,var(--g2) 60%,var(--g1))}
+.bg-galg .bg-foil,.bg-galg .bg-scanl{display:none}
+.bg-galg .bg-ani,.bg-galg .bg-ring g,.bg-galg .bg-aura{animation:none}
+.bg-galg .bg-stamp{animation:none}
+.bg-galg .bg-ani{filter:drop-shadow(0 4px 6px rgba(0,0,0,.6))}
+.mature .bg-galg .bg-ani{filter:grayscale(1) contrast(1.4) brightness(.85) drop-shadow(0 0 8px rgba(200,16,46,.6))}
+.bg-gcard.big{content-visibility:visible}
+.bg-mfx .fog{filter:none}
+.bg-mfx .beam{width:150vmax;height:150vmax;margin-left:-75vmax}
+@media (pointer:coarse){
+  .bg-stars-bg{animation:none}
+  .lv-phone.bg.mature::after{animation:none;inset:0}
+  .lv-phone .bg-mfx .beam,.lv-phone .bg-mfx .f2{display:none}
+  .lv-phone .bg-mfx .fog{animation-duration:40s}
+}
+.bg-stamp{top:44px;right:10px}
+.bg-gcard .bg-stamp{top:38px;right:6px;font-size:9px;padding:1px 5px;letter-spacing:2px}
+.mature .bg-gcard .bg-case{font-size:8px;letter-spacing:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mature .bg-gcard.big .bg-case{font-size:10px}

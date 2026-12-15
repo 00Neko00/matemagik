@@ -30,14 +30,45 @@
       const root = doc.body.firstChild; walk(root); return root.innerHTML;
     } catch (e) { return esc(String(html).replace(/<[^>]+>/g, ' ')); }
   }
+  // Narrator: picks the most natural voice on the device. For Blackgate it speaks slowly and softly,
+  // sentence by sentence with pauses, over a quiet eerie hum — like a storyteller in the dark.
+  const VQ = /natural|neural|enhanced|premium|online|siri|google|wavenet|amira|damayanti|daniel|serena|moira|karen|kate|arthur/i;
+  function pickVoice(en) {
+    const vs = speechSynthesis.getVoices(), ok = (re) => vs.filter((x) => re.test(x.lang)), score = (x) => (VQ.test(x.name) ? 4 : 0) + (x.localService ? 0 : 1) + (/male|man|daniel|arthur/i.test(x.name) ? 1 : 0);
+    const pool = en ? ok(/^en-(GB|AU|IE)/i).concat(ok(/^en/i)) : ok(/^ms/i).concat(ok(/^id/i));
+    return pool.sort((a, b) => score(b) - score(a))[0] || null;
+  }
+  let hum = null;
+  function humOn(on) {
+    try {
+      if (on && !hum) { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; const c = new C(), g = c.createGain(), f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 320; g.gain.value = 0; g.connect(c.destination); f.connect(g);
+        const os = [55, 82.4, 110.6].map((fr, k) => { const o = c.createOscillator(); o.type = k ? 'triangle' : 'sine'; o.frequency.value = fr; o.detune.value = k * 4; o.connect(f); o.start(); return o; });
+        g.gain.setTargetAtTime(0.05, c.currentTime, 0.8); hum = { c, g, os }; }
+      if (!on && hum) { const h = hum; hum = null; h.g.gain.setTargetAtTime(0, h.c.currentTime, 0.7); setTimeout(() => { try { h.os.forEach((o) => o.stop()); h.c.close(); } catch (e) { /* */ } }, 2500); }
+    } catch (e) { /* */ }
+  }
   function say(txt) {
     try {
       if (!('speechSynthesis' in window) || LV.mute) return;
-      const u = new SpeechSynthesisUtterance(String(txt).replace(/<[^>]+>/g, ' ')), en = window.LANG() === 'en', vs = speechSynthesis.getVoices();
-      const v = en ? vs.find((x) => /^en/i.test(x.lang)) : vs.find((x) => /^ms/i.test(x.lang)) || vs.find((x) => /^id/i.test(x.lang));
-      if (v) u.voice = v; u.lang = v ? v.lang : en ? 'en-GB' : 'ms-MY'; u.rate = 0.95; speechSynthesis.cancel(); speechSynthesis.speak(u);
+      const en = window.LANG() === 'en', v = pickVoice(en), g = (LV.h && LV.h.g) || (LV.p && LV.p.g) || {}, dark = g.kind === 'blackgate', mat = dark && g.mature;
+      const plain = String(txt).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      const parts = dark ? plain.split(/(?<=[.!?…])\s+|\s+[—–]\s+/).filter(Boolean) : [plain];
+      speechSynthesis.cancel(); clearTimeout(say.t);
+      let k = 0;
+      const next = () => {
+        if (k >= parts.length) { if (dark) say.t = setTimeout(() => humOn(false), 400); return; }
+        const u = new SpeechSynthesisUtterance(parts[k++]);
+        if (v) u.voice = v; u.lang = v ? v.lang : en ? 'en-GB' : 'ms-MY';
+        u.rate = dark ? (mat ? 0.8 : 0.84) : 0.95; u.pitch = dark ? (mat ? 0.62 : 0.78) : 1; u.volume = dark ? 0.9 : 1;
+        u.onend = () => { say.t = setTimeout(next, dark ? (mat ? 650 : 480) : 0); };
+        u.onerror = () => humOn(false);
+        speechSynthesis.speak(u);
+      };
+      if (dark && !(LV.p && !LV.h)) humOn(true);
+      next();
     } catch (e) { /* */ }
   }
+  if ('speechSynthesis' in window) { try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = () => speechSynthesis.getVoices(); } catch (e) { /* */ } }
   const beep = (k) => { try { window.SFX && window.SFX[k] && window.SFX[k](); } catch (e) { /* */ } };
 
   const LV = { h: null, p: null, mute: false };
@@ -68,6 +99,7 @@
         ${kind === 'blackgate' ? `<div class="lv-row"><label>${L('Masa malam', 'Night time')}<select name="dur">${[30, 40, 60, 90].map((n) => `<option value="${n}" ${n === 40 ? 'selected' : ''}>${n} ${L('saat', 'sec')}</option>`).join('')}</select></label>
         <label>${L('Masa undian', 'Vote time')}<select name="durV">${[30, 45, 60, 90].map((n) => `<option value="${n}" ${n === 60 ? 'selected' : ''}>${n} ${L('saat', 'sec')}</option>`).join('')}</select></label></div>
         <p class="fine">🌑 ${L('Versi mesra kanak-kanak: tiada siapa cedera — banduan "dibawa ke Sel Gelap" pada waktu malam atau "dikurung di Menara" oleh undian siang. Peranan dipilih automatik ikut bilangan pemain; skrin cikgu menjadi Overseer.', 'Kid-safe version: nobody gets hurt — prisoners are "taken into the Dark Cell" at night or "locked in the Tower" by the day vote. Roles are picked automatically for the number of players; the teacher\'s screen is the Overseer.')}</p>
+        <label class="check bg-matopt"><input type="checkbox" name="mature" value="1" ${params.get('m') === '1' ? 'checked' : ''}> 🕯️ <b>${L('Mod Matang (Sekolah Menengah)', 'Mature Mode (Secondary School)')}</b> — ${L('gaya noir sinematik: fail sulit, sigil, kabus, lampu sorot, suara lebih dalam & muzik lebih gelap. Masih tanpa keganasan.', 'cinematic noir style: classified dossiers, sigils, fog, searchlights, a deeper voice & darker music. Still no violence.')}</label>
         <div class="actions-row"><button type="button" class="btn" data-lv="bgprint">🖨️ ${L('Cetak kad peranan', 'Print role cards')}</button></div>`
         : kind === 'quiz' ? `<div class="lv-row"><label>${L('Bilangan soalan', 'Questions')}<select name="n">${[5, 10, 15, 20].map((n) => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label>${L('Masa setiap soalan', 'Time per question')}<select name="dur">${[10, 20, 30, 45, 60].map((n) => `<option value="${n}" ${n === 20 ? 'selected' : ''}>${n} ${L('saat', 'sec')}</option>`).join('')}</select></label></div>`
@@ -91,7 +123,7 @@
     const n = kind === 'quiz' ? +d.n : 0;
     const qs = kind === 'quiz' ? makeQs(t, ids, n) : [];
     const game = { host: Sy.user.uid, kind, tahun: t, units: ids, dur: +d.dur || 20, state: 'lobby', i: '', k: -1, n, round: 0, createdAt: Date.now(), lang: window.LANG() };
-    if (kind === 'blackgate') { game.durN = +d.dur || 40; game.durV = +d.durV || 60; }
+    if (kind === 'blackgate') { game.durN = +d.dur || 40; game.durV = +d.durV || 60; if (d.mature) game.mature = true; }
     await gref(db, pin).set(game);
     await gref(db, pin).collection('secret').doc('key').set({ qs, roles: {} });
     S.lvLast = pin; try { localStorage.setItem('mm_lv_last', pin); } catch (e) { /* */ }
@@ -348,7 +380,7 @@
         <div class="actions-row center"><button class="btn primary" data-lv="cert">🏅 ${L('Sijil juara (AI)', 'Champion certificates (AI)')}</button><button class="btn" data-lv="again">🔁 ${L('Main lagi', 'Play again')}</button></div>`;
       if (!h.confetti) { h.confetti = 1; M().confetti(); }
     } else if (W) body = wolfHost(g, h);
-    return `<div class="lv-stage ${BGk ? 'bg ' + (g.state === 'lobby' ? 'lobby' : '') : W ? 'wolf ' + (g.state === 'night' || g.state === 'role' ? 'dark' : '') : ''}">${top}${body}</div>`;
+    return `<div class="lv-stage ${BGk ? 'bg ' + (g.mature ? 'mature ' : '') + (g.state === 'lobby' ? 'lobby' : '') : W ? 'wolf ' + (g.state === 'night' || g.state === 'role' ? 'dark' : '') : ''}">${top}${body}</div>`;
   }
   const choicesHtml = (ch, act) => `<div class="lv-choices">${ch.map((c, j) => `<${act ? `button data-lv="${act}" data-c="${j}"` : 'div'} class="lv-ch ${SHAPES[j][1]}"><span>${SHAPES[j][0]}</span><b>${c}</b></${act ? 'button' : 'div'}>`).join('')}</div>`;
 
@@ -433,7 +465,7 @@
     playerOpen(pin); const p = LV.p; if (p.uid || p.starting) return; p.starting = true;
     const lv = await window.Sync.liveApp(); p.uid = lv.uid; p.db = lv.db; const ref = gref(lv.db, pin);
     p.unsub.push(ref.onSnapshot((s) => { const old = p.g; p.g = s.exists ? s.data() : { gone: true }; if (!old || old.i !== p.g.i || old.state !== p.g.state) { if (p.g.kind === 'blackgate' && window.BG && old && old.state !== p.g.state) window.BG.cue(p.g); p.pick = null; p.bg = {}; p.localStart = Date.now(); if (['q', 'night', 'vote'].includes(p.g.state)) beep('tick'); } draw(); playerTick(); }, () => { p.g = { gone: true }; draw(); }));
-    p.unsub.push(ref.collection('players').doc(lv.uid).onSnapshot((s) => { const first = !p.me && s.exists; p.me = s.exists ? s.data() : null; if (first) setTimeout(pBeat, 0); if (!s.exists && p.g && !p.g.gone) p.kicked = true; draw(); }));
+    p.unsub.push(ref.collection('players').doc(lv.uid).onSnapshot((s) => { const first = !p.me && s.exists, strip = (o) => { if (!o) return ''; const { hb, ...rest } = o; return JSON.stringify(rest); }, nx = s.exists ? s.data() : null, same = !first && strip(p.me) === strip(nx); p.me = nx; if (first) setTimeout(pBeat, 0); if (!s.exists && p.g && !p.g.gone) p.kicked = true; if (!same || !s.exists) draw(); }));
     p.unsub.push(ref.collection('players').onSnapshot((s) => { p.all = {}; s.forEach((d) => (p.all[d.id] = d.data())); if (p.g && p.g.state === 'lobby') draw(); }));
     p.unsub.push(ref.collection('roles').doc(lv.uid).onSnapshot((s) => { p.role = s.exists ? s.data() : null; draw(); }, () => {}));
     // heartbeat: tells the teacher's screen this phone is still online (every 8 s)
@@ -487,7 +519,7 @@
     else if (g.kind === 'quiz') body = quizPlayer(g, p, me);
     else if (g.kind === 'blackgate') body = window.BG.playerBody(g, p, me);
     else body = wolfPlayer(g, p, me);
-    return `<div class="lv-phone ${g && g.kind === 'blackgate' ? 'bg ' + (g.state === 'night' ? 'night' : '') : g && g.kind === 'serigala' && ['night', 'role'].includes(g.state) ? 'dark' : ''}">${head}${body}</div>`;
+    return `<div class="lv-phone ${g && g.kind === 'blackgate' ? 'bg ' + (g.mature ? 'mature ' : '') + (g.state === 'night' ? 'night' : '') : g && g.kind === 'serigala' && ['night', 'role'].includes(g.state) ? 'dark' : ''}">${head}${body}</div>`;
   }
   function quizPlayer(g, p, me) {
     if (g.state === 'q') {

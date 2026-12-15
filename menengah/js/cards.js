@@ -46,6 +46,27 @@
     ['archimedes', '🛁', 'π', 4, 'Archimedes', 'Archimedes', 'Membuktikan π terletak di antara 3 10/71 dan 3 1/7 menggunakan poligon 96 sisi.', 'Proved π lies between 3 10/71 and 3 1/7 using 96-sided polygons.', 'splash'],
     ['euler', '🧠', 'e^iπ', 4, 'Leonhard Euler', 'Leonhard Euler', 'e^(iπ) + 1 = 0 menghubungkan lima nombor terpenting dalam satu persamaan.', 'e^(iπ) + 1 = 0 links the five most important numbers in one equation.', 'fanfare'],
     ['mirzakhani', '🏅', '🌀', 4, 'Maryam Mirzakhani', 'Maryam Mirzakhani', 'Wanita pertama memenangi Pingat Fields (2014), "Hadiah Nobel" matematik.', 'The first woman to win the Fields Medal (2014), maths\' "Nobel Prize".', 'fanfare'],
+    // 20 more (Dec 2026)
+    ['samadengan', '🟰', '⚖️', 1, 'Tanda Sama Dengan', 'Equals Sign', 'Robert Recorde mencipta tanda = pada 1557: "tiada dua benda lebih sama daripada dua garis selari".', 'Robert Recorde invented the = sign in 1557: "no two things can be more equal than two parallel lines".', 'kaching'],
+    ['negatif', '➖', '🌡️', 1, 'Nombor Negatif', 'Negative Numbers', 'Sekitar 2000 tahun lalu, ahli matematik China mengira dengan batang merah (positif) dan hitam (negatif).', 'About 2,000 years ago, Chinese mathematicians counted with red rods (positive) and black rods (negative).', 'boing'],
+    ['pecahan', '🍕', '½', 1, 'Pecahan', 'Fractions', 'Orang Mesir purba menulis pecahan sebagai hasil tambah pecahan unit, contohnya 3/4 = 1/2 + 1/4.', 'Ancient Egyptians wrote fractions as sums of unit fractions, e.g. 3/4 = 1/2 + 1/4.', 'chomp'],
+    ['piramid', '🏜️', '📏', 1, 'Piramid', 'Pyramid', 'Isipadu piramid = ⅓ × luas tapak × tinggi — tepat sepertiga prisma yang sama tapak dan tinggi.', 'A pyramid\'s volume = ⅓ × base area × height — exactly a third of the prism with the same base and height.', 'boing'],
+    ['sfera', '🌐', '🫧', 1, 'Sfera', 'Sphere', 'Buih sabun berbentuk sfera kerana sfera memuatkan isipadu terbesar untuk luas permukaan terkecil.', 'Soap bubbles are spheres: a sphere holds the most volume for the least surface area.', 'bubble'],
+    ['statistik', '📊', '🧮', 1, 'Min, Median, Mod', 'Mean, Median, Mode', 'Median tidak terjejas oleh nilai ekstrem — sebab itu gaji median sering dilaporkan.', 'The median is not pulled by extreme values — that is why median salaries are often reported.', 'kaching'],
+    ['peluang', '🪙', '🎯', 1, 'Kebarangkalian', 'Probability', 'Syiling adil: peluang "kepala" tetap 1/2 walaupun "bunga" keluar 5 kali berturut-turut.', 'A fair coin: the chance of heads is still 1/2, even after five tails in a row.', 'kaching'],
+    ['vektor', '➡️', '🧭', 1, 'Vektor', 'Vectors', 'Vektor ada magnitud dan arah — juruterbang menggunakannya untuk mengira kesan angin.', 'Vectors have size and direction — pilots use them to work out the effect of wind.', 'boing'],
+    ['logaritma', '🪵', 'log', 2, 'Logaritma', 'Logarithms', 'John Napier menerbitkan logaritma pada 1614 untuk mempercepat pengiraan astronomi.', 'John Napier published logarithms in 1614 to speed up astronomical calculations.', 'chirp'],
+    ['kalkulus', '📉', '∫', 2, 'Kalkulus', 'Calculus', 'Newton dan Leibniz membangunkan kalkulus secara berasingan pada abad ke-17.', 'Newton and Leibniz developed calculus independently in the 17th century.', 'fanfare'],
+    ['khayalan', '👻', 'i', 2, 'Nombor Khayalan', 'Imaginary Numbers', 'i ialah punca kuasa dua −1; jurutera elektrik menggunakannya setiap hari untuk arus ulang-alik.', 'i is the square root of −1; electrical engineers use it every day for alternating current.', 'bubble'],
+    ['sempurna', '💎', '6', 2, 'Nombor Sempurna', 'Perfect Numbers', '6 = 1 + 2 + 3 dan 28 = 1 + 2 + 4 + 7 + 14: jumlah faktornya sama dengan nombor itu sendiri.', '6 = 1 + 2 + 3 and 28 = 1 + 2 + 4 + 7 + 14: the factors add up to the number itself.', 'kaching'],
+    ['fraktal', '🥦', '🔁', 2, 'Fraktal', 'Fractals', 'Brokoli Romanesco ialah fraktal semula jadi: setiap kuntum kecil menyerupai keseluruhannya.', 'Romanesco broccoli is a natural fractal: each little floret looks like the whole.', 'chirp'],
+    ['teselasi', '🧩', '⬢', 2, 'Teselasi', 'Tessellation', 'Hanya segi tiga, segi empat sama dan heksagon sekata boleh menutup lantai tanpa ruang kosong.', 'Only regular triangles, squares and hexagons can tile a floor with no gaps.', 'boing'],
+    ['kodqr', '🔳', '📱', 2, 'Kod QR', 'QR Codes', 'Kod QR masih boleh diimbas walaupun hampir 30% rosak, berkat matematik pembetulan ralat.', 'A QR code can still scan with nearly 30% damaged, thanks to error-correction maths.', 'kaching'],
+    ['fermat', '📝', '🔢', 3, 'Pierre de Fermat', 'Pierre de Fermat', 'Dia menulis "teorem terakhir" di tepi buku pada 1637; buktinya hanya ditemui oleh Andrew Wiles pada 1994.', 'He scribbled his "last theorem" in a book margin in 1637; Andrew Wiles only proved it in 1994.', 'fanfare'],
+    ['turing', '🔐', '💻', 3, 'Alan Turing', 'Alan Turing', 'Turing membantu memecahkan kod Enigma dalam Perang Dunia Kedua dan meletakkan asas sains komputer.', 'Turing helped break the Enigma code in World War II and laid the foundations of computer science.', 'kaching'],
+    ['germain', '📚', '✉️', 3, 'Sophie Germain', 'Sophie Germain', 'Dia belajar matematik secara rahsia dan berutus surat dengan ahli matematik menggunakan nama "Monsieur LeBlanc".', 'She studied maths in secret and wrote to mathematicians under the name "Monsieur LeBlanc".', 'chirp'],
+    ['aryabhata', '🪐', 'π', 3, 'Aryabhata', 'Aryabhata', 'Pada 499 M, Aryabhata menganggarkan π ≈ 3.1416 dan menyatakan bahawa Bumi berputar pada paksinya.', 'In 499 CE, Aryabhata estimated π ≈ 3.1416 and stated that the Earth spins on its axis.', 'fanfare'],
+    ['alkashi', '🔭', 'π', 4, 'Jamshid al-Kashi', 'Jamshid al-Kashi', 'Pada 1424, al-Kashi mengira π tepat hingga 16 tempat perpuluhan — rekod dunia selama hampir 200 tahun.', 'In 1424, al-Kashi computed π correctly to 16 decimal places — a world record for nearly 200 years.', 'fanfare'],
   ];
   const RARITY = { 1: ['Biasa', 'Common', '#8aa0b8'], 2: ['Jarang', 'Rare', '#36b37e'], 3: ['Epik', 'Epic', '#6554c0'], 4: ['Legenda', 'Legend', '#ffab00'] };
   const list = RAW.map(([id, a, x, r, nm, ne, jm, je, snd]) => ({ id, a, x, r, snd, get name() { return L(nm, ne); }, get joke() { return L(jm, je); } }));
@@ -57,14 +78,22 @@
     for (const k of [1, 2, 3, 4]) { r -= w[k]; if (r <= 0) { rar = k; break; } }
     const pool = list.filter((s) => s.r === rar); return pool[Math.floor(Math.random() * pool.length)];
   }
+  // ---- card tiers: the same card again upgrades it. Base (Common) → Silver (Rare) → Gold (Epic) → Prismatic (Legendary).
+  // Rarer cards upgrade with fewer copies.
+  const NEED = { 1: [1, 3, 6, 10], 2: [1, 3, 5, 8], 3: [1, 2, 4, 6], 4: [1, 2, 3, 5] };
+  const STAGE = [['Asas', 'Base', '◆'], ['Perak', 'Silver', '🥈'], ['Emas', 'Gold', '🥇'], ['Prisma', 'Prismatic', '💎']];
+  const stageOf = (s, n) => { const t = NEED[s.r] || NEED[1]; let k = 0; t.forEach((need, i) => { if (n >= need) k = i; }); return k; };
+  const nextNeed = (s, n) => { const t = NEED[s.r] || NEED[1], k = stageOf(s, n); return k >= 3 ? 0 : t[k + 1]; };
+  const num = (id) => String(list.findIndex((x) => x.id === id) + 1).padStart(3, '0');
   function html(s, { locked = false, count = 0, big = false } = {}) {
-    const [rm, re, col] = RARITY[s.r];
-    if (locked) return `<div class="stk locked" style="--rc:${col};--tilt:${tilt(s.id)}deg"><div class="stk-art"><span class="stk-a">${s.a}</span></div><div class="stk-n">???</div><div class="stk-r">${L(rm, re)}</div></div>`;
-    return `<div class="stk ${big ? 'big' : ''} r${s.r}" data-act="stksnd" data-id="${s.id}" role="button" title="🔊" style="--rc:${col};--tilt:${tilt(s.id)}deg">
-      ${count > 1 ? `<span class="stk-c">×${count}</span>` : ''}
+    if (locked) { const col = RARITY[s.r][2]; return `<div class="stk locked" style="--rc:${col};--tilt:${tilt(s.id)}deg"><span class="stk-no">#${num(s.id)}</span><div class="stk-art"><span class="stk-a">${s.a}</span></div><div class="stk-n">???</div><div class="stk-f">${L('Kekerapan', 'Rarity')}: ${'◆'.repeat(s.r)}${'◇'.repeat(4 - s.r)}</div></div>`; }
+    const n = Math.max(1, count), k = stageOf(s, n), [sm, se, si] = STAGE[k], [rm, re, col] = RARITY[k + 1], nx = nextNeed(s, n), prev = k ? (NEED[s.r] || NEED[1])[k] : 0;
+    const bar = nx ? `<div class="stk-grow" title="${L('Dapat kad sama untuk naik taraf', 'Get the same card to upgrade')}"><i style="width:${Math.round(((n - prev) / (nx - prev)) * 100)}%"></i><span>${n}/${nx} → ${STAGE[k + 1][2]} ${L(STAGE[k + 1][0], STAGE[k + 1][1])}</span></div>` : `<div class="stk-grow max"><i style="width:100%"></i><span>💎 ${L('Tahap tertinggi', 'Max tier')}</span></div>`;
+    return `<div class="stk ${big ? 'big' : ''} t${k} r${k + 1}" data-act="stksnd" data-id="${s.id}" data-n="${n}" role="button" title="🔊" style="--rc:${col};--tilt:${tilt(s.id)}deg">
+      <i class="stk-foil"></i>${k === 3 ? '<i class="stk-sp"></i><i class="stk-sp"></i><i class="stk-sp"></i>' : ''}<span class="stk-no">#${num(s.id)}</span><span class="stk-stage">${si} ${L(sm, se)}</span>${count > 1 ? `<span class="stk-c">×${count}</span>` : ''}
       <div class="stk-art"><span class="stk-a">${s.a}</span><span class="stk-x">${s.x}</span></div>
-      <div class="stk-n">${s.name}</div><div class="stk-j">${s.joke}</div><div class="stk-r">${'★'.repeat(s.r)} ${L(rm, re)}</div></div>`;
+      <div class="stk-n">${s.name}</div><div class="stk-j">${s.joke}</div><div class="stk-r">${'★'.repeat(k + 1)} ${L(rm, re)}</div>${bar}</div>`;
   }
-  const sound = (id) => { const s = byId[id]; if (s && window.SFX) SFX.animal(s.snd); };
-  window.STICKERS = { list, byId, pick, html, RARITY, sound };
+  const sound = (id, n) => { const s = byId[id]; if (s && window.SFX) SFX.animal(s.snd, stageOf(s, Math.max(1, +n || 1))); };
+  window.STICKERS = { list, byId, pick, html, RARITY, sound, STAGE, NEED, stageOf, nextNeed };
 })();

@@ -1106,3 +1106,136 @@ input,select,textarea{max-width:100%}
 @keyframes vtIn{from{opacity:0;transform:translateY(10px)}}
 #app.pg-in>*{animation:vtIn .3s cubic-bezier(.2,.8,.2,1) both}
 @media (prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root),#app.pg-in>*{animation:none}}
+/* ===== Maths Legends card tiers: ◆ Base → 🥈 Silver → 🥇 Gold → 💎 Prismatic ===== */
+@property --ang{syntax:"<angle>";inherits:false;initial-value:0deg}
+@keyframes mmSpinAng{to{--ang:360deg}}
+@keyframes mmSweep{0%{background-position:150% 0}100%{background-position:-50% 0}}
+@keyframes frspin{to{transform:rotate(360deg)}}
+.stk{overflow:hidden;transition:transform .25s cubic-bezier(.2,.9,.3,1.3),box-shadow .25s}
+.stk-no{position:absolute;top:8px;left:10px;font:700 10px ui-monospace,'Courier New',monospace;color:#9aa3b5;letter-spacing:1px;z-index:2}
+.stk-stage{position:absolute;top:6px;right:8px;white-space:nowrap;background:var(--rc);color:#fff;font-size:10.5px;font-weight:900;padding:2px 8px;border-radius:999px;z-index:2;letter-spacing:.3px}
+.stk-c{top:auto;bottom:6px;right:8px;font-size:11px;padding:1px 7px}
+.stk-f{font-size:10px;font-weight:800;color:#a3abbd;margin-top:2px;letter-spacing:2px}
+.stk-foil{position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:1}
+.stk .stk-art{margin-top:12px}
+/* base: clean matte with a faint grid */
+.stk.t0{background:repeating-linear-gradient(0deg,rgba(80,90,120,.035) 0 1px,transparent 1px 14px),repeating-linear-gradient(90deg,rgba(80,90,120,.035) 0 1px,transparent 1px 14px),#fff}
+/* silver: brushed metal edge + slow sheen */
+.stk.t1{border:3px solid transparent;background:linear-gradient(170deg,#fff 55%,#eef1f6) padding-box,linear-gradient(135deg,#8d97a6,#f6f8fb,#7d8796,#e6eaf0,#8d97a6) border-box;box-shadow:0 10px 22px -8px rgba(36,48,79,.35)}
+.stk.t1 .stk-foil{background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.85) 48%,rgba(200,210,225,.5) 52%,transparent 65%) 0 0/250% 100%;animation:mmSweep 4.5s ease-in-out infinite}
+/* gold: gold edge, warm sheen, a touch of holo */
+.stk.t2{border:3px solid transparent;background:linear-gradient(170deg,#fffdf6 50%,#fff3d1) padding-box,linear-gradient(135deg,#b8862b,#fff1b8,#a8741d,#ffd96a,#b8862b) border-box;box-shadow:0 0 18px -2px rgba(230,170,40,.45),0 10px 22px -8px rgba(36,48,79,.35)}
+.stk.t2 .stk-foil{background:linear-gradient(105deg,transparent 30%,rgba(255,240,180,.9) 44%,rgba(255,200,240,.35) 50%,rgba(170,230,255,.35) 54%,transparent 68%) 0 0/250% 100%;mix-blend-mode:multiply;opacity:.9;animation:mmSweep 3.4s ease-in-out infinite}
+.stk.t2 .stk-a{filter:drop-shadow(0 0 8px rgba(255,190,60,.55))}
+/* prismatic: rotating rainbow edge, full holo, sparkles */
+.stk.t3{border:3px solid transparent;background:linear-gradient(170deg,#fff 40%,#f4f0ff) padding-box,conic-gradient(from var(--ang),#7c5cff,#ff5dd8,#ffd34d,#38d9ff,#a6ff7e,#7c5cff) border-box;box-shadow:0 0 22px 2px rgba(124,92,255,.45),0 10px 24px -8px rgba(36,48,79,.4);animation:mmSpinAng 4s linear infinite}
+.stk.t3 .stk-foil{background:linear-gradient(115deg,transparent 20%,rgba(255,120,220,.28) 34%,rgba(255,230,120,.32) 44%,rgba(120,230,255,.32) 54%,rgba(170,255,140,.28) 64%,transparent 78%) 0 0/260% 100%;animation:mmSweep 2.6s linear infinite}
+.stk.t3 .stk-a{filter:drop-shadow(0 0 10px rgba(124,92,255,.55)) drop-shadow(0 0 4px rgba(255,93,216,.6))}
+.stk-sp{position:absolute;width:6px;height:6px;z-index:2;background:#fff;clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);filter:drop-shadow(0 0 3px #b9a6ff);animation:mmTw 2.2s ease-in-out infinite}
+.stk-sp:nth-of-type(2){left:16%;top:30%}.stk-sp:nth-of-type(3){right:14%;top:26%;animation-delay:.7s}.stk-sp:nth-of-type(4){right:26%;top:52%;animation-delay:1.4s}
+@keyframes mmTw{0%,100%{transform:scale(.2) rotate(0);opacity:0}50%{transform:scale(1.4) rotate(45deg);opacity:1}}
+.stk-grow{position:relative;margin-top:7px;height:16px;border-radius:999px;background:color-mix(in srgb,var(--rc) 14%,#f1eef8);overflow:hidden;z-index:2}
+.stk-grow i{position:absolute;inset:0 auto 0 0;border-radius:inherit;background:linear-gradient(90deg,color-mix(in srgb,var(--rc) 60%,#fff),var(--rc))}
+.stk-grow span{position:relative;display:block;font-size:10px;font-weight:900;line-height:16px;color:#1d2433}
+.stk-grow.max i{background:linear-gradient(90deg,#7c5cff,#ff5dd8,#ffd34d,#38d9ff) 0 0/200% 100%;animation:mmSweep 3s linear infinite}
+.stk-grow.max span{color:#fff}
+.stk.locked .stk-no{color:#c9c2b2}
+.grow-how{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:12px 0 18px;padding:10px 14px;border-radius:16px;background:linear-gradient(90deg,#f2f4f8,#eef1f6,#fff6dc,#f4ecff);font-weight:800;font-size:13px}
+.grow-how i{font-style:normal;color:#9aa3b5}.grow-how small{flex-basis:100%;font-weight:600;color:var(--ink2)}
+.ab-r b{color:var(--ink)}
+.reveal-c.grew .pack{animation:mmGrew .9s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes mmGrew{0%{transform:scale(.4) rotateY(180deg);filter:brightness(2.2)}60%{transform:scale(1.08) rotateY(-10deg);filter:brightness(1.3)}100%{transform:none;filter:none}}
+.lite .stk-foil,.lite .stk.t3,.lite .stk-sp,.lite .stk-grow.max i{animation:none}
+@media (prefers-reduced-motion:reduce){.stk-foil,.stk.t3,.stk-sp,.stk-grow.max i{animation:none!important}}
+
+/* ===== Menengah element frames: ring colours + particle layer ===== */
+.av-ring{overflow:visible}
+.av-ring.fr-biasa{background:conic-gradient(#2f8a4e,#9be38a,#3aa35f,#c8f29a,#2f8a4e)}
+.av-ring.fr-luarbiasa{background:conic-gradient(#0aa5ff,#7fe0ff,#1a6dff,#b8f3ff,#0aa5ff);box-shadow:0 0 14px 2px rgba(30,160,255,.35)}
+.av-ring.fr-jarang{background:conic-gradient(#ffe14d,#fff,#38d9ff,#ffe14d,#fff,#38d9ff,#ffe14d);box-shadow:0 0 12px 2px rgba(255,225,77,.45)}
+.av-ring.fr-epik{background:conic-gradient(#ff3d00,#ffb300,#ff6d00,#ffe082,#ff1744,#ff3d00);box-shadow:0 0 16px 3px rgba(255,90,0,.5)}
+.av-ring.fr-legenda{background:conic-gradient(#7c5cff,#ff5dd8,#ffd34d,#38d9ff,#a6ff7e,#7c5cff);box-shadow:0 0 18px 4px rgba(124,92,255,.5),0 0 34px 8px rgba(255,93,216,.22)}
+.av-ring .fx{inset:-16%}
+/* ===== live element frames (particle layer .fx inside the avatar) ===== */
+.fx{display:block;position:absolute;inset:-16%;z-index:3;pointer-events:none;border-radius:50%}
+.fx x-a,.fx x-b,.fx x-c{position:absolute;left:50%;top:50%;display:block;text-decoration:none}
+.fx x-a::before,.fx x-b::before{content:"";position:absolute;inset:0}
+/* 🔥 fire: a ring of flickering flame tongues, an ember glow and rising sparks */
+.fx-fire::before{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,transparent 56%,rgba(120,10,0,.55) 60%,rgba(255,80,0,.75) 63%,rgba(255,170,0,.5) 66%,rgba(255,60,0,.18) 72%,transparent 78%);animation:fxGlow 1.6s ease-in-out infinite alternate}
+@keyframes fxGlow{from{opacity:.75;transform:scale(.99)}to{opacity:1;transform:scale(1.02)}}
+.fx-fire x-a{width:15%;height:30%;margin:-15% 0 0 -7.5%;transform:rotate(var(--a)) translateY(-152%) scale(var(--s))}
+.fx-fire x-a::before{border-radius:50% 50% 42% 42%/72% 72% 28% 28%;background:radial-gradient(ellipse 55% 70% at 50% 78%,#fffbe3 0 10%,#ffe066 22%,#ffa000 40%,#ff4d00 58%,rgba(220,20,0,.55) 70%,transparent 76%);transform-origin:50% 92%;animation:fxFlick .7s ease-in-out var(--d) infinite alternate}
+.fx-fire x-a.in{width:11%;height:20%;margin:-10% 0 0 -5.5%;transform:rotate(var(--a)) translateY(-206%) scale(var(--s))}
+.fx-fire x-a.in::before{background:radial-gradient(ellipse 55% 70% at 50% 80%,#fff 0 12%,#fff1a8 26%,#ffc400 46%,#ff7a00 64%,transparent 76%);animation-duration:.5s}
+@keyframes fxFlick{0%{transform:scale(.72,.62) skewX(7deg);opacity:.7}35%{transform:scale(1.05,1.05) skewX(-4deg);opacity:1}70%{transform:scale(.88,1.28) skewX(5deg);opacity:.9}100%{transform:scale(.95,.82) skewX(-8deg);opacity:.8}}
+.fx-fire x-b{width:3.4%;height:3.4%;margin:-1.7% 0 0 -1.7%;transform:rotate(var(--a))}
+.fx-fire x-b::before{border-radius:50%;background:#ffe9a0;box-shadow:0 0 4px 1px #ff9100;animation:fxEmber 2.4s linear var(--d) infinite}
+@keyframes fxEmber{0%{transform:translateY(-1250%) scale(1);opacity:0}15%{opacity:1}100%{transform:translateY(-1750%) translateX(120%) scale(.2);opacity:0}}
+/* 💧 water: two flowing wave rings and bubbles drifting off */
+.fx-water x-c{inset:4%;left:4%;top:4%;width:auto;height:auto;border-radius:50%;background:conic-gradient(from 0deg,transparent,rgba(0,160,255,.75),rgba(160,240,255,.9),transparent 40%,rgba(0,120,255,.6),rgba(190,250,255,.85),transparent 80%);-webkit-mask:radial-gradient(circle,transparent 58%,#000 61% 67%,transparent 70%);mask:radial-gradient(circle,transparent 58%,#000 61% 67%,transparent 70%);animation:frspin 3s linear infinite}
+.fx-water x-c.w2{inset:1%;left:1%;top:1%;opacity:.7;animation:frspin 5s linear infinite reverse}
+.fx-water x-a{width:7%;height:7%;margin:-3.5% 0 0 -3.5%;transform:rotate(var(--a)) translateY(-620%) scale(var(--s))}
+.fx-water x-a::before{border-radius:50%;background:radial-gradient(circle at 32% 30%,#fff 0 18%,rgba(190,240,255,.55) 30%,rgba(0,150,255,.25) 62%,rgba(0,120,255,.65) 70%,transparent 74%);animation:fxBubble 3s ease-in var(--d) infinite}
+@keyframes fxBubble{0%{transform:translateY(80%) scale(.3);opacity:0}20%{opacity:1}80%{opacity:.9}100%{transform:translateY(-260%) translateX(40%) scale(1.1);opacity:0}}
+/* ⚡ lightning: crackling ring, bolts striking at random, sparks */
+.fx-zap x-c{inset:6%;left:6%;top:6%;width:auto;height:auto;border-radius:50%;border:2px dashed rgba(255,250,200,.9);box-shadow:0 0 8px 2px rgba(80,220,255,.7),inset 0 0 8px 1px rgba(255,240,120,.6);animation:frspin 1.2s linear infinite,fxCrackle .25s steps(2) infinite}
+@keyframes fxCrackle{50%{opacity:.45}}
+.fx-zap x-a{width:9%;height:24%;margin:-12% 0 0 -4.5%;transform:rotate(var(--a)) translateY(-172%)}
+.fx-zap x-a::before{background:linear-gradient(180deg,#fff,#fff7a0 40%,#5fe1ff);clip-path:polygon(55% 0,20% 52%,46% 52%,28% 100%,82% 40%,54% 40%,72% 0);filter:drop-shadow(0 0 3px #7fe9ff);opacity:0;animation:fxStrike 2.6s steps(1) var(--d) infinite}
+@keyframes fxStrike{0%{opacity:1;transform:scale(1)}6%{opacity:.2}9%{opacity:1;transform:scale(1.1,1.05)}14%{opacity:0}100%{opacity:0}}
+.fx-zap x-b{width:2.6%;height:2.6%;margin:-1.3% 0 0 -1.3%;transform:rotate(var(--a)) translateY(-1700%)}
+.fx-zap x-b::before{border-radius:50%;background:#fff;box-shadow:0 0 5px 2px #6fe3ff;animation:fxCrackle .3s steps(2) var(--d) infinite}
+/* 🍃 leaf: leaves circling and fluttering in the breeze */
+.fx-leaf{animation:frspin 16s linear infinite}
+.fx-leaf x-a{width:12%;height:12%;margin:-6% 0 0 -6%;transform:rotate(var(--a)) translateY(-360%) scale(var(--s))}
+.fx-leaf x-a::before{border-radius:0 100% 0 100%;background:linear-gradient(135deg,#c9f27a,#4cbf4f 55%,#2b8a3e);box-shadow:inset -1px -1px 0 rgba(0,0,0,.15);animation:fxFlutter 2.2s ease-in-out var(--d) infinite alternate}
+.fx-leaf x-a::after{content:"";position:absolute;left:12%;top:12%;width:76%;height:2px;background:rgba(255,255,255,.55);transform-origin:0 0;transform:rotate(45deg)}
+@keyframes fxFlutter{0%{transform:rotate(-25deg) scale(.9) translateY(10%)}100%{transform:rotate(35deg) scale(1.05) translateY(-20%)}}
+/* 🌌 cosmic: nebula ring, twinkling stars, two comets in orbit */
+.fx-cosmic x-c{inset:2%;left:2%;top:2%;width:auto;height:auto;border-radius:50%;background:conic-gradient(#7c5cff,#ff5dd8,#ffd34d,#38d9ff,#a6ff7e,#7c5cff);-webkit-mask:radial-gradient(circle,transparent 57%,#000 62% 66%,transparent 72%);mask:radial-gradient(circle,transparent 57%,#000 62% 66%,transparent 72%);opacity:.85;animation:frspin 6s linear infinite}
+.fx-cosmic x-a{width:6%;height:6%;margin:-3% 0 0 -3%;transform:rotate(var(--a)) translateY(calc(var(--r) * -6.6)) scale(var(--s))}
+.fx-cosmic x-a::before{background:#fff;clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%);animation:fxTwinkle 2.2s ease-in-out var(--d) infinite}
+@keyframes fxTwinkle{0%,100%{transform:scale(.2) rotate(0);opacity:.2}50%{transform:scale(1.25) rotate(45deg);opacity:1}}
+.fx-cosmic x-b{inset:0;left:0;top:0;width:100%;height:100%;animation:frspin 3.4s linear infinite}
+.fx-cosmic x-b.c2{animation-duration:5.2s;animation-direction:reverse}
+.fx-cosmic x-b::before{inset:auto;left:50%;top:6%;width:7%;height:7%;margin-left:-3.5%;border-radius:50%;background:#fff;box-shadow:0 0 6px 3px #ffd34d,-10px 2px 10px 2px rgba(255,93,216,.55),-20px 5px 12px 1px rgba(124,92,255,.35)}
+.fx-cosmic x-b.c2::before{top:auto;bottom:4%;box-shadow:0 0 6px 3px #38d9ff,10px -2px 10px 2px rgba(166,255,126,.5)}
+html.lite .fx,html.lite .fx *,html.lite .fx *::before{animation:none!important}
+@media (prefers-reduced-motion:reduce){.fx,.fx *,.fx *::before{animation:none!important}}
+/* fire v2: swirling band + uneven leaning tongues (like a real ring of fire) */
+.fx x-b{background:none!important;padding:0!important;border:0!important}
+.fx-fire x-c{inset:3%;left:3%;top:3%;width:auto;height:auto;border-radius:50%;background:conic-gradient(from 0deg,#ff3d00,#ffb300 8%,#ff6d00 15%,#7a0b00 22%,#ff8f00 30%,#ffd54f 36%,#ff3d00 44%,#8a1200 52%,#ff9800 60%,#ffe082 66%,#ff5722 74%,#7a0b00 82%,#ffab00 90%,#ff3d00);-webkit-mask:radial-gradient(circle,transparent 56%,#000 60% 66%,transparent 71%);mask:radial-gradient(circle,transparent 56%,#000 60% 66%,transparent 71%);animation:frspin 2.6s linear infinite}
+.fx-fire x-c.f2{inset:-1%;left:-1%;top:-1%;opacity:.6;animation:frspin 4.2s linear infinite reverse;-webkit-mask:radial-gradient(circle,transparent 60%,#000 64% 68%,transparent 74%);mask:radial-gradient(circle,transparent 60%,#000 64% 68%,transparent 74%)}
+.fx-fire x-a{width:10%;height:30%;margin:-15% 0 0 -5%;transform:rotate(var(--a)) translateY(-150%) rotate(var(--t)) scale(var(--s))}
+.fx-fire x-a::before{border-radius:50% 50% 50% 50%/80% 80% 20% 20%;background:radial-gradient(ellipse 50% 62% at 50% 82%,#fffbe3 0 8%,#ffe066 20%,#ffa000 36%,#ff4d00 52%,rgba(200,20,0,.5) 66%,transparent 74%);animation:fxFlick var(--u) ease-in-out var(--d) infinite alternate}
+.fx-fire x-a.in{width:8%;height:19%;margin:-9.5% 0 0 -4%;transform:rotate(var(--a)) translateY(-215%) rotate(var(--t)) scale(var(--s))}
+@keyframes fxFlick{0%{transform:scale(.7,.55) skewX(9deg);opacity:.65}30%{transform:scale(1.08,1.1) skewX(-6deg);opacity:1}65%{transform:scale(.82,1.35) skewX(7deg) translateY(-6%);opacity:.92}100%{transform:scale(.95,.8) skewX(-10deg);opacity:.78}}
+/* fire v3: soft wispy tongues */
+.fx-fire x-a{width:16%;height:34%;margin:-17% 0 0 -8%;transform:rotate(var(--a)) translateY(-128%) rotate(var(--t)) scale(var(--s))}
+.fx-fire x-a::before{border-radius:0;background:radial-gradient(ellipse 46% 58% at 50% 80%,rgba(255,252,225,.95) 0 6%,rgba(255,224,102,.95) 16%,rgba(255,160,0,.85) 30%,rgba(255,77,0,.6) 46%,rgba(200,20,0,.25) 60%,transparent 70%);filter:blur(1px);will-change:transform}
+.fx-fire x-a.in{width:12%;height:22%;margin:-11% 0 0 -6%;transform:rotate(var(--a)) translateY(-178%) rotate(var(--t)) scale(var(--s))}
+.fx-fire x-a.in::before{background:radial-gradient(ellipse 46% 58% at 50% 82%,#fff 0 8%,rgba(255,241,168,.95) 20%,rgba(255,196,0,.8) 36%,rgba(255,122,0,.45) 54%,transparent 68%)}
+@keyframes fxFlick{0%{transform:scale(.8,.6) skewX(5deg);opacity:.7}30%{transform:scale(1.05,1.08) skewX(-3deg);opacity:1}65%{transform:scale(.9,1.32) skewX(4deg) translateY(-7%);opacity:.9}100%{transform:scale(1,.82) skewX(-5deg);opacity:.8}}
+.fx-fire x-a{transform:rotate(var(--a)) translateY(-140%) rotate(var(--t)) scale(var(--s))}
+.fx-fire x-a.in{transform:rotate(var(--a)) translateY(-192%) rotate(var(--t)) scale(var(--s))}
+
+/* fire v4 (like a fire hoop): thin glowing twisted band + curling flame licks */
+.fx-fire::before{background:radial-gradient(circle,transparent 58%,rgba(255,150,40,.28) 62%,rgba(255,110,0,.12) 68%,transparent 76%);animation:fxGlow 1.4s ease-in-out infinite alternate}
+.fx-fire x-c{inset:4%;left:4%;top:4%;background:conic-gradient(from 0deg,#ff7a00,#ffd27a 7%,#ff5a00 14%,#ffb347 22%,#ff8a00 30%,#ffe6a8 37%,#ff6a00 45%,#ffbf5a 53%,#ff7a00 61%,#ffdc8a 68%,#ff5500 76%,#ffb14a 84%,#ffe3a0 92%,#ff7a00);-webkit-mask:radial-gradient(circle,transparent 59.5%,#000 61% 64.5%,transparent 66%);mask:radial-gradient(circle,transparent 59.5%,#000 61% 64.5%,transparent 66%);filter:drop-shadow(0 0 3px rgba(255,130,0,.85));animation:frspin 3.2s linear infinite}
+.fx-fire x-c.f2{inset:3.2%;left:3.2%;top:3.2%;opacity:.95;background:conic-gradient(from 90deg,transparent 0 6%,#fff1c2 9%,transparent 13% 22%,#ffd06a 26%,transparent 30% 41%,#fff6d6 45%,transparent 49% 60%,#ffc04d 64%,transparent 68% 79%,#fff1c2 83%,transparent 87%);-webkit-mask:radial-gradient(circle,transparent 61%,#000 62% 63.2%,transparent 64%);mask:radial-gradient(circle,transparent 61%,#000 62% 63.2%,transparent 64%);animation:frspin 2.2s linear infinite reverse}
+.fx-fire x-c.f3{inset:4.8%;left:4.8%;top:4.8%;opacity:.7;background:conic-gradient(from 200deg,transparent 0 10%,#ff4d00 14%,transparent 19% 35%,#ff6a00 40%,transparent 45% 62%,#ff4d00 67%,transparent 72% 88%,#ff7a00 92%,transparent 96%);-webkit-mask:radial-gradient(circle,transparent 60%,#000 61% 62.5%,transparent 63.5%);mask:radial-gradient(circle,transparent 60%,#000 61% 62.5%,transparent 63.5%);animation:frspin 4.6s linear infinite}
+.fx-fire x-a,.fx-fire x-a.big{width:14%;height:23%;margin:-11.5% 0 0 -7%;transform:rotate(var(--a)) translateY(-222%) rotate(var(--t)) scale(calc(var(--s) * var(--f)),var(--s))}
+.fx-fire x-a::before{border-radius:0;filter:drop-shadow(0 0 2px rgba(255,120,0,.6));will-change:transform;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23ff4d00'/%3E%3Cstop offset='.35' stop-color='%23ff8a00'/%3E%3Cstop offset='.7' stop-color='%23ffb547'/%3E%3Cstop offset='1' stop-color='%23ffe2a0'/%3E%3C/linearGradient%3E%3ClinearGradient id='h' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23fff3c4'/%3E%3Cstop offset='1' stop-color='%23ffd36b' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' d='M30 100C12 97 4 82 10 66c3-8 9-12 9-21 6 7 6 14 4 20 9-6 12-16 9-28-2-9-1-19 6-27 0 10 4 16 9 23 6 9 9 20 7 32 3-3 5-8 5-13 5 12 3 26-6 36-6 7-13 11-23 12z'/%3E%3Cpath fill='url(%23h)' d='M31 96c-9-2-13-10-10-19 2-5 5-8 6-14 6 6 5 13 2 18 6-2 9-8 9-15 6 8 6 18 1 24-2 3-5 5-8 6z'/%3E%3Cpath fill='none' stroke='%23ffcf7a' stroke-width='1.6' stroke-linecap='round' d='M44 8c-6 2-9 7-8 13'/%3E%3C/svg%3E") center bottom/contain no-repeat;transform-origin:50% 100%;animation:fxLick var(--u) ease-in-out var(--d) infinite alternate}
+@keyframes fxLick{0%{transform:scale(.82,.7) skewX(8deg);opacity:.75}35%{transform:scale(1.04,1.08) skewX(-5deg);opacity:1}70%{transform:scale(.9,1.28) skewX(6deg) translateY(-5%);opacity:.92}100%{transform:scale(1,.86) skewX(-9deg);opacity:.85}}
+.fx-fire x-b::before{background:#ffd27a;box-shadow:0 0 4px 1px #ff8a00}
+
+.lite .fx,.lite .fx *,.lite .fx *::before{animation:none!important}
+.av-ring.fr-legenda,.av-ring.fr-legenda .av-in{animation:none}
+/* seasonal characters */
+.season-box{margin:12px 0;padding:12px;border-radius:18px;background:var(--sbg);box-shadow:inset 0 0 0 2px rgba(255,255,255,.6)}
+.season-h{display:flex;gap:10px;align-items:center;margin-bottom:8px}
+.season-h b{display:block;font-size:14px}.season-h small{display:block;font-size:12px;color:#3d4366}
+.season-i{font-size:30px;width:46px;height:46px;display:grid;place-items:center;border-radius:14px;background:rgba(255,255,255,.65)}
+.avgrid.season button{background:rgba(255,255,255,.75)}
+.avgrid.season button.lock{font-size:22px;padding-bottom:12px;opacity:.6}
+.avgrid.season button.lock small{position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:10px;font-weight:800}

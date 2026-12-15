@@ -60,7 +60,7 @@
       </div>
       <form id="lvSetup" class="card lv-form">
         <input type="hidden" name="kind" value="${kind}">
-        <label>${L('Tahun', 'Year')}<select name="t" onchange="location.hash='#/live?k=${kind}&t='+this.value">${[1, 2, 3, 4, 5, 6].map((y) => `<option value="${y}" ${y === t ? 'selected' : ''}>${L('Tahun', 'Year')} ${y}</option>`).join('')}</select></label>
+        <label ${kind === 'blackgate' ? 'hidden' : ''}>${L('Tahun', 'Year')}<select name="t" onchange="location.hash='#/live?k=${kind}&t='+this.value">${[1, 2, 3, 4, 5, 6].map((y) => `<option value="${y}" ${y === t ? 'selected' : ''}>${L('Tahun', 'Year')} ${y}</option>`).join('')}</select></label>
         ${kind === 'blackgate' ? '' : `<fieldset class="lv-topics"><legend>${L('Topik', 'Topics')}</legend>${units.map((u) => `<label class="check"><input type="checkbox" name="u" value="${u.id}" checked> ${u.icon} ${esc(u.title)}</label>`).join('')}</fieldset>`}
         ${kind === 'blackgate' ? `<div class="lv-row"><label>${L('Masa malam', 'Night time')}<select name="dur">${[30, 40, 60, 90].map((n) => `<option value="${n}" ${n === 40 ? 'selected' : ''}>${n} ${L('saat', 'sec')}</option>`).join('')}</select></label>
         <label>${L('Masa undian', 'Vote time')}<select name="durV">${[30, 45, 60, 90].map((n) => `<option value="${n}" ${n === 60 ? 'selected' : ''}>${n} ${L('saat', 'sec')}</option>`).join('')}</select></label></div>

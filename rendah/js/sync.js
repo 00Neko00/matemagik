@@ -345,6 +345,21 @@
     },
     // ---- teacher ----
     // ---- family: a parent links a child's own (Murid) account by e-mail; the child accepts on their device ----
+    /** Blackgate blocked for this account? 'parent' | 'teacher' | '' (a linked parent's family or the student's class switched it off) */
+    bgBlock() {
+      if (!this.user || this.isAdmin()) return '';
+      if ((this.families || []).some((f) => f.noBlackgate)) return 'parent';
+      if ((this.classes || []).some((c) => c.noBlackgate)) return 'teacher';
+      try { if (localStorage.getItem('mm_bg_block_' + this.user.uid) === '1') return 'parent'; } catch (e) { /* */ }
+      return '';
+    },
+    async setBgBlock(kind, on) {
+      if (kind === 'class') { await this.clsRef(this.user.uid).update({ noBlackgate: !!on }); return; }
+      const f = (await this.myFamily()) || { students: [], invites: [] };
+      const data = { parent: this.user.uid, parentEmail: this.user.email, parentName: (this.acct && this.acct.name) || '', ...this.famPrem(), students: f.students || [], invites: f.invites || [], noBlackgate: !!on };
+      try { await this.famRef().set(data, { merge: true }); } catch (e) { throw nice(e); }
+      try { localStorage.setItem('mm_bg_block_' + this.user.uid, on ? '1' : '0'); } catch (e) { /* */ }
+    },
     famRef(pid) { return this.db.collection('families').doc(pid || this.user.uid); },
     async myFamily() { await this.init(); try { const d = await this.famRef().get(); return d.exists ? { id: d.id, ...d.data() } : null; } catch (e) { return null; } },
     async familyMembers(pid) { await this.init(); try { const q = await this.famRef(pid).collection('members').get(); return Object.fromEntries(q.docs.map((d) => [d.id, d.data()])); } catch (e) { return {}; } },

@@ -166,6 +166,14 @@
       return s.size ? [...s][0] : null;
     },
     famPrem() { const x = this.ownApps(); return { premium: !!x, papps: x || 'both' }; },
+    /** Blackgate blocked for this account? 'parent' | 'teacher' | '' (a linked parent's family or the student's class switched it off) */
+    bgBlock() {
+      if (!this.user || this.isAdmin()) return '';
+      if ((this.families || []).some((f) => f.noBlackgate)) return 'parent';
+      if ((this.classes || []).some((c) => c.noBlackgate)) return 'teacher';
+      try { if (localStorage.getItem('mm_bg_block_' + this.user.uid) === '1') return 'parent'; } catch (e) { /* */ }
+      return '';
+    },
     isAdmin() { return !!(this.user && this.adminEmails().includes((this.user.email || '').toLowerCase())); },
     udoc(uid) { return this.db.collection('users').doc(uid || this.user.uid); },
     pilotRef() { return this.db.collection('meta').doc('pilot'); },

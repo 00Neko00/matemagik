@@ -452,6 +452,8 @@
     const lv = await window.Sync.liveApp(); const ref = gref(lv.db, pin);
     const g = await ref.get().catch(() => null);
     if (!g || !g.exists) throw new Error(L('PIN tidak dijumpai. Semak semula.', 'PIN not found. Please check.'));
+    const who = g.data().kind === 'blackgate' && window.Sync.bgBlock ? window.Sync.bgBlock() : '';
+    if (who) throw new Error('🔒 ' + L(`Blackgate telah disekat oleh ${who === 'teacher' ? 'cikgu' : 'ibu bapa'} kamu.`, `Blackgate has been blocked by your ${who === 'teacher' ? 'teacher' : 'parent'}.`));
     const me = await ref.collection('players').doc(lv.uid).get();
     if (!me.exists) {
       if (g.data().state !== 'lobby') throw new Error(L('Permainan sudah bermula. Tunggu pusingan seterusnya.', 'The game has already started. Wait for the next round.'));
@@ -598,5 +600,6 @@
   try { M() && (M().S.lvLast = localStorage.getItem('mm_lv_last')); } catch (e) { /* */ }
 
   window.LIVE_CORE = { LV, gref, say, beep, esc, avatar, isBot, draw, send };
-  window.LIVE = { _lv: window.MM_EMU ? LV : undefined, hostView, playerView, canHost: (params) => { const Sy = window.Sync; if (!Sy.user) return false; const prem = !!(Sy.plan && Sy.plan.premium), a = Sy.acct || {}, now = Date.now(), own = Sy.isAdmin() || !!a.pilot || (a.plan === 'premium' && (!a.planUntil || a.planUntil > now)) || (a.tempUntil > now); /* Blackgate: the account's own Premium (Rendah or Menengah) — matches the Firestore rule */ if (Sy.isAdmin() || ((Sy.acct && Sy.acct.role) === 'teacher' && prem)) return true; const k = params && params.get ? params.get('k') : /k=blackgate/.test(location.hash) ? 'blackgate' : ''; const pin = params && params.get ? params.get('pin') : /pin=\d{6}/.test(location.hash); return own && (k === 'blackgate' || !!pin); } };
+  window.LIVE = { _lv: window.MM_EMU ? LV : undefined, hostView, playerView, blockedView: (who) => `<div class="lv-wrap"><div class="lv-wait">🔒<h2>${L('Blackgate disekat', 'Blackgate is blocked')}</h2><p>${L(`${who === 'teacher' ? 'Cikgu' : 'Ibu bapa'} kamu telah menyekat permainan Blackgate untuk akaun ini.`, `Your ${who === 'teacher' ? 'teacher' : 'parent'} has blocked Blackgate for this account.`)}</p><a class="btn" href="#/">🏠 ${L('Utama', 'Home')}</a></div></div>`,
+    canHost: (params) => { const Sy = window.Sync; if (!Sy.user) return false; const prem = !!(Sy.plan && Sy.plan.premium), a = Sy.acct || {}, now = Date.now(), own = Sy.isAdmin() || !!a.pilot || (a.plan === 'premium' && (!a.planUntil || a.planUntil > now)) || (a.tempUntil > now); /* Blackgate: the account's own Premium (Rendah or Menengah) — matches the Firestore rule */ if (Sy.isAdmin() || ((Sy.acct && Sy.acct.role) === 'teacher' && prem)) return true; const k = params && params.get ? params.get('k') : /k=blackgate/.test(location.hash) ? 'blackgate' : ''; const pin = params && params.get ? params.get('pin') : /pin=\d{6}/.test(location.hash); return own && (k === 'blackgate' || !!pin); } };
 })();

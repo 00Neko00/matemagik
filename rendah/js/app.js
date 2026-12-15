@@ -245,6 +245,29 @@
       d.querySelector('[data-n]').onclick = () => { d.remove(); res(null); };
     });
   }
+  /** The parent or teacher types the child's new password (or keeps the random suggestion). Resolves to the password or null. */
+  function askKidPassword(name) {
+    const rnd = () => 'magik' + Math.floor(1000 + Math.random() * 9000);
+    return new Promise((res) => {
+      const d = document.createElement('div'); d.className = 'gover modal';
+      d.innerHTML = `<form class="gover-c" autocomplete="off"><p style="font-weight:800;font-size:17px">✏️ ${L('Tukar kata laluan', 'Change password')}${name ? ' — ' + esc(name) : ''}</p>
+        <label>${L('Kata laluan baharu', 'New password')}<input type="text" name="pw" required minlength="6" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" value="${rnd()}"></label>
+        <p class="fine">${L('Taip kata laluan yang mudah diingati anak (6–30 aksara, tanpa jarak), atau tekan 🎲 untuk cadangan rawak. Kata laluan lama tidak akan berfungsi lagi.', 'Type a password your child will remember (6–30 characters, no spaces), or tap 🎲 for a random one. The old password will stop working.')}</p>
+        <p class="fine pwerr" style="color:#c0392b;font-weight:700" hidden></p>
+        <div class="actions-row center"><button type="button" class="btn" data-r>🎲 ${L('Rawak', 'Random')}</button><button class="btn primary">${L('Tetapkan', 'Set it')}</button><button type="button" class="btn ghost" data-n>${L('Batal', 'Cancel')}</button></div></form>`;
+      document.body.appendChild(d);
+      const f = d.querySelector('form'), er = d.querySelector('.pwerr'); f.pw.focus(); f.pw.select();
+      d.querySelector('[data-r]').onclick = () => { f.pw.value = rnd(); er.hidden = true; f.pw.focus(); };
+      f.pw.oninput = () => { er.hidden = true; };
+      f.onsubmit = (e) => {
+        e.preventDefault(); e.stopPropagation(); const v = f.pw.value.trim();
+        const bad = v.length < 6 ? L('Sekurang-kurangnya 6 aksara.', 'At least 6 characters.') : v.length > 30 ? L('Paling banyak 30 aksara.', 'At most 30 characters.') : /\s/.test(v) ? L('Jangan guna jarak (space).', 'No spaces, please.') : '';
+        if (bad) { er.textContent = '⚠️ ' + bad; er.hidden = false; f.pw.focus(); return; }
+        d.remove(); res(v);
+      };
+      d.querySelector('[data-n]').onclick = () => { d.remove(); res(null); };
+    });
+  }
   /** Delete one pupil from the account, after the parent re-enters the account password. */
   async function deleteKidWithPassword(k) {
     const pw = await askPassword(L(`🗑️ Padam murid <b>${esc(k.name)}</b> (${T(k.tahun)})?<br><span class="fine">Semua kemajuan, ujian, pelekat dan sijil murid ini akan dipadam. Masukkan kata laluan akaun untuk sahkan.</span>`, `🗑️ Delete the pupil <b>${esc(k.name)}</b> (${T(k.tahun)})?<br><span class="fine">All of this pupil's progress, tests, stickers and certificates will be deleted. Enter the account password to confirm.</span>`), L('Padam murid', 'Delete pupil'));
@@ -688,7 +711,7 @@
   }
   function helpCards() {
     return (S.idHelp || []).map((h) => `<div class="helpcard">🔑 <span><b>${esc(h.name || h.id)}</b> (🆔 ${esc(h.id)}) ${L('lupa kata laluan', 'forgot the password')} · ${agoTxt(h.helpAt)}</span>
-      <span class="actions-row"><button class="btn sm" data-act="famcred" data-id="${esc(h.uid)}">👁 ${L('Lihat', 'See')}</button><button class="btn sm primary" data-act="kidpw" data-id="${esc(h.uid)}">🔁 ${L('Kata laluan baharu', 'New password')}</button><button class="btn sm ghost" data-act="helpok" data-lid="${esc(h.id)}">✓</button></span></div>`).join('');
+      <span class="actions-row"><button class="btn sm" data-act="famcred" data-id="${esc(h.uid)}">👁 ${L('Lihat', 'See')}</button><button class="btn sm primary" data-act="kidpw" data-id="${esc(h.uid)}">✏️ ${L('Tukar kata laluan', 'Change password')}</button><button class="btn sm ghost" data-act="helpok" data-lid="${esc(h.id)}">✓</button></span></div>`).join('');
   }
   function coInviteCards() {
     return (S.coInv || []).map((f) => `<div class="invcard">👨‍👩 <span>${L(`<b>${esc(f.parentName || f.parentEmail)}</b> menjemput anda sebagai penjaga kedua — anda boleh lihat kemajuan anak-anak dan main bersama mereka.`, `<b>${esc(f.parentName || f.parentEmail)}</b> invited you as a second guardian — you can see the children's progress and play with them.`)}</span>
@@ -815,7 +838,7 @@
     return `<div class="credcard"><h3>🆔 ${L('Log masuk untuk', 'Login for')} ${esc(c.name || '')}</h3>
       <div class="credrow"><span>ID</span><b>${esc(c.id || '')}</b></div><div class="credrow"><span>${L('Kata laluan', 'Password')}</span><b>${esc(c.pw || '—')}</b></div>
       <p class="fine">${L(`Di peranti anak: buka <b>${esc(site)}</b> → <b>Log Masuk</b> → taip ID dan kata laluan di atas. Berfungsi di Tahun 1–6 dan Menengah.`, `On your child's device: open <b>${esc(site)}</b> → <b>Log In</b> → type the ID and password above. Works in Year 1–6 and Menengah.`)}</p>
-      <div class="actions-row center"><button class="btn sm" data-act="credcopy" data-t="${esc(`MateMagik\nID: ${c.id}\n${L('Kata laluan', 'Password')}: ${c.pw || ''}\n${site}`)}">📋 ${L('Salin', 'Copy')}</button>${c.uid && c.mine ? `<button class="btn sm" data-act="kidpw" data-id="${esc(c.uid)}">🔁 ${L('Kata laluan baharu', 'New password')}</button>` : ''}<button class="btn sm ghost" data-act="credclose">${L('Tutup', 'Close')}</button></div></div>`;
+      <div class="actions-row center"><button class="btn sm" data-act="credcopy" data-t="${esc(`MateMagik\nID: ${c.id}\n${L('Kata laluan', 'Password')}: ${c.pw || ''}\n${site}`)}">📋 ${L('Salin', 'Copy')}</button>${c.uid && c.mine ? `<button class="btn sm" data-act="kidpw" data-id="${esc(c.uid)}">✏️ ${L('Tukar kata laluan', 'Change password')}</button>` : ''}<button class="btn sm ghost" data-act="credclose">${L('Tutup', 'Close')}</button></div></div>`;
   }
   function viewChildren() {
     const kids = (S.kids || []).filter((k) => k.kind !== 'parent');
@@ -2258,10 +2281,10 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
     if (a === 'kidpw') {
       if (!(await needPin())) return;
       const uid = b.dataset.id, teacher = ROLE() === 'teacher', ref = teacher ? Sync.clsRef().collection('creds').doc(uid) : Sync.famRef().collection('creds').doc(uid);
-      const np = 'magik' + Math.floor(1000 + Math.random() * 9000);
-      if (!(await ask(L(`Tetapkan kata laluan baharu: <b>${np}</b>?<br><small>Kata laluan lama tidak akan berfungsi lagi.</small>`, `Set the new password: <b>${np}</b>?<br><small>The old password will stop working.</small>`), L('Tetapkan', 'Set it')))) return;
+      const who = (S.cred && S.cred.uid === uid && S.cred.name) || ((S.idHelp || []).find((h) => h.uid === uid) || {}).name || '';
+      const np = await askKidPassword(who); if (!np) return;
       b.disabled = true;
-      try { await Sync.setKidPassword(ref, np); const c = (await ref.get()).data(); S.cred = { ...c, uid, mine: true }; S.idHelp = (S.idHelp || []).filter((h) => h.uid !== uid); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); toast('🔁 ' + L('Kata laluan baharu ditetapkan', 'New password set')); }
+      try { await Sync.setKidPassword(ref, np); const c = (await ref.get()).data(); S.cred = { ...c, uid, mine: true }; S.idHelp = (S.idHelp || []).filter((h) => h.uid !== uid); render(); window.scrollTo({ top: 0, behavior: 'smooth' }); toast('✅ ' + L('Kata laluan ditukar', 'Password changed')); }
       catch (e2) { toast('⚠️ ' + esc(e2.message)); b.disabled = false; }
       return;
     }

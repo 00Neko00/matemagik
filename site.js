@@ -68,3 +68,14 @@
   const nav = $('.nav'); window.addEventListener('scroll', () => nav.classList.toggle('scrolled', window.scrollY > 10), { passive: true });
   applyLang();
 })();
+
+// sections glide in as you scroll (skipped when the device asks for less motion)
+(function () {
+  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const go = () => {
+    const els = [...document.querySelectorAll('main section, body > section, .sec')].filter((el) => el.getBoundingClientRect().top > innerHeight * 0.9);
+    const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('rv-in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
+    els.forEach((el) => { el.classList.add('rv-wait'); io.observe(el); });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+})();

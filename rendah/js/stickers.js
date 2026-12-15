@@ -48,8 +48,29 @@
     ['orangutan', '🦧', '📚', 4, 'Orang Utan Ulat Buku', 'Bookworm Orangutan', 'Hutan Borneo, otak pun hebat.', 'From Borneo, with a big brain.'],
     ['penyu', '🐢', '🚀', 4, 'Penyu Roket', 'Rocket Turtle', 'Perlahan tapi tak pernah salah.', 'Slow but never wrong.'],
     ['kenyalang', '🦤', '🏅', 4, 'Burung Kenyalang Emas', 'Golden Hornbill', 'Lencana emas untuk si pintar.', 'A gold medal for a bright mind.'],
+    // 20 more (Dec 2026): Malaysian & sea animals
+    ['kerbau', '🐃', '🌾', 1, 'Kerbau Kira Petak', 'Paddy Buffalo', 'Sawah 10 petak × 10 = 100 petak!', '10 rows of paddy × 10 = 100 plots!'],
+    ['cicak', '🦎', '⏱️', 1, 'Cicak Pantas', 'Speedy Gecko', 'Cak cak! 60 saat = 1 minit.', 'Chik chik! 60 seconds = 1 minute.'],
+    ['merpati', '🕊️', '✉️', 1, 'Merpati Pos', 'Postal Pigeon', 'Hantar jawapan ke kotak yang betul.', 'Delivering answers to the right box.'],
+    ['ikanbadut', '🐠', '⬆️', 1, 'Ikan Badut Bundar', 'Round-up Clownfish', '4.6? Bundarkan jadi 5!', '4.6? Round it up to 5!'],
+    ['semut', '🐜', '🔟', 1, 'Semut Kumpul Sepuluh', 'Grouping Ant', 'Kumpul 10-10, senang kira.', 'Group in tens, easy to count.'],
+    ['cengkerik', '🦗', '🎵', 1, 'Cengkerik Irama', 'Rhythm Cricket', 'Krik-krik-krik: pola 3!', 'Chirp-chirp-chirp: a pattern of 3!'],
+    ['kuda', '🐎', '🏁', 1, 'Kuda Laju', 'Speedy Horse', 'Laju = jarak ÷ masa. Yeehaa!', 'Speed = distance ÷ time. Yeehaa!'],
+    ['biribiri', '🐑', '☁️', 1, 'Biri-biri Kira', 'Counting Sheep', 'Kira sampai 100 sebelum tidur.', 'Count to 100 before bed.'],
+    ['ularsawa', '🐍', '📏', 2, 'Ular Sawa Panjang', 'Long Python', 'Panjang saya 6 m = 600 cm!', 'I am 6 m = 600 cm long!'],
+    ['udanggalah', '🦞', '➗', 2, 'Udang Galah Bahagi', 'Dividing Prawn', 'Sepit saya bahagi sama rata.', 'My claws share things equally.'],
+    ['sotongdakwat', '🦑', '✒️', 2, 'Sotong Dakwat', 'Inky Squid', 'Tulis jalan kerja dengan dakwat!', 'Show your working in ink!'],
+    ['buntal', '🐡', '✖️2', 2, 'Buntal Ganda Dua', 'Doubling Puffer', 'Bila takut, saya jadi 2 kali ganda!', 'When scared, I double in size!'],
+    ['angsa', '🦢', '2️⃣', 2, 'Angsa Nombor Dua', 'Number-Two Swan', 'Leher saya macam nombor 2.', 'My neck looks like a number 2.'],
+    ['anjinglaut', '🦭', '⚽', 2, 'Anjing Laut Imbang', 'Balancing Seal', 'Imbang bola, imbang persamaan.', 'Balance the ball, balance the equation.'],
+    ['helang', '🦅', '🔭', 3, 'Helang Pandangan Atas', 'Eagle-Eye', 'Saya nampak pelan dari atas!', 'I see the plan view from above!'],
+    ['kongkang', '🦥', '🌙', 3, 'Kongkang Teliti', 'Careful Loris', 'Perlahan, teliti, tepat.', 'Slow, careful, correct.'],
+    ['memerang', '🦦', '🪨', 3, 'Memerang Timbang Batu', 'Stone-Weighing Otter', '4 batu × 250 g = 1 kg.', 'Four 250 g stones = 1 kg.'],
+    ['oborobor', '🪼', '💡', 3, 'Obor-obor Bercahaya', 'Glowing Jellyfish', 'Terang macam idea KBAT!', 'Bright like a HOTS idea!'],
+    ['harimaubintang', '🐆', '🌟', 4, 'Harimau Dahan', 'Clouded Leopard', 'Senyap mencari, pantas mengira.', 'Silent searching, lightning counting.'],
+    ['badaksumbu', '🦏', '🛡️', 4, 'Badak Sumbu Sumatera', 'Sumatran Rhino', 'Jarang macam nombor perdana gergasi!', 'As rare as a giant prime number!'],
   ];
-  const SOUND = {"kucing": "meow", "ayam": "cluck", "katak": "ribbit", "kambing": "baa", "monyet": "squeak", "siput": "boing", "itik": "quack", "lembu": "moo", "anjing": "woof", "ketam": "chomp", "gajah": "trumpet", "panda": "grunt", "penguin": "honk", "burunghantu": "hoot", "musang": "squeak", "beruang": "growl", "koala": "snore", "singa": "roar", "zirafah": "boing", "kudabelang": "honk", "badakair": "grunt", "unta": "grunt", "kanggaru": "boing", "arnab": "squeak", "tupai": "kaching", "landak": "squeak", "kelawar": "chirp", "sotong": "bubble", "jerung": "chomp", "paus": "splash", "lumbalumba": "chirp", "flamingo": "honk", "merak": "fanfare", "kakaktua": "chirp", "lebah": "buzz", "kumbang": "buzz", "ramarama": "chirp", "buaya": "chomp", "ikan": "bubble", "kancil": "squeak", "harimau": "roar", "orangutan": "trumpet", "penyu": "bubble", "kenyalang": "fanfare"};
+  const SOUND = {"kerbau": "moo", "cicak": "chirp", "merpati": "coo", "ikanbadut": "bubble", "semut": "squeak", "cengkerik": "chirp", "kuda": "neigh", "biribiri": "baa", "ularsawa": "hiss", "udanggalah": "chomp", "sotongdakwat": "bubble", "buntal": "boing", "angsa": "honk", "anjinglaut": "woof", "helang": "screech", "kongkang": "snore", "memerang": "squeak", "oborobor": "bubble", "harimaubintang": "growl", "badaksumbu": "grunt", "kucing": "meow", "ayam": "cluck", "katak": "ribbit", "kambing": "baa", "monyet": "squeak", "siput": "boing", "itik": "quack", "lembu": "moo", "anjing": "woof", "ketam": "chomp", "gajah": "trumpet", "panda": "grunt", "penguin": "honk", "burunghantu": "hoot", "musang": "squeak", "beruang": "growl", "koala": "snore", "singa": "roar", "zirafah": "boing", "kudabelang": "honk", "badakair": "grunt", "unta": "grunt", "kanggaru": "boing", "arnab": "squeak", "tupai": "kaching", "landak": "squeak", "kelawar": "chirp", "sotong": "bubble", "jerung": "chomp", "paus": "splash", "lumbalumba": "chirp", "flamingo": "honk", "merak": "fanfare", "kakaktua": "chirp", "lebah": "buzz", "kumbang": "buzz", "ramarama": "chirp", "buaya": "chomp", "ikan": "bubble", "kancil": "squeak", "harimau": "roar", "orangutan": "trumpet", "penyu": "bubble", "kenyalang": "fanfare"};
   const RARITY = { 1: ['Biasa', 'Common', '#8bc34a'], 2: ['Jarang', 'Rare', '#4c9aff'], 3: ['Epik', 'Epic', '#a259ff'], 4: ['Legenda', 'Legendary', '#ffb300'] };
   const list = RAW.map(([id, a, x, r, nm, ne, jm, je]) => ({ id, a, x, r, snd: SOUND[id] || 'boing', get name() { return L(nm, ne); }, get joke() { return L(jm, je); } }));
   const byId = Object.fromEntries(list.map((s) => [s.id, s]));
@@ -64,15 +85,24 @@
     return pool[Math.floor(Math.random() * pool.length)];
   }
 
+  // ---- growth: the same sticker again feeds the animal. Baby (Common) → Young (Rare) → Adult (Epic) → Legendary.
+  // Rarer finds need fewer copies to grow.
+  const NEED = { 1: [1, 3, 6, 10], 2: [1, 3, 5, 8], 3: [1, 2, 4, 6], 4: [1, 2, 3, 5] };
+  const STAGE = [['Bayi', 'Baby', '🍼'], ['Remaja', 'Young', '🌱'], ['Dewasa', 'Adult', '💪'], ['Legenda', 'Legendary', '👑']];
+  const BABY = { ayam: '🐣', ramarama: '🐛', kumbang: '🐛' };
+  const stageOf = (s, n) => { const t = NEED[s.r] || NEED[1]; let k = 0; t.forEach((need, i) => { if (n >= need) k = i; }); return k; };
+  const nextNeed = (s, n) => { const t = NEED[s.r] || NEED[1], k = stageOf(s, n); return k >= 3 ? 0 : t[k + 1]; };
   function html(s, { locked = false, count = 0, big = false } = {}) {
-    const [rm, re, col] = RARITY[s.r];
-    if (locked) return `<div class="stk locked" style="--rc:${col};--tilt:${tilt(s.id)}deg"><div class="stk-art"><span class="stk-a">${s.a}</span></div><div class="stk-n">???</div><div class="stk-r">${L(rm, re)}</div></div>`;
-    return `<div class="stk ${big ? 'big' : ''} r${s.r}" data-act="stksnd" data-id="${s.id}" role="button" title="🔊" style="--rc:${col};--tilt:${tilt(s.id)}deg">
-      ${count > 1 ? `<span class="stk-c">×${count}</span>` : ''}
-      <div class="stk-art"><span class="stk-a">${s.a}</span><span class="stk-x">${s.x}</span></div>
-      <div class="stk-n">${s.name}</div><div class="stk-j">“${s.joke}”</div><div class="stk-r">${'★'.repeat(s.r)} ${L(rm, re)}</div></div>`;
+    if (locked) { const col = RARITY[s.r][2]; return `<div class="stk locked" style="--rc:${col};--tilt:${tilt(s.id)}deg"><div class="stk-art"><span class="stk-a">${s.a}</span><span class="stk-egg">🥚</span></div><div class="stk-n">???</div><div class="stk-f">${L('Peluang jumpa', 'Find chance')}: ${'💎'.repeat(s.r)}${'·'.repeat(4 - s.r)}</div><div class="stk-f">${L('Belum menetas', 'Not hatched yet')}</div></div>`; }
+    const n = Math.max(1, count), k = stageOf(s, n), [sm, se, si] = STAGE[k], [rm, re, col] = RARITY[k + 1], nx = nextNeed(s, n);
+    const face = k === 0 && BABY[s.id] ? BABY[s.id] : s.a, prev = k ? (NEED[s.r] || NEED[1])[k] : 0;
+    const bar = nx ? `<div class="stk-grow" title="${L('Dapat pelekat sama untuk membesar', 'Get the same sticker to grow')}"><i style="width:${Math.round(((n - prev) / (nx - prev)) * 100)}%"></i><span>${n}/${nx} → ${STAGE[k + 1][2]} ${L(STAGE[k + 1][0], STAGE[k + 1][1])}</span></div>` : `<div class="stk-grow max"><i style="width:100%"></i><span>👑 ${L('Tahap maksimum!', 'Fully grown!')}</span></div>`;
+    return `<div class="stk ${big ? 'big' : ''} g${k} r${k + 1}" data-act="stksnd" data-id="${s.id}" data-n="${n}" role="button" title="🔊" style="--rc:${col};--tilt:${tilt(s.id)}deg">
+      <span class="stk-stage">${si} ${L(sm, se)}</span>${count > 1 ? `<span class="stk-c">×${count}</span>` : ''}
+      <div class="stk-art">${k === 3 ? '<i class="stk-aura"></i><i class="stk-sp"></i><i class="stk-sp"></i><i class="stk-sp"></i>' : ''}<span class="stk-a">${face}</span>${k === 0 ? '<span class="stk-x baby">🍼</span>' : `<span class="stk-x">${s.x}</span>`}${k === 3 ? '<span class="stk-crown">👑</span>' : ''}</div>
+      <div class="stk-n">${s.name}</div><div class="stk-j">“${s.joke}”</div><div class="stk-r">${'★'.repeat(k + 1)} ${L(rm, re)}</div>${bar}</div>`;
   }
 
-  const sound = (id) => { const s = byId[id]; if (s && window.SFX) SFX.animal(s.snd); };
-  window.STICKERS = { list, byId, pick, html, RARITY, sound };
+  const sound = (id, n) => { const s = byId[id]; if (s && window.SFX) SFX.animal(s.snd, stageOf(s, Math.max(1, +n || 1))); };
+  window.STICKERS = { list, byId, pick, html, RARITY, sound, STAGE, NEED, stageOf, nextNeed };
 })();

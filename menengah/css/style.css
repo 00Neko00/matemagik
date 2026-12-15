@@ -1097,3 +1097,12 @@ input,select,textarea{max-width:100%}
 
 .bg-notrec{margin-top:12px}.bg-notrec summary{cursor:pointer;font-weight:800}
 .lv-nr{font-style:normal;font-size:.62em;background:#e5384f;color:#fff;border-radius:6px;padding:2px 6px;margin-left:6px;vertical-align:middle;letter-spacing:0}
+
+/* ===== smooth transitions between pages (and between the website and the apps) ===== */
+@view-transition{navigation:auto}
+::view-transition-old(root){animation:vtOut .18s ease-in both}
+::view-transition-new(root){animation:vtIn .32s cubic-bezier(.2,.8,.2,1) both}
+@keyframes vtOut{to{opacity:0;transform:translateY(-6px)}}
+@keyframes vtIn{from{opacity:0;transform:translateY(10px)}}
+#app.pg-in>*{animation:vtIn .3s cubic-bezier(.2,.8,.2,1) both}
+@media (prefers-reduced-motion:reduce){::view-transition-old(root),::view-transition-new(root),#app.pg-in>*{animation:none}}

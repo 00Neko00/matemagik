@@ -590,7 +590,7 @@
       if (a === 'ans') return await send(+b.dataset.c, '');
       if (a === 'pick') { p.pick = +b.dataset.c; draw(); return; }
       if (a === 'target') return await send(p.pick, b.dataset.id);
-      if (a === 'flip') { p.flip = !p.flip; draw(); return; }
+      if (a === 'flip') { p.flip = !p.flip; p.flashAt = p.flip ? Date.now() : 0; try { navigator.vibrate && navigator.vibrate(p.flip ? [30, 40, 60] : 20); } catch (x) { /* */ } draw(); return; }
       if (a.startsWith('bg') && window.BG) return await window.BG.click(a, b, e);
       if (a === 'nick') { const i = document.querySelector('#lvJoin input[name=name]'); if (i) { i.value = randomNick(); i.focus(); } return; }
       if (a === 'forget') { stopAll(LV.p); LV.p = null; try { localStorage.removeItem('mm_lv_pin'); } catch (x) { /* */ } return; }

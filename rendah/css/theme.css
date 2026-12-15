@@ -1073,3 +1073,26 @@ button.bg-dchip{cursor:pointer;font:inherit;font-weight:700;transition:transform
 .bg-ring .dial{stroke:#8e0d1f;stroke-width:1.2;opacity:.6}
 .bg-stamp{top:auto;bottom:auto;top:58px;right:6px}
 .bg-gcard .bg-stamp{top:54px;right:4px}
+/* ===== card back (sleeve): living gold ===== */
+.bg-back.legend{overflow:hidden;animation:bgBackGlow 3.6s ease-in-out infinite}
+@keyframes bgBackGlow{0%,100%{box-shadow:0 0 0 3px #d4af37,0 0 0 5px #6b4f0f,0 0 22px rgba(212,175,55,.35),0 18px 40px rgba(0,0,0,.7)}50%{box-shadow:0 0 0 3px #ffd75e,0 0 0 5px #8a6512,0 0 46px rgba(255,205,90,.65),0 18px 40px rgba(0,0,0,.7)}}
+.bg-bborder{position:absolute;inset:0;z-index:4;pointer-events:none;border-radius:inherit;padding:3px;background:conic-gradient(from var(--ang,0deg),transparent 0 18%,#fff6c8 24%,#ffd34d 28%,transparent 36% 64%,#fff6c8 72%,#ffd34d 76%,transparent 84%);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);animation:bgSpinB 3.5s linear infinite;filter:drop-shadow(0 0 6px #ffd34d)}
+.bg-back.mat .bg-bborder{background:conic-gradient(from var(--ang,0deg),transparent 0 20%,#f6e7c1 26%,#c9a45c 30%,transparent 38% 62%,#d4213d 70%,#8e0d1f 74%,transparent 82%);animation-duration:6s}
+.bg-dust{position:absolute;z-index:2;bottom:-6px;width:3px;height:3px;border-radius:50%;background:#ffe9a8;box-shadow:0 0 6px #ffd34d,0 0 12px rgba(255,211,77,.6);opacity:0;pointer-events:none;animation:bgDust 6s linear infinite}
+.bg-dust:nth-of-type(3){left:12%;animation-delay:.3s}.bg-dust:nth-of-type(4){left:26%;animation-delay:2.1s;width:2px;height:2px}.bg-dust:nth-of-type(5){left:40%;animation-delay:4s}.bg-dust:nth-of-type(6){left:54%;animation-delay:1.2s;width:4px;height:4px}.bg-dust:nth-of-type(7){left:66%;animation-delay:3.3s}.bg-dust:nth-of-type(8){left:78%;animation-delay:.8s;width:2px;height:2px}.bg-dust:nth-of-type(9){left:88%;animation-delay:5s}.bg-dust:nth-of-type(10){left:47%;animation-delay:2.7s}
+@keyframes bgDust{0%{transform:translate(0,0);opacity:0}12%{opacity:1}60%{transform:translate(14px,-260px)}100%{transform:translate(-8px,-460px);opacity:0}}
+.bg-back.mat .bg-dust{background:#e8e0d0;box-shadow:0 0 4px rgba(255,255,255,.5);animation-duration:9s}
+.bg-emb{position:relative;display:grid;place-items:center;width:62%;aspect-ratio:1}
+.bg-emb .bg-moon{width:90%!important;position:relative;z-index:1}
+.bg-emb .bg-moon::after{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 50% 46%,rgba(255,215,120,.55),transparent 32%);animation:bgKeyGlow 2.4s ease-in-out infinite;pointer-events:none}
+@keyframes bgKeyGlow{0%,100%{opacity:.35}50%{opacity:1}}
+.bg-back.mat .bg-emb{width:44%}
+.bg-orbit{position:absolute;inset:-6%;border-radius:50%;z-index:2;pointer-events:none;background:conic-gradient(from 0deg,transparent 0 70%,rgba(255,230,160,.0) 70%,rgba(255,236,170,.95) 98%,transparent 100%);-webkit-mask:radial-gradient(circle,transparent 62%,#000 63% 67%,transparent 68%);mask:radial-gradient(circle,transparent 62%,#000 63% 67%,transparent 68%);animation:bgRot 2.8s linear infinite}
+.bg-orbit::after{content:"";position:absolute;top:3%;left:50%;width:7px;height:7px;margin-left:-3.5px;border-radius:50%;background:#fff6c8;box-shadow:0 0 10px #ffd34d,0 0 20px #ffd34d}
+.bg-back.mat .bg-orbit{background:conic-gradient(from 0deg,transparent 0 70%,rgba(212,33,61,.95) 98%,transparent 100%);animation-duration:4s}
+/* light burst when the card turns over */
+.bg-card{position:relative}
+.bg-flash{position:absolute;inset:-10%;z-index:5;pointer-events:none;border-radius:50%;background:radial-gradient(circle,rgba(255,240,190,.85),rgba(255,200,90,.35) 35%,transparent 65%);animation:bgFlash .9s ease-out both}
+@keyframes bgFlash{0%{transform:scale(.3);opacity:0}25%{opacity:1}100%{transform:scale(1.4);opacity:0}}
+@media (prefers-reduced-motion:reduce){.bg-bborder,.bg-dust,.bg-orbit,.bg-emb .bg-moon::after,.bg-back.legend,.bg-flash{animation:none!important}.bg-dust{display:none}}
+.bg-emb .bg-moon{margin:0!important}

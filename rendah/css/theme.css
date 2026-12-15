@@ -1183,74 +1183,74 @@ html.lite .av.fr::before,html.lite .av.fr::after,html.lite .av.fr{animation:none
 .bg-emb .bg-moon{margin:0!important}
 /* ===== live element frames (particle layer .fx inside the avatar) ===== */
 .av.fr::before{content:none!important}
-.fx{position:absolute;inset:-16%;z-index:3;pointer-events:none;border-radius:50%}
-.fx b,.fx u,.fx s{position:absolute;left:50%;top:50%;display:block;text-decoration:none}
-.fx b::before,.fx u::before{content:"";position:absolute;inset:0}
+.fx{display:block;position:absolute;inset:-16%;z-index:3;pointer-events:none;border-radius:50%}
+.fx x-a,.fx x-b,.fx x-c{position:absolute;left:50%;top:50%;display:block;text-decoration:none}
+.fx x-a::before,.fx x-b::before{content:"";position:absolute;inset:0}
 /* 🔥 fire: a ring of flickering flame tongues, an ember glow and rising sparks */
 .fx-fire::before{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,transparent 56%,rgba(120,10,0,.55) 60%,rgba(255,80,0,.75) 63%,rgba(255,170,0,.5) 66%,rgba(255,60,0,.18) 72%,transparent 78%);animation:fxGlow 1.6s ease-in-out infinite alternate}
 @keyframes fxGlow{from{opacity:.75;transform:scale(.99)}to{opacity:1;transform:scale(1.02)}}
-.fx-fire b{width:15%;height:30%;margin:-15% 0 0 -7.5%;transform:rotate(var(--a)) translateY(-152%) scale(var(--s))}
-.fx-fire b::before{border-radius:50% 50% 42% 42%/72% 72% 28% 28%;background:radial-gradient(ellipse 55% 70% at 50% 78%,#fffbe3 0 10%,#ffe066 22%,#ffa000 40%,#ff4d00 58%,rgba(220,20,0,.55) 70%,transparent 76%);transform-origin:50% 92%;animation:fxFlick .7s ease-in-out var(--d) infinite alternate}
-.fx-fire b.in{width:11%;height:20%;margin:-10% 0 0 -5.5%;transform:rotate(var(--a)) translateY(-206%) scale(var(--s))}
-.fx-fire b.in::before{background:radial-gradient(ellipse 55% 70% at 50% 80%,#fff 0 12%,#fff1a8 26%,#ffc400 46%,#ff7a00 64%,transparent 76%);animation-duration:.5s}
+.fx-fire x-a{width:15%;height:30%;margin:-15% 0 0 -7.5%;transform:rotate(var(--a)) translateY(-152%) scale(var(--s))}
+.fx-fire x-a::before{border-radius:50% 50% 42% 42%/72% 72% 28% 28%;background:radial-gradient(ellipse 55% 70% at 50% 78%,#fffbe3 0 10%,#ffe066 22%,#ffa000 40%,#ff4d00 58%,rgba(220,20,0,.55) 70%,transparent 76%);transform-origin:50% 92%;animation:fxFlick .7s ease-in-out var(--d) infinite alternate}
+.fx-fire x-a.in{width:11%;height:20%;margin:-10% 0 0 -5.5%;transform:rotate(var(--a)) translateY(-206%) scale(var(--s))}
+.fx-fire x-a.in::before{background:radial-gradient(ellipse 55% 70% at 50% 80%,#fff 0 12%,#fff1a8 26%,#ffc400 46%,#ff7a00 64%,transparent 76%);animation-duration:.5s}
 @keyframes fxFlick{0%{transform:scale(.72,.62) skewX(7deg);opacity:.7}35%{transform:scale(1.05,1.05) skewX(-4deg);opacity:1}70%{transform:scale(.88,1.28) skewX(5deg);opacity:.9}100%{transform:scale(.95,.82) skewX(-8deg);opacity:.8}}
-.fx-fire u{width:3.4%;height:3.4%;margin:-1.7% 0 0 -1.7%;transform:rotate(var(--a))}
-.fx-fire u::before{border-radius:50%;background:#ffe9a0;box-shadow:0 0 4px 1px #ff9100;animation:fxEmber 2.4s linear var(--d) infinite}
+.fx-fire x-b{width:3.4%;height:3.4%;margin:-1.7% 0 0 -1.7%;transform:rotate(var(--a))}
+.fx-fire x-b::before{border-radius:50%;background:#ffe9a0;box-shadow:0 0 4px 1px #ff9100;animation:fxEmber 2.4s linear var(--d) infinite}
 @keyframes fxEmber{0%{transform:translateY(-1250%) scale(1);opacity:0}15%{opacity:1}100%{transform:translateY(-1750%) translateX(120%) scale(.2);opacity:0}}
 /* 💧 water: two flowing wave rings and bubbles drifting off */
-.fx-water s{inset:4%;left:4%;top:4%;width:auto;height:auto;border-radius:50%;background:conic-gradient(from 0deg,transparent,rgba(0,160,255,.75),rgba(160,240,255,.9),transparent 40%,rgba(0,120,255,.6),rgba(190,250,255,.85),transparent 80%);-webkit-mask:radial-gradient(circle,transparent 58%,#000 61% 67%,transparent 70%);mask:radial-gradient(circle,transparent 58%,#000 61% 67%,transparent 70%);animation:frspin 3s linear infinite}
-.fx-water s.w2{inset:1%;left:1%;top:1%;opacity:.7;animation:frspin 5s linear infinite reverse}
-.fx-water b{width:7%;height:7%;margin:-3.5% 0 0 -3.5%;transform:rotate(var(--a)) translateY(-620%) scale(var(--s))}
-.fx-water b::before{border-radius:50%;background:radial-gradient(circle at 32% 30%,#fff 0 18%,rgba(190,240,255,.55) 30%,rgba(0,150,255,.25) 62%,rgba(0,120,255,.65) 70%,transparent 74%);animation:fxBubble 3s ease-in var(--d) infinite}
+.fx-water x-c{inset:4%;left:4%;top:4%;width:auto;height:auto;border-radius:50%;background:conic-gradient(from 0deg,transparent,rgba(0,160,255,.75),rgba(160,240,255,.9),transparent 40%,rgba(0,120,255,.6),rgba(190,250,255,.85),transparent 80%);-webkit-mask:radial-gradient(circle,transparent 58%,#000 61% 67%,transparent 70%);mask:radial-gradient(circle,transparent 58%,#000 61% 67%,transparent 70%);animation:frspin 3s linear infinite}
+.fx-water x-c.w2{inset:1%;left:1%;top:1%;opacity:.7;animation:frspin 5s linear infinite reverse}
+.fx-water x-a{width:7%;height:7%;margin:-3.5% 0 0 -3.5%;transform:rotate(var(--a)) translateY(-620%) scale(var(--s))}
+.fx-water x-a::before{border-radius:50%;background:radial-gradient(circle at 32% 30%,#fff 0 18%,rgba(190,240,255,.55) 30%,rgba(0,150,255,.25) 62%,rgba(0,120,255,.65) 70%,transparent 74%);animation:fxBubble 3s ease-in var(--d) infinite}
 @keyframes fxBubble{0%{transform:translateY(80%) scale(.3);opacity:0}20%{opacity:1}80%{opacity:.9}100%{transform:translateY(-260%) translateX(40%) scale(1.1);opacity:0}}
 /* ⚡ lightning: crackling ring, bolts striking at random, sparks */
-.fx-zap s{inset:6%;left:6%;top:6%;width:auto;height:auto;border-radius:50%;border:2px dashed rgba(255,250,200,.9);box-shadow:0 0 8px 2px rgba(80,220,255,.7),inset 0 0 8px 1px rgba(255,240,120,.6);animation:frspin 1.2s linear infinite,fxCrackle .25s steps(2) infinite}
+.fx-zap x-c{inset:6%;left:6%;top:6%;width:auto;height:auto;border-radius:50%;border:2px dashed rgba(255,250,200,.9);box-shadow:0 0 8px 2px rgba(80,220,255,.7),inset 0 0 8px 1px rgba(255,240,120,.6);animation:frspin 1.2s linear infinite,fxCrackle .25s steps(2) infinite}
 @keyframes fxCrackle{50%{opacity:.45}}
-.fx-zap b{width:9%;height:24%;margin:-12% 0 0 -4.5%;transform:rotate(var(--a)) translateY(-172%)}
-.fx-zap b::before{background:linear-gradient(180deg,#fff,#fff7a0 40%,#5fe1ff);clip-path:polygon(55% 0,20% 52%,46% 52%,28% 100%,82% 40%,54% 40%,72% 0);filter:drop-shadow(0 0 3px #7fe9ff);opacity:0;animation:fxStrike 2.6s steps(1) var(--d) infinite}
+.fx-zap x-a{width:9%;height:24%;margin:-12% 0 0 -4.5%;transform:rotate(var(--a)) translateY(-172%)}
+.fx-zap x-a::before{background:linear-gradient(180deg,#fff,#fff7a0 40%,#5fe1ff);clip-path:polygon(55% 0,20% 52%,46% 52%,28% 100%,82% 40%,54% 40%,72% 0);filter:drop-shadow(0 0 3px #7fe9ff);opacity:0;animation:fxStrike 2.6s steps(1) var(--d) infinite}
 @keyframes fxStrike{0%{opacity:1;transform:scale(1)}6%{opacity:.2}9%{opacity:1;transform:scale(1.1,1.05)}14%{opacity:0}100%{opacity:0}}
-.fx-zap u{width:2.6%;height:2.6%;margin:-1.3% 0 0 -1.3%;transform:rotate(var(--a)) translateY(-1700%)}
-.fx-zap u::before{border-radius:50%;background:#fff;box-shadow:0 0 5px 2px #6fe3ff;animation:fxCrackle .3s steps(2) var(--d) infinite}
+.fx-zap x-b{width:2.6%;height:2.6%;margin:-1.3% 0 0 -1.3%;transform:rotate(var(--a)) translateY(-1700%)}
+.fx-zap x-b::before{border-radius:50%;background:#fff;box-shadow:0 0 5px 2px #6fe3ff;animation:fxCrackle .3s steps(2) var(--d) infinite}
 /* 🍃 leaf: leaves circling and fluttering in the breeze */
 .fx-leaf{animation:frspin 16s linear infinite}
-.fx-leaf b{width:12%;height:12%;margin:-6% 0 0 -6%;transform:rotate(var(--a)) translateY(-360%) scale(var(--s))}
-.fx-leaf b::before{border-radius:0 100% 0 100%;background:linear-gradient(135deg,#c9f27a,#4cbf4f 55%,#2b8a3e);box-shadow:inset -1px -1px 0 rgba(0,0,0,.15);animation:fxFlutter 2.2s ease-in-out var(--d) infinite alternate}
-.fx-leaf b::after{content:"";position:absolute;left:12%;top:12%;width:76%;height:2px;background:rgba(255,255,255,.55);transform-origin:0 0;transform:rotate(45deg)}
+.fx-leaf x-a{width:12%;height:12%;margin:-6% 0 0 -6%;transform:rotate(var(--a)) translateY(-360%) scale(var(--s))}
+.fx-leaf x-a::before{border-radius:0 100% 0 100%;background:linear-gradient(135deg,#c9f27a,#4cbf4f 55%,#2b8a3e);box-shadow:inset -1px -1px 0 rgba(0,0,0,.15);animation:fxFlutter 2.2s ease-in-out var(--d) infinite alternate}
+.fx-leaf x-a::after{content:"";position:absolute;left:12%;top:12%;width:76%;height:2px;background:rgba(255,255,255,.55);transform-origin:0 0;transform:rotate(45deg)}
 @keyframes fxFlutter{0%{transform:rotate(-25deg) scale(.9) translateY(10%)}100%{transform:rotate(35deg) scale(1.05) translateY(-20%)}}
 /* 🌌 cosmic: nebula ring, twinkling stars, two comets in orbit */
-.fx-cosmic s{inset:2%;left:2%;top:2%;width:auto;height:auto;border-radius:50%;background:conic-gradient(#7c5cff,#ff5dd8,#ffd34d,#38d9ff,#a6ff7e,#7c5cff);-webkit-mask:radial-gradient(circle,transparent 57%,#000 62% 66%,transparent 72%);mask:radial-gradient(circle,transparent 57%,#000 62% 66%,transparent 72%);opacity:.85;animation:frspin 6s linear infinite}
-.fx-cosmic b{width:6%;height:6%;margin:-3% 0 0 -3%;transform:rotate(var(--a)) translateY(calc(var(--r) * -6.6)) scale(var(--s))}
-.fx-cosmic b::before{background:#fff;clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%);animation:fxTwinkle 2.2s ease-in-out var(--d) infinite}
+.fx-cosmic x-c{inset:2%;left:2%;top:2%;width:auto;height:auto;border-radius:50%;background:conic-gradient(#7c5cff,#ff5dd8,#ffd34d,#38d9ff,#a6ff7e,#7c5cff);-webkit-mask:radial-gradient(circle,transparent 57%,#000 62% 66%,transparent 72%);mask:radial-gradient(circle,transparent 57%,#000 62% 66%,transparent 72%);opacity:.85;animation:frspin 6s linear infinite}
+.fx-cosmic x-a{width:6%;height:6%;margin:-3% 0 0 -3%;transform:rotate(var(--a)) translateY(calc(var(--r) * -6.6)) scale(var(--s))}
+.fx-cosmic x-a::before{background:#fff;clip-path:polygon(50% 0,61% 39%,100% 50%,61% 61%,50% 100%,39% 61%,0 50%,39% 39%);animation:fxTwinkle 2.2s ease-in-out var(--d) infinite}
 @keyframes fxTwinkle{0%,100%{transform:scale(.2) rotate(0);opacity:.2}50%{transform:scale(1.25) rotate(45deg);opacity:1}}
-.fx-cosmic u{inset:0;left:0;top:0;width:100%;height:100%;animation:frspin 3.4s linear infinite}
-.fx-cosmic u.c2{animation-duration:5.2s;animation-direction:reverse}
-.fx-cosmic u::before{inset:auto;left:50%;top:6%;width:7%;height:7%;margin-left:-3.5%;border-radius:50%;background:#fff;box-shadow:0 0 6px 3px #ffd34d,-10px 2px 10px 2px rgba(255,93,216,.55),-20px 5px 12px 1px rgba(124,92,255,.35)}
-.fx-cosmic u.c2::before{top:auto;bottom:4%;box-shadow:0 0 6px 3px #38d9ff,10px -2px 10px 2px rgba(166,255,126,.5)}
+.fx-cosmic x-b{inset:0;left:0;top:0;width:100%;height:100%;animation:frspin 3.4s linear infinite}
+.fx-cosmic x-b.c2{animation-duration:5.2s;animation-direction:reverse}
+.fx-cosmic x-b::before{inset:auto;left:50%;top:6%;width:7%;height:7%;margin-left:-3.5%;border-radius:50%;background:#fff;box-shadow:0 0 6px 3px #ffd34d,-10px 2px 10px 2px rgba(255,93,216,.55),-20px 5px 12px 1px rgba(124,92,255,.35)}
+.fx-cosmic x-b.c2::before{top:auto;bottom:4%;box-shadow:0 0 6px 3px #38d9ff,10px -2px 10px 2px rgba(166,255,126,.5)}
 html.lite .fx,html.lite .fx *,html.lite .fx *::before{animation:none!important}
 @media (prefers-reduced-motion:reduce){.fx,.fx *,.fx *::before{animation:none!important}}
 /* fire v2: swirling band + uneven leaning tongues (like a real ring of fire) */
-.fx u{background:none!important;padding:0!important;border:0!important}
-.fx-fire s{inset:3%;left:3%;top:3%;width:auto;height:auto;border-radius:50%;background:conic-gradient(from 0deg,#ff3d00,#ffb300 8%,#ff6d00 15%,#7a0b00 22%,#ff8f00 30%,#ffd54f 36%,#ff3d00 44%,#8a1200 52%,#ff9800 60%,#ffe082 66%,#ff5722 74%,#7a0b00 82%,#ffab00 90%,#ff3d00);-webkit-mask:radial-gradient(circle,transparent 56%,#000 60% 66%,transparent 71%);mask:radial-gradient(circle,transparent 56%,#000 60% 66%,transparent 71%);animation:frspin 2.6s linear infinite}
-.fx-fire s.f2{inset:-1%;left:-1%;top:-1%;opacity:.6;animation:frspin 4.2s linear infinite reverse;-webkit-mask:radial-gradient(circle,transparent 60%,#000 64% 68%,transparent 74%);mask:radial-gradient(circle,transparent 60%,#000 64% 68%,transparent 74%)}
-.fx-fire b{width:10%;height:30%;margin:-15% 0 0 -5%;transform:rotate(var(--a)) translateY(-150%) rotate(var(--t)) scale(var(--s))}
-.fx-fire b::before{border-radius:50% 50% 50% 50%/80% 80% 20% 20%;background:radial-gradient(ellipse 50% 62% at 50% 82%,#fffbe3 0 8%,#ffe066 20%,#ffa000 36%,#ff4d00 52%,rgba(200,20,0,.5) 66%,transparent 74%);animation:fxFlick var(--u) ease-in-out var(--d) infinite alternate}
-.fx-fire b.in{width:8%;height:19%;margin:-9.5% 0 0 -4%;transform:rotate(var(--a)) translateY(-215%) rotate(var(--t)) scale(var(--s))}
+.fx x-b{background:none!important;padding:0!important;border:0!important}
+.fx-fire x-c{inset:3%;left:3%;top:3%;width:auto;height:auto;border-radius:50%;background:conic-gradient(from 0deg,#ff3d00,#ffb300 8%,#ff6d00 15%,#7a0b00 22%,#ff8f00 30%,#ffd54f 36%,#ff3d00 44%,#8a1200 52%,#ff9800 60%,#ffe082 66%,#ff5722 74%,#7a0b00 82%,#ffab00 90%,#ff3d00);-webkit-mask:radial-gradient(circle,transparent 56%,#000 60% 66%,transparent 71%);mask:radial-gradient(circle,transparent 56%,#000 60% 66%,transparent 71%);animation:frspin 2.6s linear infinite}
+.fx-fire x-c.f2{inset:-1%;left:-1%;top:-1%;opacity:.6;animation:frspin 4.2s linear infinite reverse;-webkit-mask:radial-gradient(circle,transparent 60%,#000 64% 68%,transparent 74%);mask:radial-gradient(circle,transparent 60%,#000 64% 68%,transparent 74%)}
+.fx-fire x-a{width:10%;height:30%;margin:-15% 0 0 -5%;transform:rotate(var(--a)) translateY(-150%) rotate(var(--t)) scale(var(--s))}
+.fx-fire x-a::before{border-radius:50% 50% 50% 50%/80% 80% 20% 20%;background:radial-gradient(ellipse 50% 62% at 50% 82%,#fffbe3 0 8%,#ffe066 20%,#ffa000 36%,#ff4d00 52%,rgba(200,20,0,.5) 66%,transparent 74%);animation:fxFlick var(--u) ease-in-out var(--d) infinite alternate}
+.fx-fire x-a.in{width:8%;height:19%;margin:-9.5% 0 0 -4%;transform:rotate(var(--a)) translateY(-215%) rotate(var(--t)) scale(var(--s))}
 @keyframes fxFlick{0%{transform:scale(.7,.55) skewX(9deg);opacity:.65}30%{transform:scale(1.08,1.1) skewX(-6deg);opacity:1}65%{transform:scale(.82,1.35) skewX(7deg) translateY(-6%);opacity:.92}100%{transform:scale(.95,.8) skewX(-10deg);opacity:.78}}
 /* fire v3: soft wispy tongues */
-.fx-fire b{width:16%;height:34%;margin:-17% 0 0 -8%;transform:rotate(var(--a)) translateY(-128%) rotate(var(--t)) scale(var(--s))}
-.fx-fire b::before{border-radius:0;background:radial-gradient(ellipse 46% 58% at 50% 80%,rgba(255,252,225,.95) 0 6%,rgba(255,224,102,.95) 16%,rgba(255,160,0,.85) 30%,rgba(255,77,0,.6) 46%,rgba(200,20,0,.25) 60%,transparent 70%);filter:blur(1px);will-change:transform}
-.fx-fire b.in{width:12%;height:22%;margin:-11% 0 0 -6%;transform:rotate(var(--a)) translateY(-178%) rotate(var(--t)) scale(var(--s))}
-.fx-fire b.in::before{background:radial-gradient(ellipse 46% 58% at 50% 82%,#fff 0 8%,rgba(255,241,168,.95) 20%,rgba(255,196,0,.8) 36%,rgba(255,122,0,.45) 54%,transparent 68%)}
+.fx-fire x-a{width:16%;height:34%;margin:-17% 0 0 -8%;transform:rotate(var(--a)) translateY(-128%) rotate(var(--t)) scale(var(--s))}
+.fx-fire x-a::before{border-radius:0;background:radial-gradient(ellipse 46% 58% at 50% 80%,rgba(255,252,225,.95) 0 6%,rgba(255,224,102,.95) 16%,rgba(255,160,0,.85) 30%,rgba(255,77,0,.6) 46%,rgba(200,20,0,.25) 60%,transparent 70%);filter:blur(1px);will-change:transform}
+.fx-fire x-a.in{width:12%;height:22%;margin:-11% 0 0 -6%;transform:rotate(var(--a)) translateY(-178%) rotate(var(--t)) scale(var(--s))}
+.fx-fire x-a.in::before{background:radial-gradient(ellipse 46% 58% at 50% 82%,#fff 0 8%,rgba(255,241,168,.95) 20%,rgba(255,196,0,.8) 36%,rgba(255,122,0,.45) 54%,transparent 68%)}
 @keyframes fxFlick{0%{transform:scale(.8,.6) skewX(5deg);opacity:.7}30%{transform:scale(1.05,1.08) skewX(-3deg);opacity:1}65%{transform:scale(.9,1.32) skewX(4deg) translateY(-7%);opacity:.9}100%{transform:scale(1,.82) skewX(-5deg);opacity:.8}}
-.fx-fire b{transform:rotate(var(--a)) translateY(-140%) rotate(var(--t)) scale(var(--s))}
-.fx-fire b.in{transform:rotate(var(--a)) translateY(-192%) rotate(var(--t)) scale(var(--s))}
+.fx-fire x-a{transform:rotate(var(--a)) translateY(-140%) rotate(var(--t)) scale(var(--s))}
+.fx-fire x-a.in{transform:rotate(var(--a)) translateY(-192%) rotate(var(--t)) scale(var(--s))}
 
 /* fire v4 (like a fire hoop): thin glowing twisted band + curling flame licks */
 .fx-fire::before{background:radial-gradient(circle,transparent 58%,rgba(255,150,40,.28) 62%,rgba(255,110,0,.12) 68%,transparent 76%);animation:fxGlow 1.4s ease-in-out infinite alternate}
-.fx-fire s{inset:4%;left:4%;top:4%;background:conic-gradient(from 0deg,#ff7a00,#ffd27a 7%,#ff5a00 14%,#ffb347 22%,#ff8a00 30%,#ffe6a8 37%,#ff6a00 45%,#ffbf5a 53%,#ff7a00 61%,#ffdc8a 68%,#ff5500 76%,#ffb14a 84%,#ffe3a0 92%,#ff7a00);-webkit-mask:radial-gradient(circle,transparent 59.5%,#000 61% 64.5%,transparent 66%);mask:radial-gradient(circle,transparent 59.5%,#000 61% 64.5%,transparent 66%);filter:drop-shadow(0 0 3px rgba(255,130,0,.85));animation:frspin 3.2s linear infinite}
-.fx-fire s.f2{inset:3.2%;left:3.2%;top:3.2%;opacity:.95;background:conic-gradient(from 90deg,transparent 0 6%,#fff1c2 9%,transparent 13% 22%,#ffd06a 26%,transparent 30% 41%,#fff6d6 45%,transparent 49% 60%,#ffc04d 64%,transparent 68% 79%,#fff1c2 83%,transparent 87%);-webkit-mask:radial-gradient(circle,transparent 61%,#000 62% 63.2%,transparent 64%);mask:radial-gradient(circle,transparent 61%,#000 62% 63.2%,transparent 64%);animation:frspin 2.2s linear infinite reverse}
-.fx-fire s.f3{inset:4.8%;left:4.8%;top:4.8%;opacity:.7;background:conic-gradient(from 200deg,transparent 0 10%,#ff4d00 14%,transparent 19% 35%,#ff6a00 40%,transparent 45% 62%,#ff4d00 67%,transparent 72% 88%,#ff7a00 92%,transparent 96%);-webkit-mask:radial-gradient(circle,transparent 60%,#000 61% 62.5%,transparent 63.5%);mask:radial-gradient(circle,transparent 60%,#000 61% 62.5%,transparent 63.5%);animation:frspin 4.6s linear infinite}
-.fx-fire b,.fx-fire b.big{width:14%;height:23%;margin:-11.5% 0 0 -7%;transform:rotate(var(--a)) translateY(-222%) rotate(var(--t)) scale(calc(var(--s) * var(--f)),var(--s))}
-.fx-fire b::before{border-radius:0;filter:drop-shadow(0 0 2px rgba(255,120,0,.6));will-change:transform;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23ff4d00'/%3E%3Cstop offset='.35' stop-color='%23ff8a00'/%3E%3Cstop offset='.7' stop-color='%23ffb547'/%3E%3Cstop offset='1' stop-color='%23ffe2a0'/%3E%3C/linearGradient%3E%3ClinearGradient id='h' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23fff3c4'/%3E%3Cstop offset='1' stop-color='%23ffd36b' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' d='M30 100C12 97 4 82 10 66c3-8 9-12 9-21 6 7 6 14 4 20 9-6 12-16 9-28-2-9-1-19 6-27 0 10 4 16 9 23 6 9 9 20 7 32 3-3 5-8 5-13 5 12 3 26-6 36-6 7-13 11-23 12z'/%3E%3Cpath fill='url(%23h)' d='M31 96c-9-2-13-10-10-19 2-5 5-8 6-14 6 6 5 13 2 18 6-2 9-8 9-15 6 8 6 18 1 24-2 3-5 5-8 6z'/%3E%3Cpath fill='none' stroke='%23ffcf7a' stroke-width='1.6' stroke-linecap='round' d='M44 8c-6 2-9 7-8 13'/%3E%3C/svg%3E") center bottom/contain no-repeat;transform-origin:50% 100%;animation:fxLick var(--u) ease-in-out var(--d) infinite alternate}
+.fx-fire x-c{inset:4%;left:4%;top:4%;background:conic-gradient(from 0deg,#ff7a00,#ffd27a 7%,#ff5a00 14%,#ffb347 22%,#ff8a00 30%,#ffe6a8 37%,#ff6a00 45%,#ffbf5a 53%,#ff7a00 61%,#ffdc8a 68%,#ff5500 76%,#ffb14a 84%,#ffe3a0 92%,#ff7a00);-webkit-mask:radial-gradient(circle,transparent 59.5%,#000 61% 64.5%,transparent 66%);mask:radial-gradient(circle,transparent 59.5%,#000 61% 64.5%,transparent 66%);filter:drop-shadow(0 0 3px rgba(255,130,0,.85));animation:frspin 3.2s linear infinite}
+.fx-fire x-c.f2{inset:3.2%;left:3.2%;top:3.2%;opacity:.95;background:conic-gradient(from 90deg,transparent 0 6%,#fff1c2 9%,transparent 13% 22%,#ffd06a 26%,transparent 30% 41%,#fff6d6 45%,transparent 49% 60%,#ffc04d 64%,transparent 68% 79%,#fff1c2 83%,transparent 87%);-webkit-mask:radial-gradient(circle,transparent 61%,#000 62% 63.2%,transparent 64%);mask:radial-gradient(circle,transparent 61%,#000 62% 63.2%,transparent 64%);animation:frspin 2.2s linear infinite reverse}
+.fx-fire x-c.f3{inset:4.8%;left:4.8%;top:4.8%;opacity:.7;background:conic-gradient(from 200deg,transparent 0 10%,#ff4d00 14%,transparent 19% 35%,#ff6a00 40%,transparent 45% 62%,#ff4d00 67%,transparent 72% 88%,#ff7a00 92%,transparent 96%);-webkit-mask:radial-gradient(circle,transparent 60%,#000 61% 62.5%,transparent 63.5%);mask:radial-gradient(circle,transparent 60%,#000 61% 62.5%,transparent 63.5%);animation:frspin 4.6s linear infinite}
+.fx-fire x-a,.fx-fire x-a.big{width:14%;height:23%;margin:-11.5% 0 0 -7%;transform:rotate(var(--a)) translateY(-222%) rotate(var(--t)) scale(calc(var(--s) * var(--f)),var(--s))}
+.fx-fire x-a::before{border-radius:0;filter:drop-shadow(0 0 2px rgba(255,120,0,.6));will-change:transform;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 100'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23ff4d00'/%3E%3Cstop offset='.35' stop-color='%23ff8a00'/%3E%3Cstop offset='.7' stop-color='%23ffb547'/%3E%3Cstop offset='1' stop-color='%23ffe2a0'/%3E%3C/linearGradient%3E%3ClinearGradient id='h' x1='0' y1='1' x2='0' y2='0'%3E%3Cstop offset='0' stop-color='%23fff3c4'/%3E%3Cstop offset='1' stop-color='%23ffd36b' stop-opacity='0'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23g)' d='M30 100C12 97 4 82 10 66c3-8 9-12 9-21 6 7 6 14 4 20 9-6 12-16 9-28-2-9-1-19 6-27 0 10 4 16 9 23 6 9 9 20 7 32 3-3 5-8 5-13 5 12 3 26-6 36-6 7-13 11-23 12z'/%3E%3Cpath fill='url(%23h)' d='M31 96c-9-2-13-10-10-19 2-5 5-8 6-14 6 6 5 13 2 18 6-2 9-8 9-15 6 8 6 18 1 24-2 3-5 5-8 6z'/%3E%3Cpath fill='none' stroke='%23ffcf7a' stroke-width='1.6' stroke-linecap='round' d='M44 8c-6 2-9 7-8 13'/%3E%3C/svg%3E") center bottom/contain no-repeat;transform-origin:50% 100%;animation:fxLick var(--u) ease-in-out var(--d) infinite alternate}
 @keyframes fxLick{0%{transform:scale(.82,.7) skewX(8deg);opacity:.75}35%{transform:scale(1.04,1.08) skewX(-5deg);opacity:1}70%{transform:scale(.9,1.28) skewX(6deg) translateY(-5%);opacity:.92}100%{transform:scale(1,.86) skewX(-9deg);opacity:.85}}
-.fx-fire u::before{background:#ffd27a;box-shadow:0 0 4px 1px #ff8a00}
+.fx-fire x-b::before{background:#ffd27a;box-shadow:0 0 4px 1px #ff8a00}

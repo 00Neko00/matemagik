@@ -32,6 +32,11 @@
     ferry: { f: 'o', i: '⛵', en: 'The Ferryman', ms: 'Tukang Perahu', d: ['MENANG SEORANG: Kamu ada 2 tiket rahsia (2 nama). Menang serta-merta jika kedua-duanya keluar dari permainan sebelum Hari 5.', 'SOLO WIN: You hold 2 secret tickets (2 names). Win at once if both are out of the game before Day 5.'], q: ['"Dua syiling dalam poket. Dua nama di dinding sel."', '"Two coins in your pocket. Two names scratched on your cell wall."'] },
     tether: { f: 'o', i: '🔗', en: 'The Soul-Tethered', ms: 'Jiwa Terikat', d: ['TERIKAT: Kamu terikat dengan 1 pasangan. Jika seorang keluar, seorang lagi juga keluar. Menang jika kamu berdua yang terakhir tinggal.', 'LINKED: Bound to 1 partner. If one is out, the other is out too. Win if you two are the last ones left.'], q: ['"Satu degupan jantung dikongsi dua sel."', '"One heartbeat shared across two cells."'] },
   };
+  // each role has an animal companion and a rarity (sets the border & sparkle)
+  const PET = { weaver: ['🐺', 'rare'], patriarch: ['🦇', 'legend'], silence: ['🐍', 'epic'], turncoat: ['🦎', 'epic'], trick: ['🦝', 'epic'], iron: ['🐢', 'rare'], seer: ['🦉', 'epic'], gate: ['🐻', 'rare'], bone: ['🐘', 'rare'], inv: ['🐕', 'rare'], rat: ['🐀', 'epic'], smoke: ['🦨', 'rare'], sapper: ['🦫', 'epic'], terror: ['🐈‍⬛', 'epic'], caged: ['🐑', 'common'], leech: ['🪼', 'epic'], preacher: ['🦚', 'legend'], ferry: ['🦦', 'legend'], tether: ['🐧', 'legend'] };
+  const RAR = { common: ['Biasa', 'Common', 1], rare: ['Jarang', 'Rare', 2], epic: ['Epik', 'Epic', 3], legend: ['Legenda', 'Legendary', 4] };
+  const petHtml = (r) => { const [a, rar] = PET[r] || ['✨', 'common']; return `<div class="bg-pet"><i class="bg-aura"></i><span class="bg-ani">${a}</span><span class="bg-rbadge">${R[r] ? R[r].i : ''}</span></div><div class="bg-stars">${'★'.repeat(RAR[rar][2])}<small>${L(RAR[rar][0], RAR[rar][1])}</small></div>`; };
+  const sparks = '<i class="bg-spark"></i><i class="bg-spark"></i><i class="bg-spark"></i><i class="bg-spark"></i><i class="bg-spark"></i><i class="bg-spark"></i>';
   const FACT = { c: { ms: 'Banduan', en: 'The Condemned', cls: 'condemned' }, s: { ms: 'Pemburu Bayang', en: 'The Stalkers', cls: 'stalker' }, o: { ms: 'Orang Buangan', en: 'The Outcasts', cls: 'outcast' } };
   const HOW = { shadow: ['🌑 Bayang (Pemburu)', '🌑 Shadows (Stalkers)'], leech: ['🌀 Sumpahan (Lintah)', '🌀 Curse (Leech)'], smoke: ['💨 Asap (Suis Asap)', '💨 Smoke (Smoke Switch)'], tether: ['🔗 Ikatan jiwa terputus', '🔗 Soul-tether broke'], vote: ['🗼 Menara', '🗼 Tower'] };
   const rName = (r) => (R[r] ? `${R[r].i} ${L(R[r].ms, R[r].en)}` : '');
@@ -279,16 +284,19 @@
     const h = H(), P0 = h.players;
     return `<div class="bg-cells">${Object.entries(P0).sort((a, b) => (a[1].at || 0) - (b[1].at || 0)).map(([id, p], k) => { const out = (p.status || 'awake') === 'out'; return `<div class="bg-cell ${out ? 'out ' + (p.out && p.out.when) : ''}" style="--k:${k}"><span class="bg-no">${String(k + 1).padStart(2, '0')}</span><span class="bg-av">${out ? (p.out && p.out.when === 'vote' ? '🗼' : '🌑') : K().avatar(id)}</span><b>${esc(p.name)}</b></div>`; }).join('')}</div>`;
   };
-  const deckChips = (g) => `<div class="bg-deck">${Object.entries(g.deck || {}).sort((a, b) => 'scoz'.indexOf(R[a[0]].f) - 'scoz'.indexOf(R[b[0]].f)).map(([r, n]) => `<span class="bg-dchip ${FACT[R[r].f].cls}">${R[r].i} ${L(R[r].ms, R[r].en)}${n > 1 ? ` ×${n}` : ''}</span>`).join('')}</div>`;
+  const deckChips = (g) => `<div class="bg-deck">${Object.entries(g.deck || {}).sort((a, b) => 'scoz'.indexOf(R[a[0]].f) - 'scoz'.indexOf(R[b[0]].f)).map(([r, n]) => `<button class="bg-dchip ${FACT[R[r].f].cls}" data-lv="bgshow" data-r="${r}">${R[r].i} ${L(R[r].ms, R[r].en)}${n > 1 ? ` ×${n}` : ''}</button>`).join('')}</div>`;
   const moon = (kind) => `<div class="bg-moon ${kind || ''}"><i class="bg-bars"></i><svg viewBox="0 0 40 60" class="bg-key"><path d="M20 4C11 4 4 11 4 20c0 6.5 4 12 9.5 14.5L9 56h22l-4.5-21.5C32 32 36 26.5 36 20 36 11 29 4 20 4z"/></svg></div>`;
   const dayMins = (n) => (n <= 6 ? 2 : n <= 15 ? 3 : 4);
 
   function hostBody(g, h) {
+    return hostBody0(g, h) + (h.bgShow ? `<div class="bg-gal big" data-lv="bggalx"><div class="bg-galc one">${miniCard(h.bgShow, (g.deck || {})[h.bgShow])}<button class="btn" data-lv="bggalx">✕ ${L('Tutup', 'Close')}</button></div></div>` : h.bgGal ? gallery(g, h.bgGal === 2) : '');
+  }
+  function hostBody0(g, h) {
     const n = alive().length, np = Object.keys(h.players).length;
     if (g.state === 'role') return `<div class="bg-scene"><div class="bg-fog"></div>${moon()}<h2 class="bg-title">BLACKGATE<small>${L('Perintah Berkurung Sumpahan', 'Curfew of the Cursed')}</small></h2>
       <p class="bg-lead">${L(`<b>${np}</b> banduan terperangkap di Blok Sel 13. Antara mereka ada <b>Pemburu Bayang</b> yang menyamar. Setiap malam mereka membawa seorang banduan ke <b>Sel Gelap</b>. Setiap siang, semua orang mengundi siapa yang dikurung di <b>Menara</b>.`, `<b>${np}</b> prisoners are trapped in Cellblock 13. Hidden among them are <b>Stalkers</b>. Each night they take one prisoner into the <b>Dark Cell</b>. Each day, everyone votes who gets locked in the <b>Tower</b>.`)}</p>
       <h3 class="bg-h">${L('Peranan dalam permainan ini', 'Roles in this game')}</h3>${deckChips(g)}
-      <p class="fine">📱 ${L('Semua: tekan kad di telefon untuk melihat peranan rahsia. Tutup skrin daripada kawan!', 'Everyone: tap the card on your phone to see your secret role. Hide your screen!')}</p>
+      <p class="fine">👆 ${L('Tekan mana-mana peranan untuk tunjuk kadnya di skrin.', 'Tap any role to show its card on the screen.')} <button class="btn sm" data-lv="bggal" data-all="0">📖 ${L('Tunjuk semua kad', 'Show all cards')}</button></p><p class="fine">📱 ${L('Semua: tekan kad di telefon untuk melihat peranan rahsia. Tutup skrin daripada kawan!', 'Everyone: tap the card on your phone to see your secret role. Hide your screen!')}</p>
       ${cellGrid(g)}<button class="btn primary big bg-go" data-lv="bgnight">🌙 ${L('Mula perintah berkurung (Malam 1)', 'Begin the curfew (Night 1)')}</button></div>`;
     if (g.state === 'night' || g.state === 'vote') {
       const N = g.state === 'night', humans = alive().filter((id) => !K().isBot(id)).length;
@@ -321,7 +329,7 @@
       if (!h.confetti) { h.confetti = 1; window.MM.confetti(); }
       const title = { c: ['Fajar menyinsing — Banduan menang!', 'Dawn breaks — The Condemned win!'], s: ['Bayang menguasai Blackgate — Pemburu menang!', 'The shadows rule — The Stalkers win!'], preacher: ['Pendakwah Rune menang seorang!', 'The Rune-Preacher wins alone!'], ferry: ['Tukang Perahu menang!', 'The Ferryman wins!'], tether: ['Jiwa Terikat menang bersama!', 'The Soul-Tethered win together!'], leech: ['Lintah Sumpahan menang!', 'The Leech wins!'] }[g.win] || ['', ''];
       return `<div class="bg-scene ${g.win === 'c' ? 'day' : 'night'}">${g.win === 'c' ? '<div class="bg-sun"></div>' : moon()}<h2 class="bg-title sm">${L(...title)}</h2>
-        <div class="bg-reveal">${(g.reveal || []).map((x, k) => `<div class="bg-mini ${FACT[x.team] ? FACT[x.team].cls : ''} ${x.won ? 'won' : ''} ${x.out ? 'gone' : ''}" style="--k:${k}"><span>${R[x.role] ? R[x.role].i : ''}</span><b>${esc(x.name)}</b><small>${R[x.role] ? L(R[x.role].ms, R[x.role].en) : ''}</small>${x.out ? `<em>${L(...(HOW[x.out.how] || HOW.vote))}</em>` : ''}${x.won ? '<i>🏆</i>' : ''}</div>`).join('')}</div>
+        <div class="bg-reveal">${(g.reveal || []).map((x, k) => `<div class="bg-mini ${FACT[x.team] ? FACT[x.team].cls : ''} ${x.won ? 'won' : ''} ${x.out ? 'gone' : ''}" style="--k:${k}"><span>${(PET[x.role] || [])[0] || ''}${R[x.role] ? R[x.role].i : ''}</span><b>${esc(x.name)}</b><small>${R[x.role] ? L(R[x.role].ms, R[x.role].en) : ''}</small>${x.out ? `<em>${L(...(HOW[x.out.how] || HOW.vote))}</em>` : ''}${x.won ? '<i>🏆</i>' : ''}</div>`).join('')}</div>
         <div class="actions-row center"><button class="btn primary" data-lv="again">🔁 ${L('Main lagi', 'Play again')}</button><button class="btn" data-lv="bgprint">🖨️ ${L('Cetak kad peranan', 'Print role cards')}</button></div></div>`;
     }
     return '';
@@ -341,15 +349,64 @@
   function card(p) {
     const Rr = p.role; if (!Rr || !R[Rr.role]) return '';
     const d = R[Rr.role], fac = FACT[Rr.team || d.f], hunt = (Rr.team === 's' && Rr.role !== 'trick');
-    return `<div class="bg-card ${p.flip ? 'flip' : ''}" data-lv="flip"><div class="bg-card-in">
-      <div class="bg-face bg-back"><div class="bg-frame"><small>CELLBLOCK // 13</small>${moon()}<b>BLACKGATE</b><small class="bg-sub">${L('Perintah Berkurung Sumpahan', 'Curfew of the Cursed')}</small><small class="bg-tap">👆 ${L('Tekan untuk lihat (tutup skrin!)', 'Tap to see (hide your screen!)')}</small></div></div>
-      <div class="bg-face bg-front"><small class="bg-case">BLACKGATE // CASE FILE</small><span class="bg-badge ${fac.cls}">${L(fac.ms, fac.en)}</span><div class="bg-rolei">${d.i}</div><div class="bg-rname">${L(d.ms, d.en)}</div>
+    return `<div class="bg-card ${p.flip ? 'flip' : ''}" data-lv="flip" data-tilt><div class="bg-card-in">
+      <div class="bg-face bg-back legend"><i class="bg-holo"></i><div class="bg-frame"><small class="bg-rar">★ ${L('LEGENDA', 'LEGENDARY')} ★</small>${moon()}<b>BLACKGATE</b><small class="bg-sub">${L('Perintah Berkurung Sumpahan', 'Curfew of the Cursed')}</small><small class="bg-tap">👆 ${L('Tekan untuk lihat (tutup skrin!)', 'Tap to see (hide your screen!)')}</small></div></div>
+      <div class="bg-face bg-front wow ${fac.cls} rar-${(PET[Rr.role] || [])[1] || 'common'}"><i class="bg-foil"></i>${sparks}<small class="bg-case">BLACKGATE // CASE FILE</small><span class="bg-badge ${fac.cls}">${L(fac.ms, fac.en)}</span>${petHtml(Rr.role)}<div class="bg-rname">${L(d.ms, d.en)}</div>
         <div class="bg-ability">${L(...d.d)}</div><div class="bg-quote">${L(...d.q)}</div>
         ${Rr.mates && Rr.mates.length ? `<div class="bg-info">${Rr.role === 'tether' ? '🔗 ' + L('Pasangan jiwa', 'Soul partner') : '🌑 ' + L('Rakan Pemburu', 'Fellow Stalkers')}: <b>${Rr.mates.map(esc).join(', ')}</b></div>` : hunt ? `<div class="bg-info">🌑 ${L('Kamu satu-satunya Pemburu!', 'You are the only Stalker!')}</div>` : ''}
         ${(Rr.notes || []).length ? `<div class="bg-notes">${Rr.notes.map((x) => `<div>${noteHtml(x)}</div>`).join('')}</div>` : ''}</div></div></div>`;
   }
+  // every role card, face up — the roles in this game first, or all 20
+  const miniCard = (r, n, k) => { const d = R[r], f = FACT[d.f], rar = (PET[r] || [])[1] || 'common'; return `<div class="bg-gcard wow ${f.cls} rar-${rar}" data-tilt style="--k:${k || 0}"><i class="bg-foil"></i>${sparks}<small class="bg-case">BLACKGATE // CASE FILE</small><span class="bg-badge ${f.cls}">${L(f.ms, f.en)}</span>${petHtml(r)}<div class="bg-rname">${L(d.ms, d.en)}${n > 1 ? ` <em>×${n}</em>` : ''}</div><div class="bg-ability">${L(...d.d)}</div><div class="bg-quote">${L(...d.q)}</div></div>`; };
+  function gallery(g, all) {
+    const order = Object.keys(R).sort((a, b) => 'sco'.indexOf(R[a].f) - 'sco'.indexOf(R[b].f)), inGame = g && g.deck ? order.filter((r) => g.deck[r]) : order;
+    const list = all ? order : inGame;
+    return `<div class="bg-gal" data-lv="bggalx"><div class="bg-stars-bg"></div><div class="bg-galc"><div class="bg-galh"><b>📖 ${all ? L('Semua 20 kad peranan', 'All 20 role cards') : L('Kad dalam permainan ini', 'Cards in this game')}</b><button class="btn sm" data-lv="bggalx">✕</button></div>
+      ${g && g.deck ? `<div class="bg-galt"><button class="btn sm ${all ? '' : 'primary'}" data-lv="bggal" data-all="0">${L('Permainan ini', 'This game')} (${inGame.length})</button><button class="btn sm ${all ? 'primary' : ''}" data-lv="bggal" data-all="1">${L('Semua', 'All')} (20)</button></div>` : ''}
+      <div class="bg-galg">${list.map((r, k) => miniCard(r, g && g.deck ? g.deck[r] : 0, k)).join('')}</div></div></div>`;
+  }
+  const plain = (h) => String(h).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+  function speak(txt) { try { if (!('speechSynthesis' in window)) return; const u = new SpeechSynthesisUtterance(plain(txt)), en = window.LANG() === 'en', vs = speechSynthesis.getVoices(); const v = en ? vs.find((x) => /^en/i.test(x.lang)) : vs.find((x) => /^ms/i.test(x.lang)) || vs.find((x) => /^id/i.test(x.lang)); if (v) u.voice = v; u.lang = v ? v.lang : en ? 'en-GB' : 'ms-MY'; u.rate = 0.95; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { /* */ } }
+  // ---------- background soundscape on phones (made live with WebAudio, no sound files) ----------
+  const ambOn = () => { try { return localStorage.getItem('mm_bg_amb') !== '0'; } catch (e) { return true; } };
+  const AMB = { ctx: null, master: null, nodes: [], timers: [], mode: '' };
+  function ambUnlock() {
+    if (AMB.ctx) { if (AMB.ctx.state === 'suspended') AMB.ctx.resume(); return; }
+    try { const C = window.AudioContext || window.webkitAudioContext; if (!C) return; AMB.ctx = new C(); AMB.master = AMB.ctx.createGain(); AMB.master.gain.value = 0.55; AMB.master.connect(AMB.ctx.destination); } catch (e) { AMB.ctx = null; }
+  }
+  function ambStop() {
+    AMB.timers.forEach(clearInterval); AMB.timers = [];
+    const c = AMB.ctx; AMB.nodes.forEach(({ n, g }) => { try { g.gain.cancelScheduledValues(c.currentTime); g.gain.setTargetAtTime(0, c.currentTime, 0.4); setTimeout(() => { try { n.stop(); } catch (e) { /* */ } }, 1800); } catch (e) { /* */ } }); AMB.nodes = []; AMB.mode = '';
+  }
+  function ambSet(state) {
+    if (!ambOn() || !AMB.ctx) { if (AMB.ctx && AMB.mode) ambStop(); return; }
+    const mode = { night: 'night', role: 'mystery', day: 'day', vote: 'vote', verdict: 'mystery', end: 'end', lobby: '' }[state] || '';
+    if (mode === AMB.mode) return; ambStop(); AMB.mode = mode; if (!mode) return;
+    const c = AMB.ctx, t = c.currentTime;
+    const tone = (type, f, vol, det) => { const o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.value = f; if (det) o.detune.value = det; g.gain.value = 0; g.gain.setTargetAtTime(vol, t, 1.2); o.connect(g).connect(AMB.master); o.start(); AMB.nodes.push({ n: o, g }); return o; };
+    const noise = (vol, freq, q) => { const len = c.sampleRate * 2, b = c.createBuffer(1, len, c.sampleRate), d = b.getChannelData(0); let last = 0; for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; } const s = c.createBufferSource(); s.buffer = b; s.loop = true; const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q; const g = c.createGain(); g.gain.value = 0; g.gain.setTargetAtTime(vol, t, 1.5); const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.12; lg.gain.value = freq * 0.5; lfo.connect(lg).connect(f.frequency); lfo.start(); s.connect(f).connect(g).connect(AMB.master); s.start(); AMB.nodes.push({ n: s, g }, { n: lfo, g: lg }); };
+    const blip = (f1, f2, dur, vol, type) => { const now = c.currentTime, o = c.createOscillator(), g = c.createGain(); o.type = type || 'sine'; o.frequency.setValueAtTime(f1, now); o.frequency.exponentialRampToValueAtTime(f2, now + dur); g.gain.setValueAtTime(0.0001, now); g.gain.exponentialRampToValueAtTime(vol, now + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, now + dur); o.connect(g).connect(AMB.master); o.start(now); o.stop(now + dur + 0.05); };
+    const every = (ms, f, chance) => AMB.timers.push(setInterval(() => { if (Math.random() < (chance || 1)) f(); }, ms));
+    if (mode === 'night') { noise(0.5, 400, 0.6); tone('sine', 55, 0.05); tone('sine', 82.4, 0.03, 7); every(900, () => { for (let k = 0; k < 3; k++) setTimeout(() => blip(4200, 4000, 0.05, 0.015, 'square'), k * 70); }, 0.45); every(7000, () => blip(160, 90, 1.6, 0.05, 'triangle'), 0.5); }
+    if (mode === 'mystery') { tone('sine', 110, 0.035); tone('sine', 164.8, 0.025, -5); tone('triangle', 220, 0.012, 4); every(2600, () => blip(880 + Math.random() * 440, 660, 0.9, 0.02), 0.6); }
+    if (mode === 'day') { tone('sine', 261.6, 0.025); tone('sine', 329.6, 0.02); tone('sine', 392, 0.015); every(1300, () => { const b = 2200 + Math.random() * 1600; blip(b, b * 1.4, 0.12, 0.03); setTimeout(() => blip(b * 1.2, b * 0.9, 0.1, 0.025), 140); }, 0.6); }
+    if (mode === 'vote') { noise(0.18, 300, 0.8); every(900, () => { blip(70, 45, 0.18, 0.12, 'sine'); setTimeout(() => blip(65, 42, 0.16, 0.08, 'sine'), 230); }); every(1000, () => blip(2600, 2500, 0.03, 0.02, 'square')); }
+    if (mode === 'end') { [523, 659, 784, 1047, 1319].forEach((f, k) => setTimeout(() => blip(f, f, 0.5, 0.06, 'triangle'), k * 140)); tone('sine', 261.6, 0.02); tone('sine', 392, 0.015); }
+  }
+  // the first tap anywhere in the game is allowed to start sound (browsers require a tap)
+  document.addEventListener('pointerdown', () => { const p = K() && K().LV.p; if (p && p.g && p.g.kind === 'blackgate') { ambUnlock(); ambSet(p.g.state); } }, true);
+  const voiceOn = () => { try { return localStorage.getItem('mm_bg_voice') === '1'; } catch (e) { return false; } };
+  // phone: a chime + buzz when the phase changes, and the narrator's short line if the player turned voice on
+  function cue(g) {
+    try { navigator.vibrate && navigator.vibrate(g.state === 'night' ? [120, 80, 120] : g.state === 'end' ? [200, 100, 200, 100, 300] : [90]); } catch (e) { /* */ }
+    K().beep(g.state === 'end' ? 'win' : 'tick'); ambSet(g.state);
+    if (!voiceOn()) return;
+    const line = { role: L('Lihat kad peranan rahsia kamu. Jangan tunjuk kepada sesiapa.', 'Look at your secret role card. Don\'t show anyone.'), night: L('Malam tiba. Tutup mata dan gunakan kuasa kamu secara rahsia.', 'Night falls. Close your eyes and use your power in secret.'), day: L('Pagi tiba. Lihat skrin cikgu untuk berita.', 'Morning comes. Look at the teacher\'s screen for the news.'), vote: L('Masa mengundi. Siapa patut dikurung di Menara?', 'Time to vote. Who should be locked in the Tower?'), verdict: L('Keputusan undian ada di skrin.', 'The vote result is on the screen.'), end: L('Permainan tamat!', 'The game is over!') }[g.state];
+    if (line) setTimeout(() => speak(line), 250);
+  }
+  const phoneBtns = (p) => `<div class="bg-pbtns"><button class="btn sm" data-lv="bggal" data-all="0">📖 ${L('Semua kad', 'All cards')}</button>${p.role ? `<button class="btn sm" data-lv="bgread">🔊 ${L('Dengar kad saya', 'Read my card')}</button>` : ''}<button class="btn sm ${ambOn() ? 'primary' : ''}" data-lv="bgamb">${ambOn() ? '🎵 ' + L('Latar: buka', 'Music: on') : '🔇 ' + L('Latar: tutup', 'Music: off')}</button><button class="btn sm ${voiceOn() ? 'primary' : ''}" data-lv="bgvoice">${voiceOn() ? '🔊 ' + L('Suara: buka', 'Voice: on') : '🔈 ' + L('Suara: tutup', 'Voice: off')}</button></div><p class="fine center">🎧 ${L('Guna fon telinga supaya rahsia kad kamu tidak didengar orang lain.', 'Use earphones so nobody else hears your secret card.')}</p>`;
   function playerBody(g, p, me) {
-    const Rr = p.role, out = (me.status || 'awake') === 'out', mine = card(p);
+    const Rr = p.role, out = (me.status || 'awake') === 'out', mine = card(p) + phoneBtns(p) + (p.gal ? gallery(g, p.gal === 2) : '');
     const outNote = out ? `<p class="bg-outnote">${me.out && me.out.when === 'vote' ? '🗼 ' + L('Kamu dikurung di Menara.', 'You are locked in the Tower.') : '🌑 ' + L('Kamu telah dibawa ke Sel Gelap.', 'You were taken into the Dark Cell.')} ${L('Perhatikan sahaja — jangan dedahkan rahsia! 🤐', 'Just watch — don\'t give away any secrets! 🤐')}</p>` : '';
     if (g.state === 'role') return `<div class="bg-phone">${mine}<p class="fine center">${L('Tunggu Overseer memulakan malam…', 'Wait for the Overseer to begin the night…')}</p></div>`;
     if (g.state === 'night' || g.state === 'vote') {
@@ -392,8 +449,8 @@
 
   // ---------- printable deck (kid-safe wording, 63.5 × 88.9 mm, with backs) ----------
   function printDeck() {
-    const front = Object.keys(R).map((r) => { const d = R[r], f = FACT[d.f]; return `<div class="bgp-card"><small class="bg-case">BLACKGATE // CASE FILE</small><span class="bg-badge ${f.cls}">${L(f.ms, f.en)}</span><div class="bg-rolei">${d.i}</div><div class="bg-rname">${L(d.ms, d.en)}</div><div class="bg-ability">${L(...d.d)}</div><div class="bg-quote">${L(...d.q)}</div></div>`; }).join('');
-    const back = Array.from({ length: 9 }, () => `<div class="bgp-card bgp-back"><small>CELLBLOCK // 13</small>${moon()}<b>BLACKGATE</b><small class="bg-sub">${L('Perintah Berkurung Sumpahan', 'Curfew of the Cursed')}</small><small class="bgp-flip">CELLBLOCK // 13</small></div>`).join('');
+    const front = Object.keys(R).map((r) => { const d = R[r], f = FACT[d.f]; return `<div class="bgp-card"><small class="bg-case">BLACKGATE // CASE FILE</small><span class="bg-badge ${f.cls}">${L(f.ms, f.en)}</span><div class="bg-rolei">${(PET[r] || [])[0] || ''} ${d.i}</div><div class="bg-rname">${L(d.ms, d.en)}</div><div class="bg-ability">${L(...d.d)}</div><div class="bg-quote">${L(...d.q)}</div></div>`; }).join('');
+    const back = Array.from({ length: 9 }, () => `<div class="bgp-card bgp-back legend"><small>★ ${L('LEGENDA', 'LEGENDARY')} ★</small>${moon()}<b>BLACKGATE</b><small class="bg-sub">${L('Perintah Berkurung Sumpahan', 'Curfew of the Cursed')}</small><small class="bgp-flip">CELLBLOCK // 13</small></div>`).join('');
     let el = document.getElementById('print'); if (!el) { el = document.createElement('div'); el.id = 'print'; document.body.appendChild(el); }
     el.innerHTML = `<div class="bgp">${front}</div><div class="bgp bgp-page">${back}</div>`;
     if (window.AndroidBridge) { window.AndroidBridge.print('Blackgate-kad'); return; }
@@ -408,6 +465,12 @@
     if (a === 'bgrevote') { const v = h.g.verdict || {}; return phase('vote', (v.tie || []).map((x) => x.id)); }
     if (a === 'bgnext') { await base().update({ round: h.g.round + 1 }); h.g.round++; return phase('night'); }
     if (a === 'bgprint') return printDeck();
+    if (a === 'bggal') { const v = b.dataset.all === '1' ? 2 : 1; if (h && !p) { h.bgGal = v; h.bgShow = null; } else if (p) p.gal = v; K().draw(); return; }
+    if (a === 'bggalx') { if (e && e.target.closest('.bg-galc') && !e.target.closest('[data-lv="bggalx"].btn')) return; if (h && !p) { h.bgGal = 0; h.bgShow = null; } else if (p) p.gal = 0; K().draw(); return; }
+    if (a === 'bgshow') { if (h) { h.bgShow = b.dataset.r; h.bgGal = 0; K().draw(); } return; }
+    if (a === 'bgread') { const Rr = p && p.role, d = Rr && R[Rr.role]; if (d) speak(`${L(d.ms, d.en)}. ${L(...d.d)}${Rr.mates && Rr.mates.length ? '. ' + (Rr.role === 'tether' ? L('Pasangan jiwa', 'Soul partner') : L('Rakan Pemburu', 'Fellow Stalkers')) + ': ' + Rr.mates.join(', ') : ''}`); return; }
+    if (a === 'bgamb') { try { localStorage.setItem('mm_bg_amb', ambOn() ? '0' : '1'); } catch (x) { /* */ } ambUnlock(); if (ambOn()) { AMB.mode = ''; ambSet(p && p.g ? p.g.state : 'role'); } else ambStop(); K().draw(); return; }
+    if (a === 'bgvoice') { try { localStorage.setItem('mm_bg_voice', voiceOn() ? '0' : '1'); } catch (x) { /* */ } if (voiceOn()) speak(L('Suara dibuka.', 'Voice on.')); else try { speechSynthesis.cancel(); } catch (x) { /* */ } K().draw(); return; }
     if (a === 'bgclock') { const el = document.getElementById('bgClock'); if (!el) return; if (h.clock) { clearInterval(h.clock); h.clock = null; return; } let s = +el.dataset.s; h.clock = setInterval(() => { const x = document.getElementById('bgClock'); if (!x || s <= 0) { clearInterval(h.clock); h.clock = null; if (x) x.classList.add('low'); K().beep('tick'); return; } s--; x.dataset.s = s; x.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; x.classList.toggle('low', s <= 15); }, 1000); return; }
     if (a === 'bgpick') { p.bg = p.bg || {}; p.bg[b.dataset.f] = b.dataset.id; K().draw(); return; }
     if (a === 'bgc') { p.bg = p.bg || {}; p.bg.c = b.checked ? 1 : 0; if (!p.bg.c) { delete p.bg.a; delete p.bg.b; } K().draw(); return; }
@@ -419,5 +482,15 @@
     }
   }
 
-  window.BG = { R, deck, start, bots, resolve, hostBody, playerBody, click, printDeck, isBg: (g) => g && g.kind === 'blackgate' };
+  let tiltEl = null;
+  const tilt = (e) => {
+    const el = e.target.closest && e.target.closest('[data-tilt]');
+    if (tiltEl && tiltEl !== el) { tiltEl.style.removeProperty('--rx'); tiltEl.style.removeProperty('--ry'); tiltEl.style.removeProperty('--mx'); tiltEl.classList.remove('tilting'); }
+    tiltEl = el; if (!el) return;
+    const b = el.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;
+    el.style.setProperty('--ry', ((x - 0.5) * 22).toFixed(1) + 'deg'); el.style.setProperty('--rx', ((0.5 - y) * 18).toFixed(1) + 'deg'); el.style.setProperty('--mx', (x * 100).toFixed(0) + '%'); el.classList.add('tilting');
+  };
+  document.addEventListener('pointermove', tilt, { passive: true });
+  document.addEventListener('pointerleave', () => { if (tiltEl) { tiltEl.classList.remove('tilting'); tiltEl = null; } });
+  window.BG = { _amb: { unlock: ambUnlock, set: ambSet, state: AMB }, R, PET, deck, start, cue, gallery, bots, resolve, hostBody, playerBody, click, printDeck, isBg: (g) => g && g.kind === 'blackgate' };
 })();

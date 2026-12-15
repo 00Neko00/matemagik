@@ -56,12 +56,17 @@
       <div class="lv-kinds">
         <a href="#/live?k=quiz&t=${t}" class="lv-kind ${kind === 'quiz' ? 'on' : ''}"><span>⚡</span><b>${L('Kuiz Langsung', 'Live Quiz')}</b><small>${L('Seperti Kahoot: soalan di projektor, murid jawab di telefon. Laju + betul = mata lebih!', 'Like Kahoot: questions on the projector, pupils answer on phones. Fast + correct = more points!')}</small></a>
         <a href="#/live?k=serigala&t=${t}" class="lv-kind ${kind === 'serigala' ? 'on' : ''}"><span>🐺</span><b>Serigala Nombor</b><small>${L('Misteri matematik! Peranan rahsia — jawab betul untuk guna kuasa & mengundi. Paling sesuai 6–30 pemain.', 'A maths mystery! Secret roles — answer correctly to use powers & vote. Best for 6–30 players.')}</small></a>
+        <a href="#/live?k=blackgate&t=${t}" class="lv-kind bgk ${kind === 'blackgate' ? 'on' : ''}"><span>🌑</span><b>Blackgate</b><small>${L('Perintah Berkurung Sumpahan — permainan parti peranan rahsia di penjara berhantu. Tanpa soalan matematik. 4–30 pemain.', 'Curfew of the Cursed — a hidden-role party game in a haunted prison. No maths questions. 4–30 players.')}</small></a>
       </div>
       <form id="lvSetup" class="card lv-form">
         <input type="hidden" name="kind" value="${kind}">
         <label>${L('Tahun', 'Year')}<select name="t" onchange="location.hash='#/live?k=${kind}&t='+this.value">${[1, 2, 3, 4, 5, 6].map((y) => `<option value="${y}" ${y === t ? 'selected' : ''}>${L('Tahun', 'Year')} ${y}</option>`).join('')}</select></label>
-        <fieldset class="lv-topics"><legend>${L('Topik', 'Topics')}</legend>${units.map((u) => `<label class="check"><input type="checkbox" name="u" value="${u.id}" checked> ${u.icon} ${esc(u.title)}</label>`).join('')}</fieldset>
-        ${kind === 'quiz' ? `<div class="lv-row"><label>${L('Bilangan soalan', 'Questions')}<select name="n">${[5, 10, 15, 20].map((n) => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        ${kind === 'blackgate' ? '' : `<fieldset class="lv-topics"><legend>${L('Topik', 'Topics')}</legend>${units.map((u) => `<label class="check"><input type="checkbox" name="u" value="${u.id}" checked> ${u.icon} ${esc(u.title)}</label>`).join('')}</fieldset>`}
+        ${kind === 'blackgate' ? `<div class="lv-row"><label>${L('Masa malam', 'Night time')}<select name="dur">${[30, 40, 60, 90].map((n) => `<option value="${n}" ${n === 40 ? 'selected' : ''}>${n} ${L('saat', 'sec')}</option>`).join('')}</select></label>
+        <label>${L('Masa undian', 'Vote time')}<select name="durV">${[30, 45, 60, 90].map((n) => `<option value="${n}" ${n === 60 ? 'selected' : ''}>${n} ${L('saat', 'sec')}</option>`).join('')}</select></label></div>
+        <p class="fine">🌑 ${L('Versi mesra kanak-kanak: tiada siapa cedera — banduan "dibawa ke Sel Gelap" pada waktu malam atau "dikurung di Menara" oleh undian siang. Peranan dipilih automatik ikut bilangan pemain; skrin cikgu menjadi Overseer.', 'Kid-safe version: nobody gets hurt — prisoners are "taken into the Dark Cell" at night or "locked in the Tower" by the day vote. Roles are picked automatically for the number of players; the teacher\'s screen is the Overseer.')}</p>
+        <div class="actions-row"><button type="button" class="btn" data-lv="bgprint">🖨️ ${L('Cetak kad peranan', 'Print role cards')}</button></div>`
+        : kind === 'quiz' ? `<div class="lv-row"><label>${L('Bilangan soalan', 'Questions')}<select name="n">${[5, 10, 15, 20].map((n) => `<option ${n === 10 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label>${L('Masa setiap soalan', 'Time per question')}<select name="dur">${[10, 20, 30, 45, 60].map((n) => `<option value="${n}" ${n === 20 ? 'selected' : ''}>${n} ${L('saat', 'sec')}</option>`).join('')}</select></label></div>`
         : `<div class="lv-row"><label>${L('Masa menjawab (malam / undi)', 'Answer time (night / vote)')}<select name="dur">${[20, 30, 45, 60].map((n) => `<option value="${n}" ${n === 30 ? 'selected' : ''}>${n} ${L('saat', 'sec')}</option>`).join('')}</select></label></div>
         <p class="fine">🐺 ${L('Tiada pemain "mati" — yang ditidurkan atau ditangkap masih menjawab untuk mata pasukan. Cikgu bacakan cerita dari skrin.', 'Nobody is "killed" — sleeping or caught players keep answering for team points. The teacher reads the story from the screen.')}</p>`}
@@ -75,7 +80,7 @@
   async function createGame(f) {
     const S = M().S, d = Object.fromEntries(new FormData(f)), t = +d.t, kind = d.kind;
     const ids = [...f.querySelectorAll('input[name=u]:checked')].map((x) => x.value);
-    if (!ids.length) throw new Error(L('Pilih sekurang-kurangnya satu topik.', 'Pick at least one topic.'));
+    if (!ids.length && kind !== 'blackgate') throw new Error(L('Pilih sekurang-kurangnya satu topik.', 'Pick at least one topic.'));
     const db = live(), Sy = window.Sync;
     if (!Sy.user) throw new Error(L('Sila log masuk sebagai guru.', 'Please log in as a teacher.'));
     let pin = '', tries = 0;
@@ -83,6 +88,7 @@
     const n = kind === 'quiz' ? +d.n : 0;
     const qs = kind === 'quiz' ? makeQs(t, ids, n) : [];
     const game = { host: Sy.user.uid, kind, tahun: t, units: ids, dur: +d.dur || 20, state: 'lobby', i: '', k: -1, n, round: 0, createdAt: Date.now(), lang: window.LANG() };
+    if (kind === 'blackgate') { game.durN = +d.dur || 40; game.durV = +d.durV || 60; }
     await gref(db, pin).set(game);
     await gref(db, pin).collection('secret').doc('key').set({ qs, roles: {} });
     S.lvLast = pin; try { localStorage.setItem('mm_lv_last', pin); } catch (e) { /* */ }
@@ -138,7 +144,7 @@
   function awakeIds() { const h = LV.h; return Object.keys(h.players).filter((id) => (h.players[id].status || 'awake') === 'awake'); }
   function updCount() {
     const h = LV.h; if (!h || !h.g) return;
-    const el = $('#lvAns'); const humans = activeIds().filter((id) => !isBot(id)), got = Object.keys(h.answers).length;
+    const el = $('#lvAns'); const humans = (h.g.kind === 'blackgate' ? activeIds().filter((id) => (h.players[id].status || 'awake') !== 'out') : activeIds()).filter((id) => !isBot(id)), got = Object.keys(h.answers).length;
     if (el) el.textContent = `${got}/${humans.length}`;
     if (['q', 'night', 'vote'].includes(h.g.state) && humans.length && got >= humans.length && !h.resolving) setTimeout(() => hostResolve(), 600);
   }
@@ -159,6 +165,7 @@
     if (!ids.length) return M().toast(L('Belum ada pemain.', 'No players yet.'));
     if (notReady().length) return M().toast(L('Tunggu semua pemain dalam talian dan tekan Sedia, atau keluarkan mereka.', 'Wait until every player is online and Ready, or remove them.'));
     if (g.kind === 'quiz') return quizNext();
+    if (g.kind === 'blackgate') return window.BG.start();
     if (ids.length < 4) return M().toast(L('Serigala Nombor perlukan sekurang-kurangnya 4 pemain (paling seronok 6+).', 'Number Wolf needs at least 4 players (best with 6+).'));
     // deal secret roles
     const sh = ids.slice().sort(() => Math.random() - 0.5), n = ids.length;
@@ -199,6 +206,7 @@
     try {
       // make sure we have every answer the server accepted
       const s = await gref(h.db, h.pin).collection('answers').where('i', '==', g.i).get(); h.answers = {}; s.forEach((d) => (h.answers[d.data().uid] = d.data()));
+      if (g.kind === 'blackgate') { window.BG.bots(); await window.BG.resolve(); return; }
       botAnswers();
       if (g.state === 'q') await quizReveal(); else if (g.state === 'night') await nightResolve(); else if (g.state === 'vote') await voteResolve();
     } catch (e) { h.resolving = false; M().toast('⚠️ ' + esc(e.message)); }
@@ -309,11 +317,11 @@
     if (h.err) return `<div class="lv-stage">${top}<div class="notice">⚠️ ${esc(h.err)}</div></div>`;
     if (!g || !h.key) return `<div class="lv-stage">${top}<p class="fine center">${L('Memuatkan…', 'Loading…')}</p></div>`;
     if (g.gone) return `<div class="lv-stage">${top}<p class="center">${L('Permainan ini sudah tiada.', 'This game no longer exists.')}</p></div>`;
-    const W = g.kind === 'serigala', np = activeIds().length;
+    const W = g.kind === 'serigala', BGk = g.kind === 'blackgate', np = activeIds().length;
     let body = '';
     if (g.state === 'lobby') {
       body = `<div class="lv-lobby"><div class="lv-join"><small>${L('Sertai di', 'Join at')}</small><b>${esc(joinUrl().replace(/^https?:\/\//, ''))}</b><small>${L('PIN permainan', 'Game PIN')}</small><div class="lv-pin">${pin.slice(0, 3)} ${pin.slice(3)}</div><div id="lvQr" class="lv-qr"></div></div>
-        <div class="lv-who"><h3>${W ? '🐺 Serigala Nombor' : '⚡ ' + L('Kuiz Langsung', 'Live Quiz')} · ${lvl(g)}${W ? '' : ` · ${g.n} ${L('soalan', 'questions')}`}</h3><p><b id="lvPc">${np}</b> ${L('pemain', 'players')}</p><div id="lvPlayers" class="lv-chips">${playerChips(h.players, true)}</div>
+        <div class="lv-who"><h3>${BGk ? '🌑 Blackgate' : W ? '🐺 Serigala Nombor · ' + lvl(g) : '⚡ ' + L('Kuiz Langsung', 'Live Quiz') + ' · ' + lvl(g)}${W || BGk ? '' : ` · ${g.n} ${L('soalan', 'questions')}`}</h3><p><b id="lvPc">${np}</b> ${L('pemain', 'players')}</p><div id="lvPlayers" class="lv-chips">${playerChips(h.players, true)}</div>
         <div id="lvStartWrap">${startBtn()}</div><div class="actions-row"><button class="btn" data-lv="bots">🤖 +5 ${L('pemain demo', 'demo players')}</button></div>
         <p class="fine">🤖 ${L('Pemain demo menjawab sendiri — untuk cikgu mencuba permainan tanpa murid. Buang dengan ✕.', 'Demo players answer by themselves — for teachers to try a game without pupils. Remove with ✕.')}</p></div></div>`;
       setTimeout(qr, 0);
@@ -329,6 +337,7 @@
     } else if (g.state === 'board') {
       body = `<h2 class="center">🏆 ${L('Papan Markah', 'Scoreboard')}</h2><ol class="lv-board">${ranked().slice(0, 5).map(([id, p]) => `<li><span>${avatar(id)} ${esc(p.name)}</span><b>${p.score || 0}</b>${(p.streak || 0) >= 3 ? `<i>🔥${p.streak}</i>` : ''}</li>`).join('')}</ol>
         <div class="center"><button class="btn primary big" data-lv="next">${g.k + 1 >= g.n ? '🎉 ' + L('Keputusan akhir', 'Final results') : '▶ ' + L('Soalan seterusnya', 'Next question')}</button></div>`;
+    } else if (BGk && g.state !== 'lobby') { body = window.BG.hostBody(g, h);
     } else if (g.state === 'end' && !W) {
       const r = ranked(), pod = [r[1], r[0], r[2]];
       body = `<h2 class="center">🎉 ${L('Juara Kuiz!', 'Quiz Champions!')}</h2><div class="lv-podium">${pod.map((x, j) => x ? `<div class="lv-pod p${[2, 1, 3][j]}"><div class="lv-av">${avatar(x[0])}</div><b>${esc(x[1].name)}</b><small>${x[1].score || 0} ${L('mata', 'pts')} · ${x[1].ok || 0}✅</small><div class="lv-step">${['🥈', '🥇', '🥉'][j]}</div></div>` : '<div></div>').join('')}</div>
@@ -336,7 +345,7 @@
         <div class="actions-row center"><button class="btn primary" data-lv="cert">🏅 ${L('Sijil juara (AI)', 'Champion certificates (AI)')}</button><button class="btn" data-lv="again">🔁 ${L('Main lagi', 'Play again')}</button></div>`;
       if (!h.confetti) { h.confetti = 1; M().confetti(); }
     } else if (W) body = wolfHost(g, h);
-    return `<div class="lv-stage ${W ? 'wolf ' + (g.state === 'night' || g.state === 'role' ? 'dark' : '') : ''}">${top}${body}</div>`;
+    return `<div class="lv-stage ${BGk ? 'bg ' + (g.state === 'lobby' ? 'lobby' : '') : W ? 'wolf ' + (g.state === 'night' || g.state === 'role' ? 'dark' : '') : ''}">${top}${body}</div>`;
   }
   const choicesHtml = (ch, act) => `<div class="lv-choices">${ch.map((c, j) => `<${act ? `button data-lv="${act}" data-c="${j}"` : 'div'} class="lv-ch ${SHAPES[j][1]}"><span>${SHAPES[j][0]}</span><b>${c}</b></${act ? 'button' : 'div'}>`).join('')}</div>`;
 
@@ -420,7 +429,7 @@
   async function playerListen(pin) {
     playerOpen(pin); const p = LV.p; if (p.uid || p.starting) return; p.starting = true;
     const lv = await window.Sync.liveApp(); p.uid = lv.uid; p.db = lv.db; const ref = gref(lv.db, pin);
-    p.unsub.push(ref.onSnapshot((s) => { const old = p.g; p.g = s.exists ? s.data() : { gone: true }; if (!old || old.i !== p.g.i || old.state !== p.g.state) { p.pick = null; p.localStart = Date.now(); if (['q', 'night', 'vote'].includes(p.g.state)) beep('tick'); } draw(); playerTick(); }, () => { p.g = { gone: true }; draw(); }));
+    p.unsub.push(ref.onSnapshot((s) => { const old = p.g; p.g = s.exists ? s.data() : { gone: true }; if (!old || old.i !== p.g.i || old.state !== p.g.state) { p.pick = null; p.bg = {}; p.localStart = Date.now(); if (['q', 'night', 'vote'].includes(p.g.state)) beep('tick'); } draw(); playerTick(); }, () => { p.g = { gone: true }; draw(); }));
     p.unsub.push(ref.collection('players').doc(lv.uid).onSnapshot((s) => { const first = !p.me && s.exists; p.me = s.exists ? s.data() : null; if (first) setTimeout(pBeat, 0); if (!s.exists && p.g && !p.g.gone) p.kicked = true; draw(); }));
     p.unsub.push(ref.collection('players').onSnapshot((s) => { p.all = {}; s.forEach((d) => (p.all[d.id] = d.data())); if (p.g && p.g.state === 'lobby') draw(); }));
     p.unsub.push(ref.collection('roles').doc(lv.uid).onSnapshot((s) => { p.role = s.exists ? s.data() : null; draw(); }, () => {}));
@@ -465,8 +474,9 @@
     else if (g.gone) body = `<div class="lv-wait">👋<h2>${L('Permainan sudah tamat.', 'The game has ended.')}</h2><a class="btn" href="#/sertai" data-lv="forget">${L('Sertai permainan lain', 'Join another game')}</a></div>`;
     else if (g.state === 'lobby') body = `<div class="lv-wait"><div class="lv-av big">${avatar(p.uid)}</div><h2>${L('Kamu sudah masuk!', 'You\'re in!')}</h2><p>${L('Lihat nama kamu di skrin. Tekan <b>Sedia</b>, kemudian tunggu cikgu mula…', 'See your name on the screen. Press <b>Ready</b>, then wait for the teacher to start…')}</p><button class="btn ${p.ready ? '' : 'primary'} big" data-lv="ready">${p.ready ? '✅ ' + L('Saya sedia! (tekan untuk batal)', "I'm ready! (tap to undo)") : '✋ ' + L('Saya sedia!', "I'm ready!")}</button>${p.rdErr ? `<p class="notice">⚠️ ${esc(p.rdErr)}</p>` : ''}<p class="fine">${Object.keys(p.all || {}).length} ${L('pemain', 'players')}</p></div>`;
     else if (g.kind === 'quiz') body = quizPlayer(g, p, me);
+    else if (g.kind === 'blackgate') body = window.BG.playerBody(g, p, me);
     else body = wolfPlayer(g, p, me);
-    return `<div class="lv-phone ${g && g.kind === 'serigala' && ['night', 'role'].includes(g.state) ? 'dark' : ''}">${head}${body}</div>`;
+    return `<div class="lv-phone ${g && g.kind === 'blackgate' ? 'bg ' + (g.state === 'night' ? 'night' : '') : g && g.kind === 'serigala' && ['night', 'role'].includes(g.state) ? 'dark' : ''}">${head}${body}</div>`;
   }
   function quizPlayer(g, p, me) {
     if (g.state === 'q') {
@@ -534,11 +544,13 @@
       if (a === 'pick') { p.pick = +b.dataset.c; draw(); return; }
       if (a === 'target') return await send(p.pick, b.dataset.id);
       if (a === 'flip') { p.flip = !p.flip; draw(); return; }
+      if (a.startsWith('bg') && window.BG) return await window.BG.click(a, b, e);
       if (a === 'forget') { stopAll(LV.p); LV.p = null; try { localStorage.removeItem('mm_lv_pin'); } catch (x) { /* */ } return; }
     } catch (x) { M().toast('⚠️ ' + esc(x.message)); }
   });
   window.addEventListener('hashchange', () => { if (!/^#\/live/.test(location.hash) && LV.h) { stopAll(LV.h); LV.h = null; } });
   try { M() && (M().S.lvLast = localStorage.getItem('mm_lv_last')); } catch (e) { /* */ }
 
+  window.LIVE_CORE = { LV, gref, say, beep, esc, avatar, isBot, draw, send };
   window.LIVE = { _lv: window.MM_EMU ? LV : undefined, hostView, playerView, canHost: () => !!(window.Sync.user && (window.Sync.isAdmin() || ((window.Sync.acct && window.Sync.acct.role) === 'teacher' && window.Sync.plan && window.Sync.plan.premium))) };
 })();

@@ -63,21 +63,31 @@
         noise(t + 0.64, 0.3, { vol: 0.15, hp: 6000 });
       });
     },
+    grow() { play((t) => { [60, 64, 67, 72, 76, 79, 84].forEach((n, i) => tone(NOTE(n), t + i * 0.07, 0.35, { type: 'triangle', vol: 0.28 })); [72, 76, 79].forEach((n) => tone(NOTE(n), t + 0.55, 1.0, { type: 'sine', vol: 0.14 })); noise(t + 0.5, 0.5, { vol: 0.12, hp: 7000 }); }); },
     lose() { play((t) => { [67, 64, 60, 55].forEach((n, i) => tone(NOTE(n), t + i * 0.16, 0.3, { type: 'triangle', vol: 0.3 })); }); },
 
 
     // ---------- funny animal voices for stickers ----------
-    animal(kind) {
+    // stage: 0 baby (high, short, squeaky) · 1 young · 2 adult · 3 legendary (deeper, with echo + sparkle)
+    animal(kind, stage = 2) {
       play((t) => {
-        const c = ctx;
-        const voice = (f0, f1, dur, { type = 'sawtooth', vol = 0.35, vib = 0, vibF = 6, at = t, q = 1 } = {}) => {
+        const c = ctx, st = Math.max(0, Math.min(3, stage | 0));
+        const pm = [1.7, 1.3, 1, 0.84][st] * (0.95 + Math.random() * 0.1), dm = [0.72, 0.88, 1, 1.18][st];
+        // legendary: a soft echo on everything it says
+        let out = sfxGain;
+        if (st === 3) { const dl = c.createDelay(1), fb = c.createGain(), wet = c.createGain(), mix = c.createGain(); dl.delayTime.value = 0.19; fb.gain.value = 0.35; wet.gain.value = 0.45; mix.connect(sfxGain); mix.connect(dl); dl.connect(fb); fb.connect(dl); dl.connect(wet); wet.connect(sfxGain); out = mix; setTimeout(() => { try { mix.disconnect(); } catch (e) { /* */ } }, 4000); }
+        const voice0 = (f0, f1, dur, o = {}) => voiceRaw(f0 * pm, f1 * pm, dur * dm, { ...o, at: o.at == null ? t : t + (o.at - t) * dm });
+        const voiceRaw = (f0, f1, dur, { type = 'sawtooth', vol = 0.35, vib = 0, vibF = 6, at = t, q = 1 } = {}) => {
           const o = c.createOscillator(), g = c.createGain(), flt = c.createBiquadFilter();
           o.type = type; o.frequency.setValueAtTime(f0, at); o.frequency.exponentialRampToValueAtTime(Math.max(30, f1), at + dur);
           if (vib) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = vibF; lg.gain.value = vib; l.connect(lg); lg.connect(o.frequency); l.start(at); l.stop(at + dur); }
           flt.type = 'lowpass'; flt.frequency.value = Math.max(f0, f1) * 4; flt.Q.value = q;
           g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + 0.03); g.gain.setValueAtTime(vol, at + dur * 0.7); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
-          o.connect(flt); flt.connect(g); g.connect(sfxGain); o.start(at); o.stop(at + dur + 0.05);
+          o.connect(flt); flt.connect(g); g.connect(out); o.start(at); o.stop(at + dur + 0.05);
+          // a little breath makes it sound alive
+          if (type !== 'sine' && st > 0) noise(at, Math.min(dur, 0.25), { vol: vol * 0.12, hp: 1500 });
         };
+        const voice = voice0;
         const S = {
           meow: () => { voice(500, 900, 0.18, { type: 'triangle' }); voice(900, 420, 0.45, { type: 'triangle', at: t + 0.17, vib: 25 }); },
           cluck: () => [0, 0.14, 0.28, 0.5].forEach((d, i) => voice(i === 3 ? 900 : 650, i === 3 ? 1300 : 500, i === 3 ? 0.3 : 0.09, { type: 'square', vol: 0.18, at: t + d })),
@@ -102,8 +112,14 @@
           chomp: () => [0, 0.18].forEach((d) => { noise(t + d, 0.05, { vol: 0.5, hp: 300 }); voice(200, 90, 0.08, { type: 'square', vol: 0.25, at: t + d }); }),
           kaching: () => { tone(NOTE(88), t, 0.08, { type: 'square', vol: 0.2 }); tone(NOTE(95), t + 0.08, 0.4, { type: 'triangle', vol: 0.25 }); noise(t + 0.08, 0.3, { vol: 0.1, hp: 6000 }); },
           fanfare: () => [67, 72, 76, 79].forEach((n, i) => tone(NOTE(n), t + i * 0.1, 0.35, { type: 'sawtooth', vol: 0.18 })),
+          neigh: () => { voice(500, 1100, 0.2, { type: 'sawtooth', vol: 0.25, vib: 40, vibF: 18 }); voice(1100, 380, 0.7, { type: 'sawtooth', vol: 0.25, vib: 70, vibF: 22, at: t + 0.18 }); },
+          hiss: () => noise(t, 0.9 * dm, { vol: 0.3, hp: 4500 }),
+          screech: () => { voice(1800, 2600, 0.12, { type: 'sawtooth', vol: 0.18, q: 6 }); voice(2600, 1400, 0.55, { type: 'sawtooth', vol: 0.18, vib: 80, vibF: 30, q: 6, at: t + 0.1 }); },
+          coo: () => [0, 0.35].forEach((d) => voice(380, 300, 0.3, { type: 'sine', vol: 0.4, vib: 12, vibF: 7, at: t + d })),
         };
         (S[kind] || S.boing)();
+        if (st === 0) [0.05, 0.14].forEach((d) => tone(NOTE(96), t + 0.6 + d, 0.08, { type: 'sine', vol: 0.08 }));
+        if (st === 3) [84, 88, 91, 96].forEach((n, i) => tone(NOTE(n), t + 0.75 + i * 0.07, 0.4, { type: 'triangle', vol: 0.1 }));
       });
     },
     // ---------- background music (cheerful loop) ----------

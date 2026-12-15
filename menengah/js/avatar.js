@@ -116,14 +116,50 @@
 
   // ---- activity frames ----
   const FRAMES = [
-    { id: 'biasa', ms: 'Biasa', en: 'Common', need: 0, c: '#9aa3b5' },
-    { id: 'luarbiasa', ms: 'Luar Biasa', en: 'Uncommon', need: 300, c: '#3cc27a' },
-    { id: 'jarang', ms: 'Jarang', en: 'Rare', need: 1000, c: '#2e8bff' },
-    { id: 'epik', ms: 'Epik', en: 'Epic', need: 2500, c: '#9b5cff' },
-    { id: 'legenda', ms: 'Legenda', en: 'Legendary', need: 5000, c: '#ffb400' },
+    { id: 'biasa', ms: '🍃 Daun · Biasa', en: '🍃 Leaf · Common', need: 0, c: '#9aa3b5' },
+    { id: 'luarbiasa', ms: '💧 Air · Luar Biasa', en: '💧 Water · Uncommon', need: 300, c: '#3cc27a' },
+    { id: 'jarang', ms: '⚡ Petir · Jarang', en: '⚡ Lightning · Rare', need: 1000, c: '#2e8bff' },
+    { id: 'epik', ms: '🔥 Api · Epik', en: '🔥 Fire · Epic', need: 2500, c: '#9b5cff' },
+    { id: 'legenda', ms: '🌌 Kosmik · Legenda', en: '🌌 Cosmic · Legendary', need: 5000, c: '#ffb400' },
   ];
   const activity = (p) => Math.round((p.xp || 0) + ((p.streak && p.streak.best) || (p.streak && p.streak.count) || 0) * 25 + (p.tests || []).length * 40 + Object.keys(p.stickers || {}).length * 15);
   const frameUnlocked = (p) => FRAMES.filter((f) => activity(p) >= f.need);
+  // live particle layer for each element frame (pure CSS animation; nothing loaded from outside)
+  const rep = (k, f) => Array.from({ length: k }, (_, i) => f(i)).join('');
+  const fr = (i, m) => ((i * 0.6180339) % 1) * m; // spread delays evenly but not in step
+  function frameFx(id) {
+    if (id === 'epik') return `<x-fx class="fx fx-fire" aria-hidden="true"><x-c></x-c><x-c class="f2"></x-c><x-c class="f3"></x-c>${rep(24, (i) => { const big = i % 5 === 0 || i % 7 === 3; return `<x-a class="${big ? 'big' : ''}" style="--a:${((i * 360) / 24 + fr(i + 9, 12)).toFixed(1)}deg;--d:-${fr(i, 1.4).toFixed(2)}s;--s:${(big ? 1.05 + fr(i + 3, 0.45) : 0.45 + fr(i + 3, 0.5)).toFixed(2)};--t:${(fr(i + 5, 40) - 20).toFixed(0)}deg;--f:${i % 3 ? 1 : -1};--u:${(0.55 + fr(i + 8, 0.5)).toFixed(2)}s"></x-a>`; })}${rep(7, (i) => `<x-b style="--a:${(i * 51 + 13) % 360}deg;--d:-${fr(i + 2, 2.4).toFixed(2)}s"></x-b>`)}</x-fx>`;
+    if (id === 'luarbiasa') return `<x-fx class="fx fx-water" aria-hidden="true"><x-c></x-c><x-c class="w2"></x-c>${rep(12, (i) => `<x-a style="--a:${(i * 30 + 7) % 360}deg;--d:-${fr(i, 3).toFixed(2)}s;--s:${(0.6 + fr(i + 2, 0.7)).toFixed(2)}"></x-a>`)}</x-fx>`;
+    if (id === 'jarang') return `<x-fx class="fx fx-zap" aria-hidden="true"><x-c></x-c>${rep(7, (i) => `<x-a style="--a:${(i * 51 + 20) % 360}deg;--d:-${fr(i, 2.6).toFixed(2)}s"></x-a>`)}${rep(10, (i) => `<x-b style="--a:${i * 36}deg;--d:-${fr(i + 4, 1.4).toFixed(2)}s"></x-b>`)}</x-fx>`;
+    if (id === 'biasa') return `<x-fx class="fx fx-leaf" aria-hidden="true">${rep(9, (i) => `<x-a style="--a:${i * 40}deg;--d:-${fr(i, 4).toFixed(2)}s;--s:${(0.7 + fr(i + 5, 0.5)).toFixed(2)}"></x-a>`)}</x-fx>`;
+    if (id === 'legenda') return `<x-fx class="fx fx-cosmic" aria-hidden="true"><x-c></x-c>${rep(16, (i) => `<x-a style="--a:${(i * 22.5 + 5) % 360}deg;--d:-${fr(i, 2.2).toFixed(2)}s;--s:${(0.5 + fr(i + 1, 0.8)).toFixed(2)};--r:${(108 + fr(i + 3, 22)).toFixed(0)}%"></x-a>`)}<x-b></x-b><x-b class="c2"></x-b></x-fx>`;
+    return '';
+  }
 
-  window.AVATAR = { chibiSVG, sceneSVG, JERSEY, PARTS, SKIN, HAIRC, OUTC, BG, DEF, PART_LOCK, FRAMES, activity, frameUnlocked, esc };
+  // ---- seasonal characters (Malaysian weather). Learn on different days during the season to unlock; kept forever. ----
+  const SEASONS = [
+    { id: 'tengkujuh', months: [11, 12, 1, 2, 3], ms: 'Musim Tengkujuh', en: 'Monsoon Season', when: ['Nov – Mac', 'Nov – Mar'], i: '🌧️', bg: 'linear-gradient(135deg,#d7ecff,#9cc6f2)',
+      chars: [['🦦', 'Memerang Hujan', 'Rain Otter'], ['🐋', 'Paus Tengkujuh', 'Monsoon Whale'], ['☔', 'Payung Malam', 'Night Umbrella'], ['🌈', 'Pelangi Selepas Ribut', 'After-storm Rainbow']] },
+    { id: 'peralihan', months: [4, 5, 10], ms: 'Musim Peralihan (Ribut Petir)', en: 'Inter-monsoon (Thunderstorms)', when: ['Apr – Mei, Okt', 'Apr – May, Oct'], i: '⛈️', bg: 'linear-gradient(135deg,#e6e0ff,#b6a5f3)',
+      chars: [['🪁', 'Wau Bulan', 'Moon Kite'], ['🌪️', 'Puting Beliung', 'Twister'], ['🦩', 'Flamingo Angin', 'Windy Flamingo'], ['⚡', 'Panahan Kilat', 'Lightning Strike']] },
+    { id: 'panas', months: [6, 7, 8, 9], ms: 'Musim Panas & Buah', en: 'Hot & Fruit Season', when: ['Jun – Sep', 'Jun – Sep'], i: '☀️', bg: 'linear-gradient(135deg,#fff3bf,#ffc56e)',
+      chars: [['🍉', 'Tembikai Segar', 'Fresh Watermelon'], ['🥥', 'Kelapa Cool', 'Cool Coconut'], ['🦎', 'Biawak Berjemur', 'Sunbathing Monitor'], ['🥭', 'Mangga Raja', 'King Mango']] },
+  ];
+  const SEASON_NEED = [1, 3, 6, 10]; // learning days in the season for character 1..4
+  const seasonNow = (d = new Date()) => SEASONS.find((x) => x.months.includes(d.getMonth() + 1));
+  const seasonKey = (d = new Date()) => { const z = seasonNow(d), m = d.getMonth() + 1; return z.id + '-' + (z.id === 'tengkujuh' && m <= 3 ? d.getFullYear() - 1 : d.getFullYear()); };
+  // count today once for the current season; returns the characters newly unlocked
+  function seasonTick(p, today) {
+    const z = seasonNow(), key = seasonKey();
+    if (!p.season || p.season.key !== key) p.season = { key, n: 0, last: '' };
+    p.seasonOwn = p.seasonOwn || [];
+    if (p.season.last === today) return [];
+    p.season.last = today; p.season.n += 1;
+    const out = [];
+    z.chars.forEach(([e], k) => { if (p.season.n >= SEASON_NEED[k] && !p.seasonOwn.includes(e)) { p.seasonOwn.push(e); out.push(z.chars[k]); } });
+    return out;
+  }
+  const seasonDays = (p) => (p.season && p.season.key === seasonKey() ? p.season.n : 0);
+
+  window.AVATAR = { chibiSVG, sceneSVG, JERSEY, PARTS, SKIN, HAIRC, OUTC, BG, DEF, PART_LOCK, FRAMES, activity, frameUnlocked, frameFx, esc, SEASONS, SEASON_NEED, seasonNow, seasonKey, seasonTick, seasonDays };
 })();

@@ -39,7 +39,21 @@
   function ask(msg, yes, no) { return new Promise((res) => { const d = document.createElement('div'); d.className = 'gover modal'; d.innerHTML = `<div class="gover-c"><p style="font-weight:800;font-size:18px">${msg}</p><div class="actions-row center"><button class="btn primary" data-y>${yes || L('Ya', 'Yes')}</button><button class="btn" data-n>${no || L('Batal', 'Cancel')}</button></div></div>`; document.body.appendChild(d); d.querySelector('[data-y]').onclick = () => { d.remove(); res(true); }; d.querySelector('[data-n]').onclick = () => { d.remove(); res(false); }; }); }
   const beep = (ok) => { if (window.SFX) ok ? SFX.correct() : SFX.wrong(); };
   function confetti() { const box = document.createElement('div'); box.className = 'confetti'; const em = ['🎉', '⭐', '✨', '🏆', '🎊']; for (let i = 0; i < 28; i++) { const s = document.createElement('span'); s.textContent = em[i % em.length]; s.style.left = Math.random() * 100 + 'vw'; s.style.animationDelay = Math.random() * 0.6 + 's'; s.style.fontSize = 18 + Math.random() * 18 + 'px'; box.appendChild(s); } document.body.appendChild(box); setTimeout(() => box.remove(), 3200); }
-  function touchStreak() { const p = S.p, d = today(); if (p.streak.last === d) return; const y = new Date(Date.now() - 864e5); const ys = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`; p.streak.count = p.streak.last === ys ? p.streak.count + 1 : 1; p.streak.last = d; }
+  // seasonal characters (Malaysian weather): each day of learning in the season counts once
+  function seasonCheck(p, d) {
+    if (!window.AVATAR || !AVATAR.seasonTick || !p) return;
+    const got = AVATAR.seasonTick(p, d || today()), z = AVATAR.seasonNow();
+    if (got.length) { Store.put(p); setTimeout(() => { toast(`${z.i} ${L('Watak musim baharu', 'New season character')}: ${got.map((c) => c[0] + ' ' + L(c[1], c[2])).join(', ')}!`); window.SFX && SFX.grow && SFX.grow(); }, 1400); }
+  }
+  function seasonPicker(D) {
+    const A = window.AVATAR; if (!A || !A.SEASONS) return '';
+    const p = S.p; seasonCheck(p); const z = A.seasonNow(), own = p.seasonOwn || [], n = A.seasonDays(p);
+    const past = A.SEASONS.filter((x) => x.id !== z.id).flatMap((x) => x.chars).filter(([e]) => own.includes(e));
+    return `<div class="season-box" style="--sbg:${z.bg}"><div class="season-h"><span class="season-i">${z.i}</span><div><b>${L('Watak musim ini', 'This season\'s characters')}: ${L(z.ms, z.en)}</b><small>${L(z.when[0], z.when[1])} · ${L(`${n} hari belajar musim ini — buka pada hari ke-1, 3, 6 & 10`, `${n} learning days this season — unlocks on day 1, 3, 6 & 10`)}</small></div></div>
+      <div class="avgrid season">${z.chars.map(([e, ms, en], k) => own.includes(e) ? `<button data-act="avemoji" data-e="${e}" class="${D.e === e ? 'on' : ''}" title="${esc(L(ms, en))}">${e}</button>` : `<button disabled class="lock" title="${esc(L(ms, en))}">${e}<small>${n}/${A.SEASON_NEED[k]}</small></button>`).join('')}</div>
+      ${past.length ? `<small class="fine">${L('Dari musim lepas', 'From past seasons')}:</small><div class="avgrid season">${past.map(([e, ms, en]) => `<button data-act="avemoji" data-e="${e}" class="${D.e === e ? 'on' : ''}" title="${esc(L(ms, en))}">${e}</button>`).join('')}</div>` : ''}</div>`;
+  }
+  function touchStreak() { const p = S.p, d = today(); if (p.streak.last === d) return; const y = new Date(Date.now() - 864e5); const ys = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`; p.streak.count = p.streak.last === ys ? p.streak.count + 1 : 1; p.streak.last = d; seasonCheck(p, d); }
   const level = (xp) => Math.floor(Math.sqrt(xp / 60)) + 1;
   const levelName = (lv) => L(['Perantis', 'Penjelajah', 'Pemikir', 'Penyelesai', 'Pakar', 'Juara', 'Sifu', 'Legenda'], ['Apprentice', 'Explorer', 'Thinker', 'Solver', 'Expert', 'Champion', 'Master', 'Legend'])[Math.min(7, Math.floor((lv - 1) / 3))];
   const chProg = (key) => { const u = S.p.ch[key]; return u ? { n: u.n, c: u.c, best: u.best || 0, pct: pct(u.c, u.n) } : { n: 0, c: 0, best: 0, pct: 0 }; };
@@ -68,24 +82,26 @@
     if (!S.p || !window.STICKERS) return;
     const st = STICKERS.pick(luck); S.p.stickers = S.p.stickers || {};
     const n = (S.p.stickers[st.id] || 0) + 1; S.p.stickers[st.id] = n; Store.put(S.p);
-    revealQ.push({ st, n, reason }); if (revealQ.length === 1) setTimeout(showReveal, 650);
+    const grew = n > 1 && STICKERS.stageOf(st, n) > STICKERS.stageOf(st, n - 1);
+    revealQ.push({ st, n, reason, grew }); if (revealQ.length === 1) setTimeout(showReveal, 650);
   }
   function showReveal() {
-    const item = revealQ[0]; if (!item) return; const { st, n, reason } = item; const have = Object.keys(S.p.stickers || {}).length;
+    const item = revealQ[0]; if (!item) return; const { st, n, reason, grew } = item; const have = Object.keys(S.p.stickers || {}).length, tier = STICKERS.STAGE[STICKERS.stageOf(st, n)];
     const d = document.createElement('div'); d.className = 'gover modal reveal';
-    d.innerHTML = `<div class="gover-c reveal-c r${st.r}"><div class="reveal-t">${n === 1 ? L('🎁 Kad baharu!', '🎁 New card!') : L(`🎁 Dapat lagi! ×${n}`, `🎁 Got it again! ×${n}`)}</div><div class="fine">${esc(reason)}</div>
-      <div class="pack"><div class="pack-in">${STICKERS.html(st, { big: true })}</div></div><div class="fine">🃏 ${have}/${STICKERS.list.length}</div>
+    d.innerHTML = `<div class="gover-c reveal-c r${STICKERS.stageOf(st, n) + 1} ${grew ? 'grew' : ''}"><div class="reveal-t">${grew ? `${tier[2]} ${L(`Kad naik taraf: ${tier[0]}!`, `Card upgraded: ${tier[1]}!`)}` : n === 1 ? L('🎁 Kad baharu!', '🎁 New card!') : L(`🎁 Dapat lagi! ×${n} — makin hampir naik taraf`, `🎁 Got it again! ×${n} — closer to an upgrade`)}</div><div class="fine">${esc(reason)}</div>
+      <div class="pack"><div class="pack-in">${STICKERS.html(st, { big: true, count: n })}</div></div><div class="fine">🃏 ${have}/${STICKERS.list.length}</div>
       <div class="actions-row center"><button class="btn primary" data-r="ok">${L('Mantap! 🔥', 'Awesome! 🔥')}</button><button class="btn" data-r="album">🃏 ${L('Album', 'Album')}</button></div></div>`;
-    document.body.appendChild(d); window.SFX && SFX.win(); setTimeout(() => STICKERS.sound(st.id), 650); if (st.r >= 3 || n === 1) confetti();
+    document.body.appendChild(d); window.SFX && (grew && SFX.grow ? SFX.grow() : SFX.win()); setTimeout(() => STICKERS.sound(st.id, n), 650); if (grew || st.r >= 3 || n === 1) confetti();
     const close = (toAlbum) => { d.remove(); revealQ.shift(); if (toAlbum) go('#/album'); if (revealQ.length) setTimeout(showReveal, 300); };
     d.querySelector('[data-r=ok]').onclick = () => close(false); d.querySelector('[data-r=album]').onclick = () => close(true);
   }
   function viewAlbum() {
     const mine = S.p.stickers || {}, all = STICKERS.list, got = all.filter((x) => mine[x.id]).length;
-    const byR = [1, 2, 3, 4].map((r) => [r, all.filter((x) => x.r === r && mine[x.id]).length, all.filter((x) => x.r === r).length]);
+    const byS = [0, 1, 2, 3].map((k) => all.filter((x) => mine[x.id] && STICKERS.stageOf(x, mine[x.id]) === k).length);
     return shell(`<h2 class="page-t">🃏 ${L('Album Kad Legenda Matematik', 'Maths Legends Card Album')}</h2>
       <p class="lead">${L('Kumpul kad tokoh, nombor dan idea terkenal! Dapatkan kad apabila <b>lulus latihan (80%+)</b>, <b>ujian (70%+)</b>, <b>Cabaran Harian</b>, <b>kertas SPM</b> atau <b>rekod permainan</b>. Ketik kad untuk bunyinya.', 'Collect famous mathematicians, numbers and ideas! Earn cards by <b>passing practice (80%+)</b>, <b>tests (70%+)</b>, the <b>Daily Challenge</b>, <b>SPM papers</b> or <b>game records</b>. Tap a card to hear it.')}</p>
-      <div class="albumbar"><div class="ab-big">${got}<small>/${all.length}</small></div><div style="flex:1"><div class="ab-track"><i style="width:${pct(got, all.length)}%"></i></div><div class="ab-r">${byR.map(([r, g, n]) => `<span style="--rc:${STICKERS.RARITY[r][2]}">${'★'.repeat(r)} ${L(STICKERS.RARITY[r][0], STICKERS.RARITY[r][1])} ${g}/${n}</span>`).join('')}</div></div></div>
+      <div class="albumbar"><div class="ab-big">${got}<small>/${all.length}</small></div><div style="flex:1"><div class="ab-track"><i style="width:${pct(got, all.length)}%"></i></div><div class="ab-r">${byS.map((g, k) => `<span style="--rc:${STICKERS.RARITY[k + 1][2]}">${STICKERS.STAGE[k][2]} ${L(STICKERS.STAGE[k][0], STICKERS.STAGE[k][1])} · ${L(STICKERS.RARITY[k + 1][0], STICKERS.RARITY[k + 1][1])} <b>${g}</b></span>`).join('')}</div></div></div>
+      <div class="grow-how"><span>◆ ${L('Asas', 'Base')}</span><i>›</i><span>🥈 ${L('Perak', 'Silver')}</span><i>›</i><span>🥇 ${L('Emas', 'Gold')}</span><i>›</i><span>💎 ${L('Prisma', 'Prismatic')}</span><small>${L('Dapat kad yang sama lagi untuk naik taraf kemasan kad. Kad yang jarang naik taraf lebih cepat.', 'Get the same card again to upgrade its finish. Rarer cards upgrade faster.')}</small></div>
       <div class="album">${all.map((x) => STICKERS.html(x, { locked: !mine[x.id], count: mine[x.id] || 0 })).join('')}</div>`, '#/album');
   }
 
@@ -362,11 +378,11 @@
   const roleName = (r) => ({ parent: whoName(WHO()) || L('Ibu bapa', 'Parent'), student: L('Pelajar', 'Student'), teacher: L('Guru', 'Teacher'), guest: L('Tetamu', 'Guest') })[r] || r;
   const planLabel = () => { const pl = (window.Sync && Sync.plan) || {}; if (!pl.premium) return L('Percuma', 'Free'); return ({ admin: 'Admin', pilot: L('Perintis (Premium)', 'Pilot (Premium)'), premium: 'Premium', temp: L('Premium sementara', 'Temporary Premium'), class: L('Premium melalui kelas', 'Premium via class') })[pl.source] || 'Premium'; };
   const FRAMES = [
-    { id: 'biasa', ms: 'Biasa', en: 'Common', need: 0, c: '#9aa3b5' },
-    { id: 'luarbiasa', ms: 'Luar Biasa', en: 'Uncommon', need: 300, c: '#3cc27a' },
-    { id: 'jarang', ms: 'Jarang', en: 'Rare', need: 1000, c: '#2e8bff' },
-    { id: 'epik', ms: 'Epik', en: 'Epic', need: 2500, c: '#9b5cff' },
-    { id: 'legenda', ms: 'Legenda', en: 'Legendary', need: 5000, c: '#ffb400' },
+    { id: 'biasa', ms: '🍃 Daun · Biasa', en: '🍃 Leaf · Common', need: 0, c: '#9aa3b5' },
+    { id: 'luarbiasa', ms: '💧 Air · Luar Biasa', en: '💧 Water · Uncommon', need: 300, c: '#3cc27a' },
+    { id: 'jarang', ms: '⚡ Petir · Jarang', en: '⚡ Lightning · Rare', need: 1000, c: '#2e8bff' },
+    { id: 'epik', ms: '🔥 Api · Epik', en: '🔥 Fire · Epic', need: 2500, c: '#9b5cff' },
+    { id: 'legenda', ms: '🌌 Kosmik · Legenda', en: '🌌 Cosmic · Legendary', need: 5000, c: '#ffb400' },
   ];
   // activity points: XP + streak + tests + SPM papers + album cards (same scale as Tahun 1–6)
   const activity = (p) => Math.round((p.xp || 0) + ((p.streak && (p.streak.best || p.streak.count)) || 0) * 25 + (p.tests || []).length * 40 + (p.papers || []).length * 60 + Object.keys(p.stickers || {}).length * 15);
@@ -377,7 +393,7 @@
   const AVBG = ['#ffd6e0', '#ffe8c2', '#fff3b0', '#d6f5d6', '#cdeffd', '#dcd6ff', '#f3d6ff', '#e8e8ef', '#2b2d5c'];
   const lvlOf = (p) => Math.floor(Math.sqrt(((p && p.xp) || 0) / 50)) + 1;
   const avInner = (a, p) => (a && a.chibi && window.AVATAR ? AVATAR.chibiSVG(a.chibi) : a && a.e ? esc(a.e) : esc((((p && p.name) || '?').trim()[0] || '?').toUpperCase()));
-  const avatarHtml = (p, size = 40, frameId) => { const f = frameId !== undefined ? FRAMES.find((x) => x.id === frameId) : frameOf(p), a = p && p.avatar; return `<span class="av-ring ${f ? 'fr-' + f.id : ''}" style="--s:${size}px${f ? `;--fc:${f.c}` : ''}" title="${f ? L('Bingkai', 'Frame') + ': ' + L(f.ms, f.en) : ''}"><span class="av-in ${a && a.chibi ? 'chibi' : a && a.e ? 'emo' : ''}" ${a && (a.e || a.chibi) ? `style="background:${esc(a.chibi ? (window.AVATAR ? AVATAR.BG[a.chibi.bg || 0] : '#cdeffd') : a.bg || '#e8e8ef')}"` : ''}>${avInner(a, p)}</span></span>`; };
+  const avatarHtml = (p, size = 40, frameId) => { const f = frameId !== undefined ? FRAMES.find((x) => x.id === frameId) : frameOf(p), a = p && p.avatar; return `<span class="av-ring ${f ? 'fr-' + f.id : ''}" style="--s:${size}px${f ? `;--fc:${f.c}` : ''}" title="${f ? L('Bingkai', 'Frame') + ': ' + L(f.ms, f.en) : ''}"><span class="av-in ${a && a.chibi ? 'chibi' : a && a.e ? 'emo' : ''}" ${a && (a.e || a.chibi) ? `style="background:${esc(a.chibi ? (window.AVATAR ? AVATAR.BG[a.chibi.bg || 0] : '#cdeffd') : a.bg || '#e8e8ef')}"` : ''}>${avInner(a, p)}</span>${f && size >= 40 && window.AVATAR && AVATAR.frameFx ? AVATAR.frameFx(f.id) : ''}</span>`; };
   function framesCard() {
     const p = S.p, pts = activity(p), cur = frameOf(p); const next = FRAMES.find((f) => pts < f.need);
     return `<div class="card"><h3>🖼️ ${L('Bingkai keaktifan', 'Activity frames')} ${PREM() ? '' : '<span class="pill">⭐ Premium</span>'}</h3>
@@ -411,7 +427,7 @@
         <a class="btn kadbtn" href="#/kad">🪪 ${L('Kad Pemain saya', 'My Player Card')}</a>
         <p class="fine">🔒 ${L('Tiada gambar sebenar dimuat naik — selamat untuk pelajar.', 'No real photos are uploaded — safe for students.')}</p></div>
       <div class="card avtools">${D.mode === 'chibi' ? `<div class="modesw avtabs">${Object.entries(tabs).map(([k, l]) => `<a href="#/avatar?tab=${k}" class="${tab === k ? 'on' : ''}">${l}</a>`).join('')}</div><div class="avpanel">${panel[tab] || panel.wajah}</div>`
-        : D.mode === 'emoji' ? `<h4>${L('Pilih watak', 'Choose a character')}</h4><div class="avgrid">${AVS.map((e) => `<button data-act="avemoji" data-e="${e}" class="${D.e === e ? 'on' : ''}">${e}</button>`).join('')}${AVS_LOCK.map(([e, n]) => lv >= n ? `<button data-act="avemoji" data-e="${e}" class="${D.e === e ? 'on' : ''}">${e}</button>` : `<button class="lock" disabled>${e}<small>🔒L${n}</small></button>`).join('')}</div>
+        : D.mode === 'emoji' ? `<h4>${L('Pilih watak', 'Choose a character')}</h4><div class="avgrid">${AVS.map((e) => `<button data-act="avemoji" data-e="${e}" class="${D.e === e ? 'on' : ''}">${e}</button>`).join('')}${AVS_LOCK.map(([e, n]) => lv >= n ? `<button data-act="avemoji" data-e="${e}" class="${D.e === e ? 'on' : ''}">${e}</button>` : `<button class="lock" disabled>${e}<small>🔒L${n}</small></button>`).join('')}</div>${seasonPicker(D)}
           <h4>${L('Warna latar', 'Background')}</h4><div class="avsw">${AVBG.map((c) => `<button data-act="avbg" data-bg="${c}" style="background:${c}" class="${D.bg === c ? 'on' : ''}" aria-label="${c}"></button>`).join('')}</div>`
         : `<p>${L('Huruf pertama nama anda dalam bulatan berwarna.', 'The first letter of your name in a coloured circle.')}</p>`}
         <p class="fine">🖼️ ${L('Bingkai keliling gambar dipilih dalam kad <b>Bingkai keaktifan</b> di Profil.', 'The frame around the picture is chosen in the <b>Activity frames</b> card in Profile.')}</p></div></div>`, '#/profil');
@@ -1320,7 +1336,7 @@
     if (b.dataset.sym) { const inp = b.closest('form').querySelector('input[name=ans]'); if (inp && !inp.disabled) { inp.value += b.dataset.sym; inp.focus(); } return; }
     const a = b.dataset.act;
     if (b.tagName === 'A' && b.getAttribute('href') === '#') e.preventDefault();
-    if (a === 'stksnd') { STICKERS.sound(b.dataset.id); b.classList.remove('wiggle'); void b.offsetWidth; b.classList.add('wiggle'); return; }
+    if (a === 'stksnd') { STICKERS.sound(b.dataset.id, b.dataset.n); b.classList.remove('wiggle'); void b.offsetWidth; b.classList.add('wiggle'); return; }
     if (a === 'print-cert') { const h = certHTML(+b.dataset.f); if (h) doPrint(h, `${L('Sijil', 'Certificate')} ${S.p.name} ${T(+b.dataset.f)}`); return; }
     if (a === 'jump') { e.preventDefault(); const t = document.getElementById(b.dataset.to); if (t) window.scrollTo({ top: t.getBoundingClientRect().top + window.scrollY - 80, behavior: 'smooth' }); return; }
     if (a === 'flow-replay') { const f = b.closest('.flow'); f.classList.remove('play'); window.VISUAL.drawFlow(f); void f.offsetWidth; f.classList.add('play'); return; }

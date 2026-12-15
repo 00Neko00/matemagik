@@ -1,198 +1,158 @@
-/* MateMagik — 🧊 Pulau Kubus (Cube Island): a 3D block world where maths unlocks treasure.
-   Our own design: a blocky avatar explores an island, mines and builds with blocks, climbs a parkour tower,
-   and answers a maths question (for the player's Tahun) to open treasure chests and crack gem ores.
-   Single player; progress is saved on this device per profile and island. Touch, mouse + keyboard. three.js r159. */
+/* MateMagik — 🏝️ Pulau Magik 3D: a smooth low-poly island adventure where maths opens the way.
+   Our own design: a round cartoon hero runs, jumps and double-jumps across rolling hills, collects floating gems,
+   opens treasure chests and magic gates by answering a maths question for the player's Tahun,
+   and climbs a floating parkour path with checkpoints to the Star Chest in the sky.
+   Single player; progress saved on this device per profile and island. Touch, mouse + keyboard. three.js r159. */
 (function () {
   const L = (a, b) => window.L(a, b);
   const M = () => window.MM;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const LITE = () => document.documentElement.classList.contains('lite');
-
-  // ---------- blocks ----------
-  // id: [name ms, name en, solid, see-through, math?]   tiles: [top, side, bottom] in the texture atlas
-  const AIR = 0, GRASS = 1, DIRT = 2, STONE = 3, SAND = 4, WOOD = 5, LEAF = 6, WATER = 7, GEM = 8, GOLD = 9, CHEST = 10, SNOW = 11, ICE = 12, CACTUS = 13, PLANK = 14, GLASS = 15, BRICK = 16, STAR = 17;
-  const BL = {
-    1: ['Rumput', 'Grass', 1, 0, 0, [0, 1, 2]], 2: ['Tanah', 'Dirt', 1, 0, 0, [2, 2, 2]], 3: ['Batu', 'Stone', 1, 0, 0, [3, 3, 3]], 4: ['Pasir', 'Sand', 1, 0, 0, [4, 4, 4]],
-    5: ['Kayu', 'Wood', 1, 0, 0, [6, 5, 6]], 6: ['Daun', 'Leaves', 1, 1, 0, [7, 7, 7]], 7: ['Air', 'Water', 0, 1, 0, [8, 8, 8]], 8: ['Bijih Permata', 'Gem Ore', 1, 0, 1, [9, 9, 9]],
-    9: ['Bijih Emas', 'Gold Ore', 1, 0, 1, [10, 10, 10]], 10: ['Peti Harta', 'Treasure Chest', 1, 0, 1, [11, 12, 11]], 11: ['Salji', 'Snow', 1, 0, 0, [13, 14, 2]], 12: ['Ais', 'Ice', 1, 0, 0, [15, 15, 15]],
-    13: ['Kaktus', 'Cactus', 1, 0, 0, [16, 17, 16]], 14: ['Papan', 'Planks', 1, 0, 0, [18, 18, 18]], 15: ['Kaca', 'Glass', 1, 1, 0, [19, 19, 19]], 16: ['Bata', 'Bricks', 1, 0, 0, [20, 20, 20]], 17: ['Peti Bintang', 'Star Chest', 1, 0, 1, [21, 22, 21]],
-  };
-  const solid = (b) => !!(b && BL[b] && BL[b][2]);
-  const seeThrough = (b) => !b || (BL[b] && BL[b][3]);
-  const BUILDABLE = [PLANK, BRICK, GLASS, STONE, DIRT, SAND, WOOD, LEAF, SNOW];
+  const sfx = (k) => { try { window.SFX && window.SFX[k] && window.SFX[k](); } catch (e) { /* */ } };
 
   // ---------- islands ----------
   const ISLANDS = [
-    { id: 1, i: '🌳', ms: 'Pulau Hutan', en: 'Forest Island', free: true, top: GRASS, under: DIRT, beach: SAND, tree: 'oak', sky: 0x8fd3ff, fog: 0xbfe6ff, seed: 7 },
-    { id: 2, i: '🏜️', ms: 'Pulau Gurun', en: 'Desert Island', top: SAND, under: SAND, beach: SAND, tree: 'cactus', sky: 0xffd9a0, fog: 0xffe8c4, seed: 21 },
-    { id: 3, i: '❄️', ms: 'Pulau Salji', en: 'Snow Island', top: SNOW, under: DIRT, beach: ICE, tree: 'pine', sky: 0xcfe7ff, fog: 0xeaf4ff, seed: 42 },
+    { id: 1, i: '🌴', ms: 'Pulau Hutan', en: 'Forest Island', free: true, seed: 7, sky: [0x5fb8ff, 0xd8f0ff], fog: 0xcfeaff, sea: 0x2f8fe0, sand: 0xf2dca0, grass: [0x6cc24a, 0x4fa83a], rock: 0x8f96a3, peak: 0xb7bfca, tree: 'round', leaf: [0x3fa34d, 0x5cc25a, 0x2e8b3e] },
+    { id: 2, i: '🏜️', ms: 'Pulau Gurun', en: 'Desert Island', seed: 21, sky: [0xffb46b, 0xfff0d6], fog: 0xffe6c4, sea: 0x31b5c9, sand: 0xf6d38b, grass: [0xe8bf6a, 0xd9a957], rock: 0xc98a5a, peak: 0xe3a876, tree: 'palm', leaf: [0x56b04a, 0x6fc35a, 0x3e9a3c] },
+    { id: 3, i: '❄️', ms: 'Pulau Salji', en: 'Snow Island', seed: 42, sky: [0x7fb2ff, 0xeef6ff], fog: 0xe6f1ff, sea: 0x3a78c9, sand: 0xdfe9f2, grass: [0xf4f8ff, 0xe3ecf7], rock: 0x7c8797, peak: 0xffffff, tree: 'pine', leaf: [0x2f7d5a, 0x3b9468, 0x25694b] },
   ];
-  const W = 56, D = 56, H = 28, SEA = 6;
+  const SIZE = 120, SEG = 96, SEA = 0;
 
   // ---------- seeded noise ----------
   function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); }
   function noise2(seed) {
     const r = rng(seed), P = new Float32Array(64 * 64); for (let k = 0; k < P.length; k++) P[k] = r();
-    const at = (x, y) => P[((x & 63) * 64) + (y & 63)];
-    const sm = (t) => t * t * (3 - 2 * t);
+    const at = (x, y) => P[((x & 63) * 64) + (y & 63)], sm = (t) => t * t * (3 - 2 * t);
     return (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), xf = sm(x - xi), yf = sm(y - yi); const a = at(xi, yi), b = at(xi + 1, yi), c = at(xi, yi + 1), d = at(xi + 1, yi + 1); return a + (b - a) * xf + (c - a) * yf + (a - b - c + d) * xf * yf; };
   }
 
-  // ---------- world ----------
-  const idx = (x, y, z) => x + z * W + y * W * D;
-  function makeWorld(isl) {
-    const w = new Uint8Array(W * D * H), r = rng(isl.seed * 977), n1 = noise2(isl.seed), n2 = noise2(isl.seed + 9);
-    const hmap = [];
-    for (let x = 0; x < W; x++) for (let z = 0; z < D; z++) {
-      const dx = (x - W / 2) / (W / 2), dz = (z - D / 2) / (D / 2), fall = Math.max(0, 1 - Math.sqrt(dx * dx + dz * dz) * 1.08);
-      let h = Math.floor(SEA - 3 + fall * 7 + n1(x / 9, z / 9) * 4 * fall + n2(x / 4, z / 4) * 1.5 * fall);
-      h = Math.max(1, Math.min(H - 8, h)); hmap[x * D + z] = h;
-      for (let y = 0; y <= h; y++) {
-        let b = y < h - 3 ? STONE : y < h ? isl.under : (h <= SEA ? isl.beach : isl.top);
-        if (y === 0) b = STONE;
-        w[idx(x, y, z)] = b;
-      }
-      for (let y = h + 1; y <= SEA; y++) w[idx(x, y, z)] = WATER;
+  // ---------- island shape: one height grid used by both the mesh and the physics ----------
+  function makeTerrain(isl) {
+    const n1 = noise2(isl.seed), n2 = noise2(isl.seed + 5), N = SEG + 1, step = SIZE / SEG, hs = new Float32Array(N * N);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+      const x = -SIZE / 2 + i * step, z = -SIZE / 2 + j * step, r = Math.hypot(x, z) / (SIZE * 0.42);
+      const fall = Math.max(0, 1 - r * r);
+      let h = -3 + fall * (4.2 + n1(x / 14 + 3, z / 14 + 3) * 7 + n2(x / 5, z / 5) * 1.3);
+      if (Math.hypot(x, z) < 9) h = h * 0.4 + 1.6 * 0.6; // a gentle meadow in the middle to start on
+      hs[j * N + i] = h;
     }
-    const top = (x, z) => hmap[x * D + z];
-    const set = (x, y, z, b) => { if (x >= 0 && x < W && z >= 0 && z < D && y >= 0 && y < H) w[idx(x, y, z)] = b; };
-    const get = (x, y, z) => (x >= 0 && x < W && z >= 0 && z < D && y >= 0 && y < H ? w[idx(x, y, z)] : AIR);
-    // plants
-    for (let k = 0; k < 70; k++) {
-      const x = 3 + Math.floor(r() * (W - 6)), z = 3 + Math.floor(r() * (D - 6)), h = top(x, z);
-      if (h <= SEA + 1 || Math.abs(x - W / 2) + Math.abs(z - D / 2) < 6) continue;
-      if (isl.tree === 'cactus') { const t = 2 + Math.floor(r() * 2); for (let y = 1; y <= t; y++) set(x, h + y, z, CACTUS); continue; }
-      const t = 3 + Math.floor(r() * 2); for (let y = 1; y <= t; y++) set(x, h + y, z, WOOD);
-      const rad = isl.tree === 'pine' ? [2, 2, 1, 1, 0] : [2, 2, 2, 1];
-      rad.forEach((rr, j) => { const y = h + t - 1 + j; for (let a = -rr; a <= rr; a++) for (let c = -rr; c <= rr; c++) if (Math.abs(a) + Math.abs(c) <= rr + 1 && get(x + a, y, z + c) === AIR) set(x + a, y, z + c, isl.tree === 'pine' && j % 2 ? SNOW : LEAF); });
-    }
-    // gem & gold ores on hillsides, treasure chests on the ground
-    const spots = [];
-    for (let x = 2; x < W - 2; x++) for (let z = 2; z < D - 2; z++) { const h = top(x, z); if (h > SEA) spots.push([x, h, z]); }
-    for (let k = 0; k < 34; k++) { const [x, h, z] = spots[Math.floor(r() * spots.length)]; const y = h - Math.floor(r() * 2); if (get(x, y, z) !== AIR) set(x, y, z, k % 3 === 0 ? GOLD : GEM); }
-    const chests = [];
-    for (let k = 0; k < 8; k++) { const [x, h, z] = spots[Math.floor(r() * spots.length)]; if (get(x, h + 1, z) === AIR) { set(x, h + 1, z, CHEST); chests.push([x, h + 1, z]); } }
-    // parkour tower near spawn, with a Star Chest on top
-    const cx = W / 2 + 6, cz = D / 2 - 6, base = Math.max(top(cx, cz), SEA) + 1;
-    let px = cx, pz = cz, py = base;
-    for (let s = 0; s < 14; s++) { const ang = s * 0.9; px = Math.round(cx + Math.cos(ang) * 3); pz = Math.round(cz + Math.sin(ang) * 3); py = base + 1 + Math.floor(s * 1.1); set(px, py, pz, s % 4 === 3 ? GLASS : BRICK); }
-    set(cx, py + 1, cz, BRICK); set(cx + 1, py + 1, cz, BRICK); set(cx, py + 1, cz + 1, BRICK); set(cx + 1, py + 1, cz + 1, BRICK); set(cx, py + 2, cz, STAR);
-    for (let y = base; y <= py; y++) set(cx, y, cz, BRICK);
-    const sh = Math.max(top(W / 2, D / 2), SEA);
-    return { w, get, set, spawn: [W / 2 + 0.5, sh + 1.05, D / 2 + 0.5], star: [cx, py + 2, cz] };
-  }
-
-  // ---------- texture atlas (drawn here, 16×16 px pixel art, 8 tiles per row) ----------
-  function atlas() {
-    const T = 16, cols = 8, rows = 3, c = document.createElement('canvas'); c.width = T * cols; c.height = T * rows;
-    const g = c.getContext('2d'), r = rng(5);
-    const tile = (n, base, spots, spotCol, opts = {}) => {
-      const ox = (n % cols) * T, oy = Math.floor(n / cols) * T;
-      for (let y = 0; y < T; y++) for (let x = 0; x < T; x++) {
-        let col = base;
-        if (opts.side && y < (opts.side + (r() < 0.4 ? 1 : 0))) col = opts.sideCol;
-        const v = (r() - 0.5) * (opts.var || 18);
-        let [R, G, B] = col.map((k) => Math.max(0, Math.min(255, k + v)));
-        if (spots && r() < spots) [R, G, B] = spotCol;
-        if (opts.hole && r() < opts.hole) { g.clearRect(ox + x, oy + y, 1, 1); continue; }
-        if (opts.alpha) { g.fillStyle = `rgba(${R | 0},${G | 0},${B | 0},${opts.alpha})`; } else g.fillStyle = `rgb(${R | 0},${G | 0},${B | 0})`;
-        g.fillRect(ox + x, oy + y, 1, 1);
-      }
-      if (opts.draw) opts.draw(g, ox, oy, T);
+    const height = (x, z) => {
+      const fi = (x + SIZE / 2) / step, fj = (z + SIZE / 2) / step;
+      if (fi < 0 || fj < 0 || fi >= SEG || fj >= SEG) return -4;
+      const i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j;
+      const a = hs[j * N + i], b = hs[j * N + i + 1], c = hs[(j + 1) * N + i], d = hs[(j + 1) * N + i + 1];
+      return u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v); // same triangles as the mesh
     };
-    tile(0, [92, 181, 74]); tile(1, [134, 96, 67], 0, 0, { side: 4, sideCol: [92, 181, 74] }); tile(2, [134, 96, 67]); tile(3, [128, 128, 132], 0.06, [100, 100, 104]);
-    tile(4, [226, 208, 150], 0.05, [205, 186, 128]); tile(5, [112, 82, 50], 0, 0, { draw: (g, ox, oy) => { g.fillStyle = 'rgba(70,50,30,.6)'; for (let k = 2; k < 16; k += 5) g.fillRect(ox + k, oy, 1, 16); } });
-    tile(6, [160, 124, 80], 0, 0, { draw: (g, ox, oy) => { g.strokeStyle = 'rgba(100,70,40,.8)'; g.strokeRect(ox + 3.5, oy + 3.5, 9, 9); } });
-    tile(7, [58, 150, 60], 0.12, [40, 110, 40], { hole: 0.12 }); tile(8, [52, 120, 220], 0, 0, { alpha: 0.75, var: 10 });
-    tile(9, [128, 128, 132], 0.13, [70, 225, 255], { var: 12 }); tile(10, [128, 128, 132], 0.13, [255, 205, 40], { var: 12 });
-    const chest = (top) => (g, ox, oy) => { g.fillStyle = '#7a4a1f'; g.fillRect(ox, oy, 16, 16); g.fillStyle = '#a8692c'; g.fillRect(ox + 1, oy + 1, 14, 14); g.fillStyle = '#5a3412'; g.fillRect(ox, oy + (top ? 7 : 5), 16, 2); g.fillStyle = '#ffd34d'; if (!top) g.fillRect(ox + 6, oy + 6, 4, 5); else g.fillRect(ox + 6, oy + 6, 4, 4); };
-    tile(11, [0, 0, 0], 0, 0, { draw: chest(true) }); tile(12, [0, 0, 0], 0, 0, { draw: chest(false) });
-    tile(13, [245, 248, 255], 0, 0, { var: 8 }); tile(14, [134, 96, 67], 0, 0, { side: 4, sideCol: [245, 248, 255] }); tile(15, [170, 215, 245], 0.06, [220, 240, 255], { var: 8 });
-    tile(16, [76, 150, 70], 0, 0, { draw: (g, ox, oy) => { g.fillStyle = '#3c7a36'; g.fillRect(ox + 3, oy + 3, 10, 10); } }); tile(17, [76, 150, 70], 0.08, [230, 230, 200]);
-    tile(18, [196, 150, 96], 0, 0, { var: 10, draw: (g, ox, oy) => { g.fillStyle = 'rgba(120,80,40,.7)'; for (let k = 3; k < 16; k += 4) g.fillRect(ox, oy + k, 16, 1); } });
-    tile(19, [210, 235, 250], 0, 0, { alpha: 0.35, var: 4, draw: (g, ox, oy) => { g.strokeStyle = 'rgba(255,255,255,.9)'; g.strokeRect(ox + 0.5, oy + 0.5, 15, 15); g.beginPath(); g.moveTo(ox + 4, oy + 11); g.lineTo(ox + 11, oy + 4); g.stroke(); } });
-    tile(20, [170, 70, 55], 0, 0, { var: 14, draw: (g, ox, oy) => { g.fillStyle = 'rgba(225,215,200,.85)'; for (let k = 0; k < 16; k += 4) g.fillRect(ox, oy + k, 16, 1); for (let k = 0; k < 4; k++) g.fillRect(ox + (k % 2 ? 8 : 0), oy + k * 4, 1, 4); } });
-    const star = (top) => (g, ox, oy) => { g.fillStyle = '#5b2ca0'; g.fillRect(ox, oy, 16, 16); g.fillStyle = '#8b5cf6'; g.fillRect(ox + 1, oy + 1, 14, 14); g.fillStyle = '#ffd34d'; g.font = 'bold 12px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('★', ox + 8, oy + 9); };
-    tile(21, [0, 0, 0], 0, 0, { draw: star(true) }); tile(22, [0, 0, 0], 0, 0, { draw: star(false) });
-    return { canvas: c, cols, rows };
+    return { hs, N, step, height };
   }
 
-  // ---------- meshing: only faces that touch air / see-through blocks ----------
-  const FACES = [
-    { n: [1, 0, 0], c: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]], s: 0.82, t: 1 }, { n: [-1, 0, 0], c: [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]], s: 0.82, t: 1 },
-    { n: [0, 1, 0], c: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], s: 1, t: 0 }, { n: [0, -1, 0], c: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], s: 0.55, t: 2 },
-    { n: [0, 0, 1], c: [[1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]], s: 0.7, t: 1 }, { n: [0, 0, -1], c: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]], s: 0.7, t: 1 },
-  ];
-  function buildMesh(THREE, world, at, waterOnly) {
-    const pos = [], uv = [], col = [], ind = []; const { cols, rows } = at, tw = 1 / cols, th = 1 / rows, e = 0.001;
-    for (let y = 0; y < H; y++) for (let z = 0; z < D; z++) for (let x = 0; x < W; x++) {
-      const b = world.w[idx(x, y, z)]; if (!b) continue;
-      if (waterOnly !== (b === WATER)) continue;
-      FACES.forEach((f) => {
-        const nb = world.get(x + f.n[0], y + f.n[1], z + f.n[2]);
-        if (b === WATER) { if (nb !== AIR) return; } else if (!seeThrough(nb) || nb === b) return;
-        const tileN = BL[b][5][f.t], tx = (tileN % cols) * tw, ty = 1 - (Math.floor(tileN / cols) + 1) * th, base = pos.length / 3;
-        const lift = b === WATER && f.n[1] === 1 ? -0.12 : 0;
-        f.c.forEach((c) => { pos.push(x + c[0], y + c[1] + (c[1] ? lift : 0), z + c[2]); col.push(f.s, f.s, f.s); });
-        uv.push(tx + e, ty + e, tx + e, ty + th - e, tx + tw - e, ty + th - e, tx + tw - e, ty + e);
-        ind.push(base, base + 1, base + 2, base, base + 2, base + 3);
-      });
+  // ---------- level layout ----------
+  function makeLevel(isl, T) {
+    const r = rng(isl.seed * 31 + 7), H = T.height, land = [];
+    for (let k = 0; k < 4000 && land.length < 400; k++) { const x = (r() - 0.5) * SIZE * 0.82, z = (r() - 0.5) * SIZE * 0.82, h = H(x, z); if (h > 0.9 && Math.hypot(x, z) > 7 && Math.hypot(x - 16, z + 14) > 10) land.push([x, h, z]); }
+    const far = (pts, p, d) => pts.every((q) => Math.hypot(q[0] - p[0], q[2] - p[2]) > d);
+    const trees = [], rocks = [], chests = [], gems = [];
+    for (const p of land) { if (trees.length < (LITE() ? 45 : 80) && far(trees, p, 3.2) && p[1] < 6.5) trees.push([p[0], p[1], p[2], 0.8 + r() * 0.7, r() * 6.28]); }
+    for (const p of land) { if (rocks.length < 26 && far(trees, p, 2) && far(rocks, p, 4)) rocks.push([p[0], p[1], p[2], 0.5 + r() * 1.1, r() * 6.28]); }
+    for (const p of land) { if (chests.length < 8 && far(chests, p, 16) && far(trees, p, 2.4) && far(rocks, p, 2.4) && Math.hypot(p[0], p[2]) > 12) chests.push([p[0], p[1], p[2], r() * 6.28]); }
+    for (const p of land) { if (gems.length < 24 && far(gems, p, 5) && far(trees, p, 1.6) && far(rocks, p, 1.8)) gems.push([p[0], p[1] + 1.1, p[2], -1]); }
+    // floating parkour path: a rising spiral with checkpoints, magic gates, moving and bouncy pads
+    const plats = [], cx = 16, cz = -14, baseY = Math.max(H(cx, cz), 0.5);
+    for (let k = 0; k < 24; k++) {
+      const a = k * 0.62, rad = 7 + Math.sin(k * 0.5) * 1.5, y = baseY + 1.2 + k * 1.05;
+      const p = { x: cx + Math.cos(a) * rad, z: cz + Math.sin(a) * rad, y, r: k % 6 === 5 ? 1.8 : 1.15, k };
+      if (k === 7 || k === 15) p.move = { ax: Math.cos(a + 1.57) * 1.6, az: Math.sin(a + 1.57) * 1.6, sp: 1.1 };
+      if (k === 11) p.bounce = 1;
+      if (k % 6 === 5) p.check = 1;
+      if (k === 5 || k === 17) p.gate = 1; // a magic gate stands on this checkpoint; the path above appears once it is opened
+      plats.push(p);
+      if (k % 3 === 1 && !p.bounce) gems.push([p.x, p.y + 1.1, p.z, k]);
     }
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    g.setIndex(ind); g.computeVertexNormals(); g.computeBoundingSphere(); return g;
-  }
-
-  // ---------- the avatar (our own blocky hero) ----------
-  function makeHero(THREE, colors) {
-    const grp = new THREE.Group(), mat = (c) => new THREE.MeshLambertMaterial({ color: c });
-    const box = (w, h, d, c, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)); m.position.set(x, y, z); grp.add(m); return m; };
-    const legL = new THREE.Group(), legR = new THREE.Group(), armL = new THREE.Group(), armR = new THREE.Group();
-    [[legL, -0.13], [legR, 0.13]].forEach(([g, x]) => { g.position.set(x, 0.72, 0); const m = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.72, 0.26), mat(colors.legs)); m.position.y = -0.36; g.add(m); grp.add(g); });
-    box(0.56, 0.62, 0.32, colors.shirt, 0, 1.03, 0);
-    [[armL, -0.4], [armR, 0.4]].forEach(([g, x]) => { g.position.set(x, 1.32, 0); const m = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.62, 0.22), mat(colors.skin)); m.position.y = -0.3; g.add(m); grp.add(g); });
-    const head = box(0.5, 0.5, 0.5, colors.skin, 0, 1.6, 0);
-    // face: eyes + smile drawn on a small canvas
-    const fc = document.createElement('canvas'); fc.width = fc.height = 32; const fg = fc.getContext('2d');
-    fg.fillStyle = '#' + colors.skin.toString(16).padStart(6, '0'); fg.fillRect(0, 0, 32, 32); fg.fillStyle = '#1b1b2f'; fg.fillRect(8, 11, 5, 6); fg.fillRect(19, 11, 5, 6); fg.fillStyle = '#fff'; fg.fillRect(9, 12, 2, 2); fg.fillRect(20, 12, 2, 2);
-    fg.strokeStyle = '#1b1b2f'; fg.lineWidth = 2; fg.beginPath(); fg.arc(16, 18, 6, 0.2 * Math.PI, 0.8 * Math.PI); fg.stroke();
-    const ft = new THREE.CanvasTexture(fc); ft.magFilter = THREE.NearestFilter; ft.colorSpace = THREE.SRGBColorSpace;
-    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.48), new THREE.MeshLambertMaterial({ map: ft })); face.position.set(0, 1.6, 0.252); grp.add(face);
-    box(0.54, 0.16, 0.54, colors.hair, 0, 1.9, 0); box(0.54, 0.3, 0.1, colors.hair, 0, 1.75, -0.23);
-    return { grp, legL, legR, armL, armR, head };
+    const top = { x: cx, z: cz, y: baseY + 1.2 + 24 * 1.05, r: 3.2, k: 24, check: 1, top: 1 }; plats.push(top);
+    return { trees, rocks, chests, gems, plats, star: [top.x, top.y, top.z], spawn: [0, H(0, 3) + 0.05, 3] };
   }
 
   // ---------- state ----------
-  let K = null; // the running game
-  const saveKey = (isl) => `mm_kubus_${(M().S.p && M().S.p.id) || 'guest'}_${isl}`;
+  let K = null;
+  const saveKey = (isl) => `mm_pulau_${(M().S.p && M().S.p.id) || 'guest'}_${isl}`;
   const loadSave = (isl) => { try { return JSON.parse(localStorage.getItem(saveKey(isl)) || 'null') || null; } catch (e) { return null; } };
-  function persist() {
-    if (!K) return; const s = K.save;
-    s.pos = [K.p.x, K.p.y, K.p.z]; s.at = Date.now();
-    try { localStorage.setItem(saveKey(K.isl.id), JSON.stringify(s)); } catch (e) { /* */ }
-  }
+  function persist() { if (!K) return; K.save.at = Date.now(); try { localStorage.setItem(saveKey(K.isl.id), JSON.stringify(K.save)); } catch (e) { /* */ } }
   const premium = () => !(window.Sync && window.Sync.enabled) || !!(window.Sync.plan && window.Sync.plan.premium);
 
-  // ---------- the start screen (inside the normal app page) ----------
+  // ---------- start screen ----------
   function view(params) {
     const id = +(params.get('p') || 0);
     if (id && ISLANDS.find((x) => x.id === id)) { setTimeout(() => mount(id), 30); return `<div class="kb-host"><p class="center fine">${L('Memuatkan pulau…', 'Loading the island…')}</p></div>`; }
     unmount();
     const t = (M().S.p && M().S.p.tahun) || 3;
     return M().shell(`<div class="crumbs"><a href="#/main">‹ ${L('Sudut Permainan', 'Games Corner')}</a></div>
-      <section class="kb-hero"><div class="kb-cube"><i></i><i></i><i></i></div><h2>🧊 ${L('Pulau Kubus', 'Cube Island')}</h2>
-      <p>${L(`Jelajah pulau 3D, lombong blok dan bina apa sahaja! Jumpa <b>💎 bijih permata</b>, <b>🟨 bijih emas</b> dan <b>🧰 peti harta</b> — jawab soalan matematik ${'Tahun ' + t} untuk membukanya. Panjat menara parkour untuk <b>⭐ Peti Bintang</b>!`, `Explore a 3D island, mine blocks and build anything! Find <b>💎 gem ores</b>, <b>🟨 gold ores</b> and <b>🧰 treasure chests</b> — answer a Year ${t} maths question to open them. Climb the parkour tower for the <b>⭐ Star Chest</b>!`)}</p></section>
-      <div class="kb-isles">${ISLANDS.map((x) => { const open = x.free || premium(), s = loadSave(x.id); return `<a class="kb-isle ${open ? '' : 'locked'}" href="${open ? `#/kubus?p=${x.id}` : '#/premium?f=games'}" style="--sky:#${x.sky.toString(16)}"><span>${x.i}</span><b>${L(x.ms, x.en)}${open ? '' : ' 🔒'}</b><small>${s ? `💎 ${s.gems || 0} · 🪙 ${s.coins || 0}` : x.free ? L('Percuma', 'Free') : 'Premium'}</small></a>`; }).join('')}</div>
+      <section class="kb-hero"><div class="kb-isle3d"><i class="sea"></i><i class="land"></i><i class="hill"></i><i class="tree"></i><i class="flag"></i></div><h2>🏝️ ${L('Pulau Magik 3D', 'Magic Island 3D')}</h2>
+      <p>${L(`Lari, lompat dan panjat di pulau 3D! Kutip <b>💎 permata</b>, buka <b>🧰 peti harta</b> dan <b>🚪 pintu ajaib</b> dengan menjawab soalan matematik ${'Tahun ' + t}, kemudian panjat laluan terapung ke <b>⭐ Peti Bintang</b> di langit!`, `Run, jump and climb on a 3D island! Collect <b>💎 gems</b>, open <b>🧰 treasure chests</b> and <b>🚪 magic gates</b> by answering Year ${t} maths questions, then climb the floating path to the <b>⭐ Star Chest</b> in the sky!`)}</p></section>
+      <div class="kb-isles">${ISLANDS.map((x) => { const open = x.free || premium(), s = loadSave(x.id); return `<a class="kb-isle ${open ? '' : 'locked'}" href="${open ? `#/kubus?p=${x.id}` : '#/premium?f=games'}" style="--sky:#${x.sky[0].toString(16).padStart(6, '0')}"><span>${x.i}</span><b>${L(x.ms, x.en)}${open ? '' : ' 🔒'}</b><small>${s ? `💎 ${s.gems || 0} · 🪙 ${s.coins || 0}${s.star ? ' · ⭐' : ''}` : x.free ? L('Percuma', 'Free') : 'Premium'}</small></a>`; }).join('')}</div>
       <div class="card kb-how"><h3>🎮 ${L('Cara main', 'How to play')}</h3>
-        <p>📱 <b>${L('Telefon / tablet', 'Phone / tablet')}:</b> ${L('joystick kiri untuk bergerak, leret skrin kanan untuk pusing kamera, ⬆️ lompat, ⛏️ lombong / 🧱 bina pada sasaran +.', 'left joystick to move, swipe the right side to turn the camera, ⬆️ jump, ⛏️ mine / 🧱 build at the + target.')}</p>
-        <p>💻 <b>${L('Komputer', 'Computer')}:</b> ${L('W A S D / anak panah bergerak, Space lompat, seret tetikus untuk pusing, klik kiri lombong, klik kanan bina, 1–9 pilih blok, E tukar mod.', 'W A S D / arrows to move, Space to jump, drag the mouse to turn, left-click mines, right-click builds, 1–9 picks a block, E switches mode.')}</p>
+        <p>📱 <b>${L('Telefon / tablet', 'Phone / tablet')}:</b> ${L('joystick kiri untuk berlari, leret skrin untuk pusing kamera, ⬆️ lompat (tekan dua kali untuk lompat berganda), 👆 buka bila dekat peti atau pintu.', 'left joystick to run, swipe the screen to turn the camera, ⬆️ jump (tap twice to double-jump), 👆 open when near a chest or gate.')}</p>
+        <p>💻 <b>${L('Komputer', 'Computer')}:</b> ${L('W A S D / anak panah berlari, Space lompat, seret tetikus untuk pusing, E untuk buka.', 'W A S D / arrows to run, Space to jump, drag the mouse to turn, E to open.')}</p>
         <p class="fine">✏️ ${L('Tiada kalkulator — kira dalam kepala atau guna kertas conteng.', 'No calculator — work it out in your head or on scrap paper.')}</p></div>`, '#/main');
   }
 
-  // ---------- load three.js once ----------
   function loadThree() {
     if (window.THREE) return Promise.resolve(window.THREE);
     return new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'vendor/three.min.js'; s.onload = () => res(window.THREE); s.onerror = () => rej(new Error('three')); document.head.appendChild(s); });
+  }
+
+  // ---------- building the scene ----------
+  function terrainMesh(THREE, isl, T) {
+    const g = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG); g.rotateX(-Math.PI / 2);
+    const pos = g.attributes.position, N = T.N;
+    for (let k = 0; k < pos.count; k++) { const i = k % N, j = Math.floor(k / N); pos.setY(k, T.hs[j * N + i]); }
+    const geo = g.toNonIndexed(), p = geo.attributes.position, col = new Float32Array(p.count * 3), c = new THREE.Color(), r = rng(isl.seed + 3);
+    for (let k = 0; k < p.count; k += 3) {
+      const y = (p.getY(k) + p.getY(k + 1) + p.getY(k + 2)) / 3, slope = Math.abs(p.getY(k) - p.getY(k + 1)) + Math.abs(p.getY(k) - p.getY(k + 2));
+      c.setHex(y < 0.35 ? isl.sand : y > 7.4 ? isl.peak : slope > 1.5 ? isl.rock : isl.grass[r() < 0.5 ? 0 : 1]);
+      if (y < -0.6) c.setHex(isl.sand).multiplyScalar(0.8);
+      c.offsetHSL(0, 0, (r() - 0.5) * 0.04);
+      for (let q = 0; q < 3; q++) col.set([c.r, c.g, c.b], (k + q) * 3);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3)); geo.computeVertexNormals();
+    return new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true }));
+  }
+  function skyDome(THREE, isl) {
+    const g = new THREE.SphereGeometry(180, 24, 12), p = g.attributes.position, col = new Float32Array(p.count * 3), a = new THREE.Color(isl.sky[0]), b = new THREE.Color(isl.sky[1]), c = new THREE.Color();
+    for (let k = 0; k < p.count; k++) { const t = Math.max(0, Math.min(1, p.getY(k) / 120)); c.copy(b).lerp(a, Math.pow(t, 0.6)); col.set([c.r, c.g, c.b], k * 3); }
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false }));
+  }
+  function instanced(THREE, geo, mat, list, fn) {
+    const m = new THREE.InstancedMesh(geo, mat, Math.max(1, list.length)), o = new THREE.Object3D();
+    list.forEach((it, k) => { fn(o, it, k); o.updateMatrix(); m.setMatrixAt(k, o.matrix); });
+    m.count = list.length; m.instanceMatrix.needsUpdate = true; return m;
+  }
+  function makeHero(THREE) {
+    const grp = new THREE.Group(), body = new THREE.Group(); grp.add(body);
+    const lam = (c) => new THREE.MeshLambertMaterial({ color: c }), prof = M().S.p || {};
+    const shirt = prof.kind === 'parent' ? 0x22a35a : 0x7c5cff, skin = 0xffd2a8;
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.34, 0.36, 6, 14), lam(shirt)); torso.position.y = 0.95; body.add(torso);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.36, 20, 16), lam(skin)); head.position.y = 1.62; body.add(head);
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(0.375, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), lam(0x3b2a1a)); hair.position.y = 1.66; hair.rotation.x = -0.25; body.add(hair);
+    const eye = new THREE.SphereGeometry(0.055, 10, 8), eyeM = lam(0x1b1b2f);
+    [-0.13, 0.13].forEach((x) => { const e = new THREE.Mesh(eye, eyeM); e.position.set(x, 1.66, 0.32); body.add(e); });
+    const smile = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.022, 6, 16, Math.PI), eyeM); smile.position.set(0, 1.52, 0.33); smile.rotation.z = Math.PI; body.add(smile);
+    const cheek = new THREE.SphereGeometry(0.05, 8, 6), cheekM = lam(0xff9aa2); [-0.22, 0.22].forEach((x) => { const c = new THREE.Mesh(cheek, cheekM); c.position.set(x, 1.55, 0.28); body.add(c); });
+    const limb = (len, r, c) => { const g = new THREE.Group(), m = new THREE.Mesh(new THREE.CapsuleGeometry(r, len, 4, 10), lam(c)); m.position.y = -len / 2 - r * 0.6; g.add(m); return g; };
+    const legL = limb(0.32, 0.12, 0x2b3a67), legR = limb(0.32, 0.12, 0x2b3a67), armL = limb(0.3, 0.1, skin), armR = limb(0.3, 0.1, skin);
+    legL.position.set(-0.15, 0.62, 0); legR.position.set(0.15, 0.62, 0); armL.position.set(-0.44, 1.18, 0); armR.position.set(0.44, 1.18, 0);
+    body.add(legL, legR, armL, armR);
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.45, 20), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false })); shadow.rotation.x = -Math.PI / 2;
+    return { grp, body, legL, legR, armL, armR, shadow };
+  }
+  function makeChest(THREE) {
+    const g = new THREE.Group(), wood = new THREE.MeshLambertMaterial({ color: 0xa8692c }), gold = new THREE.MeshLambertMaterial({ color: 0xffc83d, emissive: 0x553300 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1, 0.6, 0.7), wood); base.position.y = 0.3; g.add(base);
+    const lid = new THREE.Group(); lid.position.set(0, 0.6, -0.35); g.add(lid);
+    const lm = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 1, 14, 1, false, 0, Math.PI), wood); lm.rotation.z = Math.PI / 2; lm.position.z = 0.35; lid.add(lm);
+    [-0.4, 0.4].forEach((x) => { const b = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.62, 0.72), gold); b.position.set(x, 0.3, 0); g.add(b); });
+    const lock = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.2, 0.06), gold); lock.position.set(0, 0.5, 0.37); g.add(lock);
+    return { g, lid };
   }
 
   async function mount(islId) {
@@ -203,82 +163,95 @@
     let THREE; try { THREE = await loadThree(); } catch (e) { M().toast('⚠️ ' + L('Tidak dapat memuatkan grafik 3D.', 'Could not load the 3D graphics.')); return; }
     if (!/^#\/kubus\?p=/.test(location.hash)) return;
     const root = document.createElement('div'); root.className = 'kb-root'; document.body.appendChild(root); document.body.classList.add('kb-on');
-    const save = loadSave(islId) || { edits: {}, inv: { [PLANK]: 20, [BRICK]: 12, [GLASS]: 8 }, gems: 0, coins: 0, quests: {}, opened: 0 };
-    const world = makeWorld(isl);
-    Object.entries(save.edits).forEach(([k, b]) => { const [x, y, z] = k.split(',').map(Number); world.set(x, y, z, b); });
+    const T = makeTerrain(isl), LV = makeLevel(isl, T);
+    const save = loadSave(islId) || { gems: 0, coins: 0, got: [], chests: [], gates: [], check: -1, star: 0, quests: {} };
     const renderer = new THREE.WebGLRenderer({ antialias: !LITE(), powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LITE() ? 1 : 1.75)); renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, LITE() ? 1 : 1.6)); renderer.outputColorSpace = THREE.SRGBColorSpace;
     root.appendChild(renderer.domElement);
-    const scene = new THREE.Scene(); scene.background = new THREE.Color(isl.sky); scene.fog = new THREE.Fog(isl.fog, 22, LITE() ? 48 : 70);
-    const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 200);
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x667788, 1.15)); const sun = new THREE.DirectionalLight(0xffffff, 1.1); sun.position.set(30, 50, 20); scene.add(sun);
-    const at = atlas(), tex = new THREE.CanvasTexture(at.canvas); tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.NearestFilter; tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = false;
-    const matSolid = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, alphaTest: 0.3, transparent: false });
-    const matWater = new THREE.MeshLambertMaterial({ map: tex, vertexColors: true, transparent: true, opacity: 0.85, depthWrite: false });
-    const meshSolid = new THREE.Mesh(new THREE.BufferGeometry(), matSolid), meshWater = new THREE.Mesh(new THREE.BufferGeometry(), matWater);
-    scene.add(meshSolid, meshWater);
+    const scene = new THREE.Scene(); scene.fog = new THREE.Fog(isl.fog, 40, LITE() ? 90 : 130);
+    const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 400);
+    scene.add(skyDome(THREE, isl));
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x6a7a55, 1.25)); const sun = new THREE.DirectionalLight(0xfff3dd, 1.35); sun.position.set(40, 70, 25); scene.add(sun);
+    const sunBall = new THREE.Mesh(new THREE.SphereGeometry(7, 16, 12), new THREE.MeshBasicMaterial({ color: 0xfff2b0, fog: false })); sunBall.position.set(90, 95, 60); scene.add(sunBall);
+    scene.add(terrainMesh(THREE, isl, T));
+    // sea with gentle waves
+    const seaG = new THREE.PlaneGeometry(420, 420, LITE() ? 8 : 48, LITE() ? 8 : 48); seaG.rotateX(-Math.PI / 2);
+    const sea = new THREE.Mesh(seaG, new THREE.MeshLambertMaterial({ color: isl.sea, transparent: true, opacity: 0.82, flatShading: true })); sea.position.y = SEA - 0.05; scene.add(sea);
+    const seaBase = Float32Array.from(seaG.attributes.position.array);
+    // trees and rocks (instanced: one draw call per kind)
+    const lm = isl.leaf.map((c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true })), trunkM = new THREE.MeshLambertMaterial({ color: 0x8a5a32, flatShading: true });
+    scene.add(instanced(THREE, new THREE.CylinderGeometry(0.18, 0.28, 1.8, 6), trunkM, LV.trees, (o, t) => { o.position.set(t[0], t[1] + 0.85 * t[3], t[2]); o.scale.setScalar(t[3]); o.rotation.set(0, t[4], 0); }));
+    const crown = isl.tree === 'pine' ? new THREE.ConeGeometry(1.15, 2.4, 7) : isl.tree === 'palm' ? new THREE.ConeGeometry(1.5, 0.6, 7) : new THREE.IcosahedronGeometry(1.15, 0);
+    const crownY = isl.tree === 'pine' ? 2.6 : isl.tree === 'palm' ? 2.1 : 2.3;
+    [0, 1, 2].forEach((v) => scene.add(instanced(THREE, crown, lm[v], LV.trees.filter((_, k) => k % 3 === v), (o, t) => { o.position.set(t[0], t[1] + crownY * t[3], t[2]); o.scale.setScalar(t[3]); o.rotation.set(0, t[4], 0); })));
+    if (isl.tree === 'pine') scene.add(instanced(THREE, new THREE.ConeGeometry(0.85, 1.6, 7), lm[1], LV.trees, (o, t) => { o.position.set(t[0], t[1] + 3.7 * t[3], t[2]); o.scale.setScalar(t[3]); o.rotation.set(0, t[4], 0); }));
+    scene.add(instanced(THREE, new THREE.DodecahedronGeometry(1, 0), new THREE.MeshLambertMaterial({ color: isl.rock, flatShading: true }), LV.rocks, (o, t) => { o.position.set(t[0], t[1] + t[3] * 0.25, t[2]); o.scale.set(t[3], t[3] * 0.7, t[3] * 0.9); o.rotation.set(t[4], t[4] * 2, 0); }));
     // clouds
-    const clouds = new THREE.Group(), cm = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
-    for (let k = 0; k < (LITE() ? 6 : 12); k++) { const c = new THREE.Mesh(new THREE.BoxGeometry(4 + Math.random() * 6, 1, 3 + Math.random() * 4), cm); c.position.set(Math.random() * W * 1.6 - W * 0.3, H + 4 + Math.random() * 5, Math.random() * D * 1.6 - D * 0.3); clouds.add(c); }
+    const clouds = new THREE.Group(), cm = new THREE.MeshLambertMaterial({ color: 0xffffff, flatShading: true, transparent: true, opacity: 0.95 });
+    for (let k = 0; k < (LITE() ? 5 : 11); k++) { const c = new THREE.Group(); for (let q = 0; q < 4; q++) { const b = new THREE.Mesh(new THREE.IcosahedronGeometry(2 + Math.random() * 1.8, 0), cm); b.position.set(q * 2.4 - 3.6, Math.random(), Math.random() * 1.5); c.add(b); } c.position.set((Math.random() - 0.5) * 160, 30 + Math.random() * 12, (Math.random() - 0.5) * 160); clouds.add(c); }
     scene.add(clouds);
-    // sea around the island
-    const sea = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshLambertMaterial({ color: 0x3a7bd5, transparent: true, opacity: 0.85 })); sea.rotation.x = -Math.PI / 2; sea.position.set(W / 2, SEA + 0.86, D / 2); scene.add(sea);
-    // target outline
-    const sel = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01, 1.01, 1.01)), new THREE.LineBasicMaterial({ color: 0x111111 })); sel.visible = false; scene.add(sel);
+    // parkour platforms
+    const platG = new THREE.CylinderGeometry(1, 0.85, 0.5, 16), plats = [];
+    LV.plats.forEach((p) => {
+      const m = new THREE.Mesh(platG, new THREE.MeshLambertMaterial({ color: p.top ? 0xffd34d : p.bounce ? 0xff6fb5 : p.check ? 0x22c3a5 : p.move ? 0xff9f43 : 0x8b7cff, flatShading: true }));
+      m.scale.set(p.r, 1, p.r); m.position.set(p.x, p.y - 0.25, p.z); scene.add(m); p.mesh = m; p.bx = p.x; p.bz = p.z;
+      if (p.check && !p.top) { const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.6, 6), new THREE.MeshLambertMaterial({ color: 0xffffff })); pole.position.set(p.x + 0.9, p.y + 0.8, p.z); scene.add(pole); const fl = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.4), new THREE.MeshLambertMaterial({ color: 0xff4d6d, side: THREE.DoubleSide })); fl.position.set(p.x + 1.2, p.y + 1.4, p.z); scene.add(fl); p.flag = fl; }
+      if (p.gate) { const ring = new THREE.Mesh(new THREE.TorusGeometry(1.2, 0.14, 8, 24), new THREE.MeshLambertMaterial({ color: 0x8b5cf6, emissive: 0x3a1f80 })); ring.position.set(p.x, p.y + 1.3, p.z); const film = new THREE.Mesh(new THREE.CircleGeometry(1.1, 24), new THREE.MeshBasicMaterial({ color: 0xb79bff, transparent: true, opacity: 0.45, side: THREE.DoubleSide })); film.position.copy(ring.position); scene.add(ring, film); p.ring = ring; p.film = film; }
+      plats.push(p);
+    });
+    // star chest on top
+    const star = makeChest(THREE); star.g.scale.setScalar(1.5); star.g.position.set(LV.star[0], LV.star[1], LV.star[2]); scene.add(star.g);
+    const starIcon = new THREE.Mesh(new THREE.OctahedronGeometry(0.5, 0), new THREE.MeshLambertMaterial({ color: 0xffd34d, emissive: 0x806000 })); starIcon.position.set(LV.star[0], LV.star[1] + 2.6, LV.star[2]); scene.add(starIcon);
+    // treasure chests
+    const chests = LV.chests.map((c, k) => { const ch = makeChest(THREE); ch.g.position.set(c[0], c[1], c[2]); ch.g.rotation.y = c[3]; scene.add(ch.g); if (save.chests.includes(k)) ch.lid.rotation.x = -1.9; return { ...ch, k, x: c[0], y: c[1], z: c[2] }; });
+    // gems
+    const gems = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.32, 0), new THREE.MeshLambertMaterial({ color: 0x46e1ff, emissive: 0x0b4f66, flatShading: true }), LV.gems.length); scene.add(gems);
     // hero
-    const prof = M().S.p || {}, cols = { skin: 0xf2c49b, shirt: 0x7c5cff, legs: 0x2b3a67, hair: 0x3b2a1a };
-    if (prof.kind === 'parent') cols.shirt = 0x22a35a;
-    const hero = makeHero(THREE, cols); scene.add(hero.grp);
-    const sp = save.pos && save.pos[1] > 0 ? save.pos : world.spawn;
+    const hero = makeHero(THREE); scene.add(hero.grp, hero.shadow);
+    const cp = save.check >= 0 ? plats.find((p) => p.k === save.check) : null;
+    const sp = cp ? [cp.x, cp.y + 0.05, cp.z] : LV.spawn;
     K = {
-      THREE, isl, root, renderer, scene, camera, world, at, meshSolid, meshWater, sel, hero, clouds, save,
-      p: { x: sp[0], y: sp[1], z: sp[2], vx: 0, vy: 0, vz: 0, onGround: false, face: 0, walk: 0 },
-      cam: { yaw: Math.PI, pitch: 0.42, dist: 7 }, keys: {}, joy: { x: 0, y: 0 }, mode: 'mine', slot: 0, target: null, busy: false, parts: [], last: performance.now(), raf: 0, dirty: true, saveT: 0,
+      THREE, isl, root, renderer, scene, camera, T, LV, save, sea, seaBase, clouds, plats, chests, gems, hero, star, starIcon,
+      p: { x: sp[0], y: sp[1], z: sp[2], vx: 0, vy: 0, vz: 0, onGround: true, jumps: 0, face: 0, walk: 0, plat: null },
+      cam: { yaw: Math.PI, pitch: 0.38, dist: 7.5 }, camPos: null, keys: {}, joy: { x: 0, y: 0 }, busy: false, near: null, parts: [], last: performance.now(), raf: 0, saveT: 0, t: 0,
     };
-    remesh();
-    hud(); bindInput(); resize();
-    window.addEventListener('resize', resize);
+    hud(); bindInput(); resize(); window.addEventListener('resize', resize);
     K.raf = requestAnimationFrame(loop);
-    toast(L(`${isl.i} Selamat datang ke ${isl.ms}! Cari 🧰 peti harta dan 💎 bijih permata.`, `${isl.i} Welcome to ${isl.en}! Find 🧰 treasure chests and 💎 gem ores.`));
+    toast(L(`${isl.i} Selamat datang ke ${isl.ms}! Kutip 💎 dan cari 🧰.`, `${isl.i} Welcome to ${isl.en}! Collect 💎 and find 🧰.`));
   }
   function unmount() {
     if (!K) return; persist(); cancelAnimationFrame(K.raf); window.removeEventListener('resize', resize);
     (K.off || []).forEach((f) => { try { f(); } catch (e) { /* */ } });
-    try { K.renderer.dispose(); K.renderer.forceContextLoss(); } catch (e) { /* */ }
+    try { K.scene.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => m.dispose()); }); K.renderer.dispose(); K.renderer.forceContextLoss(); } catch (e) { /* */ }
     K.root.remove(); document.body.classList.remove('kb-on'); K = null;
   }
-  function remesh() { K.meshSolid.geometry.dispose(); K.meshSolid.geometry = buildMesh(K.THREE, K.world, K.at, false); K.meshWater.geometry.dispose(); K.meshWater.geometry = buildMesh(K.THREE, K.world, K.at, true); K.dirty = false; }
   function resize() { if (!K) return; const w = window.innerWidth, h = window.innerHeight; K.renderer.setSize(w, h); K.camera.aspect = w / h; K.camera.updateProjectionMatrix(); }
 
   // ---------- HUD ----------
   function hud() {
-    const r = K.root, isl = K.isl;
-    r.insertAdjacentHTML('beforeend', `<div class="kb-top"><button class="kb-btn" data-kb="exit">✕</button><span class="kb-isl">${isl.i} ${L(isl.ms, isl.en)}</span><span class="kb-stat">💎 <b id="kbGems">0</b></span><span class="kb-stat">🪙 <b id="kbCoins">0</b></span><button class="kb-btn" data-kb="quests">📜</button></div>
-      <div class="kb-cross">+</div><div class="kb-toast" id="kbToast"></div><div class="kb-quests" id="kbQuests" hidden></div>
-      <div class="kb-bar" id="kbBar"></div>
+    const isl = K.isl;
+    K.root.insertAdjacentHTML('beforeend', `<div class="kb-top"><button class="kb-btn" data-kb="exit">✕</button><span class="kb-isl">${isl.i} ${L(isl.ms, isl.en)}</span><span class="kb-stat">💎 <b id="kbGems">0</b></span><span class="kb-stat">🪙 <b id="kbCoins">0</b></span><button class="kb-btn" data-kb="quests">📜</button></div>
+      <div class="kb-toast" id="kbToast"></div><div class="kb-quests" id="kbQuests" hidden></div><div class="kb-prompt" id="kbPrompt" hidden></div>
       <div class="kb-joy" id="kbJoy"><i id="kbKnob"></i></div>
-      <div class="kb-acts"><button class="kb-big" data-kb="mode" id="kbMode">⛏️</button><button class="kb-big act" data-kb="act">👆</button><button class="kb-big" data-kb="jump">⬆️</button></div>
+      <div class="kb-acts"><button class="kb-big act" data-kb="act" id="kbAct">👆</button><button class="kb-big" data-kb="jump">⬆️</button></div>
       <div class="kb-modal" id="kbModal" hidden></div>`);
     updHud();
   }
   function updHud() {
-    if (!K) return; const s = K.save;
-    const g = document.getElementById('kbGems'), c = document.getElementById('kbCoins'); if (g) g.textContent = s.gems; if (c) c.textContent = s.coins;
-    const mb = document.getElementById('kbMode'); if (mb) { mb.textContent = K.mode === 'mine' ? '⛏️' : '🧱'; mb.title = K.mode === 'mine' ? L('Mod lombong', 'Mine mode') : L('Mod bina', 'Build mode'); }
-    const bar = document.getElementById('kbBar');
-    if (bar) bar.innerHTML = BUILDABLE.map((b, k) => `<button class="kb-slot ${K.mode === 'build' && K.slot === k ? 'on' : ''} ${(s.inv[b] || 0) ? '' : 'empty'}" data-kb="slot" data-k="${k}" title="${L(BL[b][0], BL[b][1])}"><i style="background-image:url(${K.atUrl || (K.atUrl = K.at.canvas.toDataURL())});background-size:${K.at.cols * 100}% ${K.at.rows * 100}%;background-position:${((BL[b][5][1] % K.at.cols) / (K.at.cols - 1)) * 100}% ${(Math.floor(BL[b][5][1] / K.at.cols) / (K.at.rows - 1)) * 100}%"></i><b>${s.inv[b] || 0}</b></button>`).join('');
+    if (!K) return; const s = K.save, g = document.getElementById('kbGems'), c = document.getElementById('kbCoins');
+    if (g) g.textContent = s.gems; if (c) c.textContent = s.coins;
     const q = document.getElementById('kbQuests'); if (q && !q.hidden) q.innerHTML = questHtml();
   }
   const QUESTS = [
-    { id: 'gems10', i: '💎', ms: 'Kumpul 10 permata', en: 'Collect 10 gems', done: (s) => s.gems >= 10, prog: (s) => `${Math.min(10, s.gems)}/10` },
-    { id: 'chest3', i: '🧰', ms: 'Buka 3 peti harta', en: 'Open 3 treasure chests', done: (s) => (s.opened || 0) >= 3, prog: (s) => `${Math.min(3, s.opened || 0)}/3` },
-    { id: 'build20', i: '🧱', ms: 'Letak 20 blok', en: 'Place 20 blocks', done: (s) => (s.placed || 0) >= 20, prog: (s) => `${Math.min(20, s.placed || 0)}/20` },
-    { id: 'star', i: '⭐', ms: 'Panjat menara & buka Peti Bintang', en: 'Climb the tower & open the Star Chest', done: (s) => !!s.star, prog: (s) => (s.star ? '✅' : '0/1') },
+    { id: 'gems15', i: '💎', ms: 'Kutip 15 permata', en: 'Collect 15 gems', done: (s) => s.got.length >= 15, prog: (s) => `${Math.min(15, s.got.length)}/15` },
+    { id: 'chest3', i: '🧰', ms: 'Buka 3 peti harta', en: 'Open 3 treasure chests', done: (s) => s.chests.length >= 3, prog: (s) => `${Math.min(3, s.chests.length)}/3` },
+    { id: 'gate2', i: '🚪', ms: 'Buka 2 pintu ajaib', en: 'Open 2 magic gates', done: (s) => s.gates.length >= 2, prog: (s) => `${Math.min(2, s.gates.length)}/2` },
+    { id: 'star', i: '⭐', ms: 'Buka Peti Bintang di langit', en: 'Open the Star Chest in the sky', done: (s) => !!s.star, prog: (s) => (s.star ? '✅' : '0/1') },
   ];
-  const questHtml = () => `<h3>📜 ${L('Misi', 'Quests')}</h3>${QUESTS.map((q) => `<div class="kb-q ${q.done(K.save) ? 'ok' : ''}"><span>${q.i}</span><b>${L(q.ms, q.en)}</b><em>${q.prog(K.save)}</em></div>`).join('')}<p class="fine">${L('Siap misi = 🪙 +20 setiap satu!', 'Each finished quest = 🪙 +20!')}</p>`;
+  const questHtml = () => `<h3>📜 ${L('Misi', 'Quests')}</h3>${QUESTS.map((q) => `<div class="kb-q ${q.done(K.save) ? 'ok' : ''}"><span>${q.i}</span><b>${L(q.ms, q.en)}</b><em>${q.prog(K.save)}</em></div>`).join('')}<p class="fine">${L('Setiap misi siap = 🪙 +20!', 'Each finished quest = 🪙 +20!')}</p>`;
   function checkQuests() {
     const s = K.save; s.quests = s.quests || {};
-    QUESTS.forEach((q) => { if (!s.quests[q.id] && q.done(s)) { s.quests[q.id] = 1; s.coins += 20; toast(`${q.i} ${L('Misi siap', 'Quest done')}: ${L(q.ms, q.en)} · 🪙 +20`); try { window.SFX && SFX.win && SFX.win(); } catch (e) { /* */ } } });
+    QUESTS.forEach((q) => { if (!s.quests[q.id] && q.done(s)) { s.quests[q.id] = 1; s.coins += 20; toast(`${q.i} ${L('Misi siap', 'Quest done')}: ${L(q.ms, q.en)} · 🪙 +20`); sfx('win'); } });
     if (QUESTS.every((q) => s.quests[q.id]) && !s.allDone) { s.allDone = 1; try { M().confetti(); } catch (e) { /* */ } }
   }
   let toastT = 0;
@@ -288,176 +261,172 @@
   function bindInput() {
     const r = K.root, cv = K.renderer.domElement, off = (K.off = []);
     const on = (el, ev, f, o) => { el.addEventListener(ev, f, o); off.push(() => el.removeEventListener(ev, f, o)); };
-    on(window, 'keydown', (e) => { if (!K || K.busy) return; K.keys[e.code] = true; if (e.code === 'Space') { e.preventDefault(); jump(); } if (e.code === 'KeyE') toggleMode(); if (/^Digit[1-9]$/.test(e.code)) { K.slot = +e.code.slice(5) - 1; K.mode = 'build'; updHud(); } });
+    on(window, 'keydown', (e) => { if (!K || K.busy) return; K.keys[e.code] = true; if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) jump(); } if (e.code === 'KeyE' || e.code === 'Enter') act(); });
     on(window, 'keyup', (e) => { if (K) K.keys[e.code] = false; });
-    // camera: drag on the canvas (mouse) / swipe on the right side (touch)
     let drag = null;
-    on(cv, 'pointerdown', (e) => { if (K.busy) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: 0, btn: e.button, t: Date.now() }; cv.setPointerCapture(e.pointerId); });
-    on(cv, 'pointermove', (e) => { if (!drag || drag.id !== e.pointerId) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy); K.cam.yaw -= dx * 0.008; K.cam.pitch = Math.max(-0.2, Math.min(1.25, K.cam.pitch + dy * 0.006)); });
-    on(cv, 'pointerup', (e) => { if (!drag || drag.id !== e.pointerId) return; const tap = drag.moved < 8 && Date.now() - drag.t < 350; const btn = drag.btn; drag = null; if (tap && e.pointerType === 'mouse') act(btn === 2 ? 'build' : 'mine'); });
-    on(cv, 'contextmenu', (e) => e.preventDefault());
-    on(cv, 'wheel', (e) => { K.cam.dist = Math.max(3.5, Math.min(12, K.cam.dist + Math.sign(e.deltaY) * 0.6)); e.preventDefault(); }, { passive: false });
-    // joystick
+    on(cv, 'pointerdown', (e) => { if (K.busy) return; drag = { id: e.pointerId, x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); });
+    on(cv, 'pointermove', (e) => { if (!drag || drag.id !== e.pointerId) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; K.cam.yaw -= dx * 0.008; K.cam.pitch = Math.max(-0.1, Math.min(1.2, K.cam.pitch + dy * 0.006)); });
+    const up = (e) => { if (drag && drag.id === e.pointerId) drag = null; };
+    on(cv, 'pointerup', up); on(cv, 'pointercancel', up);
+    on(cv, 'wheel', (e) => { K.cam.dist = Math.max(4, Math.min(13, K.cam.dist + Math.sign(e.deltaY) * 0.7)); e.preventDefault(); }, { passive: false });
     const joy = r.querySelector('#kbJoy'), knob = r.querySelector('#kbKnob'); let jid = null, jc = null;
     const jmove = (e) => { const dx = e.clientX - jc.x, dy = e.clientY - jc.y, m = Math.min(1, Math.hypot(dx, dy) / 50), a = Math.atan2(dy, dx); K.joy.x = Math.cos(a) * m; K.joy.y = Math.sin(a) * m; knob.style.transform = `translate(${K.joy.x * 38}px,${K.joy.y * 38}px)`; };
     on(joy, 'pointerdown', (e) => { jid = e.pointerId; const b = joy.getBoundingClientRect(); jc = { x: b.left + b.width / 2, y: b.top + b.height / 2 }; joy.setPointerCapture(e.pointerId); jmove(e); });
     on(joy, 'pointermove', (e) => { if (e.pointerId === jid) jmove(e); });
     const jend = (e) => { if (e.pointerId !== jid) return; jid = null; K.joy.x = K.joy.y = 0; knob.style.transform = ''; };
     on(joy, 'pointerup', jend); on(joy, 'pointercancel', jend);
-    // buttons
     on(r, 'click', (e) => {
       const b = e.target.closest('[data-kb]'); if (!b) return; const a = b.dataset.kb;
       if (a === 'exit') { persist(); location.hash = '#/kubus'; return; }
       if (a === 'quests') { const q = document.getElementById('kbQuests'); q.hidden = !q.hidden; if (!q.hidden) q.innerHTML = questHtml(); return; }
-      if (a === 'mode') return toggleMode();
-      if (a === 'act') return act(K.mode);
-      if (a === 'slot') { K.slot = +b.dataset.k; K.mode = 'build'; updHud(); return; }
+      if (a === 'act') return act();
       if (a === 'ans') return answer(+b.dataset.c);
       if (a === 'qclose') return closeModal();
     });
     on(r.querySelector('[data-kb="jump"]'), 'pointerdown', (e) => { e.preventDefault(); jump(); });
     on(document, 'visibilitychange', () => { if (document.hidden) persist(); });
   }
-  function toggleMode() { K.mode = K.mode === 'mine' ? 'build' : 'mine'; updHud(); toast(K.mode === 'mine' ? '⛏️ ' + L('Mod lombong', 'Mine mode') : '🧱 ' + L('Mod bina — pilih blok di bawah', 'Build mode — pick a block below')); }
-  function jump() { if (!K || K.busy) return; const inWater = K.world.get(Math.floor(K.p.x), Math.floor(K.p.y + 0.4), Math.floor(K.p.z)) === WATER; if (K.p.onGround) { K.p.vy = 8.2; K.p.onGround = false; } else if (inWater) K.p.vy = 4.5; }
-
-  // ---------- physics ----------
-  const PW = 0.3, PH = 1.75;
-  function collides(x, y, z) {
-    for (let bx = Math.floor(x - PW); bx <= Math.floor(x + PW); bx++) for (let by = Math.floor(y); by <= Math.floor(y + PH - 0.01); by++) for (let bz = Math.floor(z - PW); bz <= Math.floor(z + PW); bz++) {
-      if (bx < 0 || bz < 0 || bx >= W || bz >= D) return true; // invisible wall at the island edge
-      if (solid(K.world.get(bx, by, bz))) return true;
-    }
-    return false;
+  function jump() {
+    if (!K || K.busy) return; const p = K.p;
+    if (p.onGround) { p.vy = 9.2; p.onGround = false; p.jumps = 1; p.plat = null; sfx('pop'); }
+    else if (p.jumps < 2) { p.vy = 8.4; p.jumps = 2; p.spin = 0; sfx('pop'); burst(p.x, p.y + 0.2, p.z, 0xffffff, 6); }
   }
+
+  // ---------- movement & landing ----------
+  const platOpen = (p) => !K.LV.plats.some((g) => g.gate && g.k < p.k && !K.save.gates.includes(g.k)); // the path above a closed magic gate stays hidden
   function step(dt) {
-    const p = K.p, k = K.keys;
-    let fx = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + K.joy.x, fz = (k.KeyS || k.ArrowDown ? 1 : 0) - (k.KeyW || k.ArrowUp ? 1 : 0) + K.joy.y;
-    const m = Math.min(1, Math.hypot(fx, fz));
-    const inWater = K.world.get(Math.floor(p.x), Math.floor(p.y + 0.4), Math.floor(p.z)) === WATER;
-    const speed = (inWater ? 2.6 : 4.6) * m;
-    if (m > 0.05) {
-      const a = Math.atan2(fx, fz) + K.cam.yaw; // camera-relative
-      const tx = Math.sin(a) * speed, tz = Math.cos(a) * speed; p.vx = tx; p.vz = tz;
-      p.face = Math.atan2(tx, tz); p.walk += dt * speed * 2.2;
-    } else { p.vx = 0; p.vz = 0; p.walk *= 0.85; }
-    p.vy -= (inWater ? 9 : 24) * dt; if (inWater) p.vy = Math.max(p.vy, -2.5); p.vy = Math.max(p.vy, -30);
-    const mv = (axis, d) => {
-      if (!d) return false; const np = { x: p.x, y: p.y, z: p.z }; np[axis] += d;
-      if (!collides(np.x, np.y, np.z)) { p[axis] = np[axis]; return false; }
-      // auto step-up one block while walking (makes hills friendlier on touch screens)
-      if (axis !== 'y' && p.onGround && !collides(np.x, np.y + 1.02, np.z) && !collides(p.x, p.y + 1.02, p.z)) { p.y += 1.02; p[axis] = np[axis]; return false; }
-      return true;
-    };
-    mv('x', p.vx * dt); mv('z', p.vz * dt);
-    const hit = mv('y', p.vy * dt);
-    if (hit) { if (p.vy < 0) p.onGround = true; p.vy = 0; } else p.onGround = false;
-    if (p.y < -5) { const s = K.world.spawn; p.x = s[0]; p.y = s[1] + 2; p.z = s[2]; p.vy = 0; toast('🌊 ' + L('Kembali ke pantai!', 'Back to the beach!')); }
+    const p = K.p, k = K.keys, T = K.T;
+    const fx = (k.KeyD || k.ArrowRight ? 1 : 0) - (k.KeyA || k.ArrowLeft ? 1 : 0) + K.joy.x, fz = (k.KeyS || k.ArrowDown ? 1 : 0) - (k.KeyW || k.ArrowUp ? 1 : 0) + K.joy.y;
+    const m = Math.min(1, Math.hypot(fx, fz)), ground = T.height(p.x, p.z), swim = ground < SEA - 0.7 && p.y < SEA + 0.2;
+    const speed = (swim ? 3 : 6.2) * m;
+    if (m > 0.05) { const a = Math.atan2(fx, fz) + K.cam.yaw; p.vx += (Math.sin(a) * speed - p.vx) * Math.min(1, dt * 12); p.vz += (Math.cos(a) * speed - p.vz) * Math.min(1, dt * 12); p.face = Math.atan2(p.vx, p.vz); }
+    else { p.vx *= Math.max(0, 1 - dt * 14); p.vz *= Math.max(0, 1 - dt * 14); }
+    p.walk += dt * Math.hypot(p.vx, p.vz) * 1.9;
+    if (p.plat && p.plat.dx !== undefined) { p.x += p.plat.dx; p.z += p.plat.dz; } // ride a moving platform
+    let nx = p.x + p.vx * dt, nz = p.z + p.vz * dt;
+    // trees, rocks and chests push you away gently
+    const push = (ox, oz, rad) => { const dx = nx - ox, dz = nz - oz, d = Math.hypot(dx, dz); if (d < rad && d > 0.0001) { nx = ox + (dx / d) * rad; nz = oz + (dz / d) * rad; } };
+    if (p.y < 9) { for (const t of K.LV.trees) if (Math.abs(t[1] - p.y) < 3) push(t[0], t[2], 0.55 * t[3]); for (const t of K.LV.rocks) if (Math.abs(t[1] - p.y) < 2) push(t[0], t[2], 0.85 * t[3]); for (const c of K.chests) if (Math.abs(c.y - p.y) < 1.2) push(c.x, c.z, 0.75); }
+    const lim = SIZE * 0.47, rr = Math.hypot(nx, nz); if (rr > lim) { nx *= lim / rr; nz *= lim / rr; }
+    p.x = nx; p.z = nz;
+    p.vy -= 26 * dt; if (swim) { p.vy += 30 * dt; p.vy = Math.max(-2, Math.min(p.vy, 3)); }
+    const ny = p.y + p.vy * dt;
+    // land on the ground, or on top of an open platform when falling onto it
+    let floor = swim ? SEA - 0.85 : T.height(p.x, p.z), on = null;
+    if (p.vy <= 0) for (const q of K.plats) { if (!platOpen(q)) continue; if (Math.hypot(p.x - q.x, p.z - q.z) < q.r * 0.98 && p.y >= q.y - 0.25 && ny <= q.y + 0.02 && q.y > floor) { floor = q.y; on = q; } }
+    if (ny <= floor) {
+      // a long fall off the floating path → back to the last checkpoint instead of climbing from the bottom again
+      if (!on && !p.onGround && (p.peak || 0) - floor > 5 && K.save.check >= 0) { p.peak = 0; respawn(); return; }
+      p.y = floor; p.vy = 0; if (!p.onGround) { p.onGround = true; p.jumps = 0; } p.peak = floor;
+      p.plat = on;
+      if (on && on.bounce) { p.vy = 15; p.onGround = false; p.jumps = 1; p.plat = null; sfx('pop'); burst(p.x, p.y, p.z, 0xff6fb5, 8); }
+      if (on && on.check && K.save.check < on.k) { K.save.check = on.k; toast('🚩 ' + L('Checkpoint disimpan!', 'Checkpoint saved!')); sfx('correct'); persist(); }
+    } else { p.y = ny; if (p.onGround) { p.onGround = false; p.jumps = 1; } p.plat = null; p.peak = Math.max(p.peak || p.y, p.y); }
+    if (p.y < -6) respawn(); // fell off the path → back to the last checkpoint
+  }
+  function respawn() {
+    const p = K.p, cp = K.save.check >= 0 ? K.plats.find((q) => q.k === K.save.check) : null, s = cp ? [cp.x, cp.y + 0.1, cp.z] : K.LV.spawn;
+    p.x = s[0]; p.y = s[1]; p.z = s[2]; p.vx = p.vy = p.vz = 0; toast('🔁 ' + L('Cuba lagi dari checkpoint!', 'Try again from the checkpoint!'));
   }
 
-  // ---------- picking: walk the voxel grid from the camera through the + ----------
-  function pick() {
-    const c = K.camera, dir = new K.THREE.Vector3(); c.getWorldDirection(dir);
-    let x = Math.floor(c.position.x), y = Math.floor(c.position.y), z = Math.floor(c.position.z);
-    const sx = Math.sign(dir.x), sy = Math.sign(dir.y), sz = Math.sign(dir.z);
-    const td = (o, d, s) => (d === 0 ? Infinity : ((s > 0 ? Math.floor(o) + 1 - o : o - Math.floor(o)) / Math.abs(d)));
-    let tmx = td(c.position.x, dir.x, sx), tmy = td(c.position.y, dir.y, sy), tmz = td(c.position.z, dir.z, sz);
-    const dx = Math.abs(1 / dir.x), dy = Math.abs(1 / dir.y), dz = Math.abs(1 / dir.z);
-    let last = null, t = 0; const head = [K.p.x, K.p.y + 1.5, K.p.z];
-    for (let k = 0; k < 80 && t < K.cam.dist + 7; k++) {
-      const b = K.world.get(x, y, z);
-      const near = Math.hypot(x + 0.5 - head[0], y + 0.5 - head[1], z + 0.5 - head[2]) <= 5.8;
-      if (b && b !== WATER && t > K.cam.dist - 1.2) return near ? { x, y, z, b, prev: last } : null;
-      last = [x, y, z];
-      if (tmx < tmy && tmx < tmz) { x += sx; t = tmx; tmx += dx; } else if (tmy < tmz) { y += sy; t = tmy; tmy += dy; } else { z += sz; t = tmz; tmz += dz; }
-    }
+  // ---------- things near you: chests, gates, the Star Chest ----------
+  function findNear() {
+    const p = K.p, s = K.save;
+    for (const c of K.chests) if (!s.chests.includes(c.k) && Math.hypot(p.x - c.x, p.z - c.z) < 2.2 && Math.abs(p.y - c.y) < 1.5) return { kind: 'chest', c };
+    for (const g of K.plats) if (g.gate && !s.gates.includes(g.k) && p.plat === g) return { kind: 'gate', g };
+    if (!s.star && Math.hypot(p.x - K.LV.star[0], p.z - K.LV.star[2]) < 2.8 && Math.abs(p.y - K.LV.star[1]) < 1.5) return { kind: 'star' };
     return null;
   }
-
-  // ---------- mine / build ----------
-  function act(mode) {
-    if (!K || K.busy) return; const t = K.target; if (!t) { toast('🎯 ' + L('Halakan + pada blok berdekatan.', 'Aim the + at a nearby block.')); return; }
-    const s = K.save;
-    if (mode === 'build') {
-      const b = BUILDABLE[K.slot]; if (!(s.inv[b] > 0)) { toast(L('Tiada blok ini lagi — lombong untuk dapatkan!', 'None of this block left — mine to get more!')); return; }
-      if (!t.prev) return; const [x, y, z] = t.prev;
-      if (K.world.get(x, y, z) && K.world.get(x, y, z) !== WATER) return;
-      K.world.set(x, y, z, b); if (collides(K.p.x, K.p.y, K.p.z)) { K.world.set(x, y, z, AIR); toast(L('Tidak boleh bina di tempat kamu berdiri!', 'You can\'t build where you\'re standing!')); return; }
-      s.edits[`${x},${y},${z}`] = b; s.inv[b]--; s.placed = (s.placed || 0) + 1; K.dirty = true; try { window.SFX && SFX.pop && SFX.pop(); } catch (e) { /* */ }
-      checkQuests(); updHud(); return;
-    }
-    if (BL[t.b][4]) return ask(t); // gem / gold / chest / star → maths
-    if (t.y === 0) { toast(L('Batu dasar pulau tidak boleh dilombong.', 'The island\'s bedrock can\'t be mined.')); return; }
-    breakBlock(t, true);
+  function act() {
+    if (!K || K.busy) return; const n = K.near;
+    if (!n) { toast(L('Pergi dekat 🧰 peti atau 🚪 pintu ajaib dahulu.', 'Go near a 🧰 chest or 🚪 magic gate first.')); return; }
+    ask(n);
   }
-  function breakBlock(t, collect) {
-    const s = K.save; K.world.set(t.x, t.y, t.z, AIR); s.edits[`${t.x},${t.y},${t.z}`] = AIR; K.dirty = true;
-    if (collect) { const got = t.b === GRASS ? DIRT : t.b === CACTUS ? CACTUS : t.b; if (BUILDABLE.includes(got)) s.inv[got] = (s.inv[got] || 0) + 1; }
-    burst(t.x + 0.5, t.y + 0.5, t.z + 0.5, t.b); try { window.SFX && SFX.tick && SFX.tick(); } catch (e) { /* */ }
-    updHud();
-  }
-  function burst(x, y, z, b) {
-    const THREE = K.THREE, col = { 8: 0x46e1ff, 9: 0xffd34d, 10: 0xffd34d, 17: 0xb18cff }[b] || 0x9b7b5a;
-    for (let k = 0; k < (LITE() ? 6 : 14); k++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), new THREE.MeshLambertMaterial({ color: col })); m.position.set(x, y, z); m.userData = { v: [(Math.random() - 0.5) * 5, Math.random() * 5 + 1, (Math.random() - 0.5) * 5], life: 0.7 }; K.scene.add(m); K.parts.push(m); }
-  }
-
-  // ---------- maths: answer to open treasure ----------
-  function ask(t) {
+  function ask(n) {
     const S = M().S, tY = (S.p && S.p.tahun) || 3, C = window.CURRICULUM[tY], units = C.units.filter((u) => u.id !== 'kbat');
-    let q = null; for (let g = 0; g < 30 && !q; g++) { const u = units[Math.floor(Math.random() * units.length)]; const x = M().genOne(tY, u, t.b === STAR || t.b === GOLD ? 'all' : 'nokbat', false); if (x.choices && x.choices.length >= 2 && x.choices.length <= 4) q = x; }
-    if (!q) { breakBlock(t, false); reward(t); return; }
-    K.busy = true; K.q = { q, t }; K.keys = {}; K.joy.x = K.joy.y = 0;
-    const what = { 8: ['💎 Bijih Permata', '💎 Gem Ore'], 9: ['🟨 Bijih Emas', '🟨 Gold Ore'], 10: ['🧰 Peti Harta', '🧰 Treasure Chest'], 17: ['⭐ Peti Bintang', '⭐ Star Chest'] }[t.b];
+    let q = null; for (let g = 0; g < 30 && !q; g++) { const u = units[Math.floor(Math.random() * units.length)]; const x = M().genOne(tY, u, n.kind === 'star' ? 'all' : 'nokbat', false); if (x.choices && x.choices.length >= 2 && x.choices.length <= 4) q = x; }
+    if (!q) { reward(n); return; }
+    K.busy = true; K.q = { q, n }; K.keys = {}; K.joy.x = K.joy.y = 0;
+    const what = { chest: ['🧰 Peti Harta', '🧰 Treasure Chest'], gate: ['🚪 Pintu Ajaib', '🚪 Magic Gate'], star: ['⭐ Peti Bintang', '⭐ Star Chest'] }[n.kind];
     const m = document.getElementById('kbModal');
     m.innerHTML = `<div class="kb-qbox"><div class="kb-qhead">${L(...what)} · ${esc(q.unitTitle)}</div><div class="kb-qq">${q.q}</div><div class="kb-ch">${q.choices.map((c, j) => `<button data-kb="ans" data-c="${j}"><span>${'ABCD'[j]}</span>${M().math(String(c))}</button>`).join('')}</div><button class="kb-later" data-kb="qclose">${L('Nanti dulu', 'Maybe later')}</button></div>`;
     m.hidden = false;
   }
   function answer(j) {
-    const { q, t } = K.q, okIdx = q.choices.indexOf(q.answer), ok = j === okIdx, m = document.getElementById('kbModal');
+    const { q, n } = K.q, okIdx = q.choices.indexOf(q.answer), ok = j === okIdx, m = document.getElementById('kbModal');
     m.querySelectorAll('[data-kb="ans"]').forEach((b, k) => { b.disabled = true; b.classList.add(k === okIdx ? 'ok' : k === j ? 'no' : 'dim'); });
-    if (ok) { try { window.SFX && SFX.correct && SFX.correct(); } catch (e) { /* */ } setTimeout(() => { closeModal(); breakBlock(t, false); reward(t); }, 700); return; }
-    try { window.SFX && SFX.wrong && SFX.wrong(); } catch (e) { /* */ }
+    if (ok) { sfx('correct'); setTimeout(() => { closeModal(); reward(n); }, 700); return; }
+    sfx('wrong');
     const box = m.querySelector('.kb-qbox');
-    box.insertAdjacentHTML('beforeend', `<div class="kb-ex"><b>💡 ${L('Cara menyelesaikan', 'How to solve it')}</b><ol>${(q.steps || []).map((s) => `<li>${M().math(s)}</li>`).join('')}</ol><p>${L('Peti masih terkunci — cuba lagi dengan soalan baharu!', 'Still locked — try again with a new question!')}</p></div>`);
+    box.insertAdjacentHTML('beforeend', `<div class="kb-ex"><b>💡 ${L('Cara menyelesaikan', 'How to solve it')}</b><ol>${(q.steps || []).map((s) => `<li>${M().math(s)}</li>`).join('')}</ol><p>${L('Masih terkunci — cuba lagi dengan soalan baharu!', 'Still locked — try again with a new question!')}</p></div>`);
     box.querySelector('.kb-later').textContent = L('Faham, tutup', 'Got it, close');
   }
   function closeModal() { const m = document.getElementById('kbModal'); if (m) { m.hidden = true; m.innerHTML = ''; } if (K) { K.busy = false; K.q = null; } }
-  function reward(t) {
+  function reward(n) {
     const s = K.save; let msg = '';
-    if (t.b === GEM) { s.gems += 1; msg = '💎 +1'; }
-    if (t.b === GOLD) { s.coins += 5; s.gems += 1; msg = '🟨 🪙 +5 · 💎 +1'; }
-    if (t.b === CHEST) { s.gems += 3; s.coins += 10; s.opened = (s.opened || 0) + 1; const b = BUILDABLE[Math.floor(Math.random() * 3)]; s.inv[b] = (s.inv[b] || 0) + 8; msg = `🧰 💎 +3 · 🪙 +10 · ${L(BL[b][0], BL[b][1])} +8`; }
-    if (t.b === STAR) { s.gems += 10; s.coins += 50; s.star = 1; msg = '⭐ 💎 +10 · 🪙 +50!'; try { M().confetti(); } catch (e) { /* */ } }
+    if (n.kind === 'chest') { s.chests.push(n.c.k); s.gems += 3; s.coins += 10; msg = '🧰 💎 +3 · 🪙 +10'; n.c.opening = 0; burst(n.c.x, n.c.y + 0.8, n.c.z, 0xffd34d, 16); }
+    if (n.kind === 'gate') { s.gates.push(n.g.k); s.coins += 5; msg = '🚪 ' + L('Pintu terbuka — laluan baharu muncul!', 'The gate opens — a new path appears!'); burst(n.g.x, n.g.y + 1.3, n.g.z, 0xb79bff, 18); K.plats.forEach((q) => { if (q.k > n.g.k) q.pop = 0; }); }
+    if (n.kind === 'star') { s.star = 1; s.gems += 10; s.coins += 50; msg = '⭐ 💎 +10 · 🪙 +50!'; K.starOpening = 0; burst(K.LV.star[0], K.LV.star[1] + 1, K.LV.star[2], 0xffd34d, 24); try { M().confetti(); } catch (e) { /* */ } }
     toast(L('Betul! ', 'Correct! ') + msg); checkQuests(); updHud(); persist();
+  }
+  function burst(x, y, z, col, n) {
+    const THREE = K.THREE;
+    for (let k = 0; k < (LITE() ? Math.ceil(n / 2) : n); k++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.1, 0), new THREE.MeshBasicMaterial({ color: col })); m.position.set(x, y, z); m.userData = { v: [(Math.random() - 0.5) * 5, Math.random() * 5 + 1.5, (Math.random() - 0.5) * 5], life: 0.8 }; K.scene.add(m); K.parts.push(m); }
   }
 
   // ---------- frame loop ----------
+  let tmpO = null;
   function loop(now) {
     if (!K) return; K.raf = requestAnimationFrame(loop);
     if (!/^#\/kubus\?p=/.test(location.hash)) { unmount(); return; }
-    const dt = Math.min(0.05, (now - K.last) / 1000); K.last = now;
+    const dt = Math.min(0.05, (now - K.last) / 1000); K.last = now; K.t += dt;
+    const THREE = K.THREE, p = K.p, s = K.save, t = K.t;
+    // platforms: move, pop in after a gate opens, gates shimmer, flags wave
+    K.plats.forEach((q) => {
+      if (q.move) { const ox = q.x, oz = q.z, f = Math.sin(t * q.move.sp); q.x = q.bx + q.move.ax * f; q.z = q.bz + q.move.az * f; q.dx = q.x - ox; q.dz = q.z - oz; }
+      q.mesh.visible = platOpen(q);
+      if (q.mesh.visible && q.pop !== undefined && q.pop < 1) { q.pop = Math.min(1, q.pop + dt * 2.5); const e = 1 - Math.pow(1 - q.pop, 3); q.mesh.scale.set(q.r * e, e, q.r * e); }
+      q.mesh.position.set(q.x, q.y - 0.25, q.z);
+      if (q.ring) { const opened = s.gates.includes(q.k); q.ring.visible = q.film.visible = !opened; q.ring.rotation.z += dt; q.film.material.opacity = 0.35 + Math.sin(t * 3) * 0.12; }
+      if (q.flag) { q.flag.rotation.y = Math.sin(t * 4 + q.k) * 0.4; q.flag.material.color.setHex(s.check >= q.k ? 0x22c55e : 0xff4d6d); }
+    });
     if (!K.busy) step(dt);
-    if (K.dirty) remesh();
-    const p = K.p, h = K.hero;
-    h.grp.position.set(p.x, p.y, p.z); h.grp.rotation.y += (((p.face - h.grp.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 12);
-    const sw = Math.sin(p.walk) * 0.7 * Math.min(1, Math.hypot(p.vx, p.vz) / 3); h.legL.rotation.x = sw; h.legR.rotation.x = -sw; h.armL.rotation.x = -sw; h.armR.rotation.x = sw;
-    if (!p.onGround) { h.armL.rotation.x = h.armR.rotation.x = -2.6; }
-    // camera behind the hero, pulled in if a hill is in the way
-    const c = K.cam, head = new K.THREE.Vector3(p.x, p.y + 1.55, p.z);
-    let dist = c.dist; const back = new K.THREE.Vector3(Math.sin(c.yaw) * Math.cos(c.pitch), Math.sin(c.pitch), Math.cos(c.yaw) * Math.cos(c.pitch));
-    for (let d = 0.6; d < c.dist; d += 0.3) { const q = head.clone().addScaledVector(back, d); if (solid(K.world.get(Math.floor(q.x), Math.floor(q.y), Math.floor(q.z)))) { dist = Math.max(1.2, d - 0.3); break; } }
-    K.camera.position.copy(head).addScaledVector(back, dist).add(new K.THREE.Vector3(0, 0.6, 0)); const aim = head.clone().addScaledVector(back, -3.2); K.camera.lookAt(aim.x, aim.y + 0.2, aim.z); // look past the hero so the + aims ahead
-    K.camDistNow = dist;
-    // target
-    const keep = c.dist; c.dist = dist; K.target = K.busy ? null : pick(); c.dist = keep;
-    if (K.target) { K.sel.visible = true; K.sel.position.set(K.target.x + 0.5, K.target.y + 0.5, K.target.z + 0.5); K.sel.material.color.setHex(BL[K.target.b][4] ? 0xffd34d : 0x111111); } else K.sel.visible = false;
-    // particles, clouds
-    for (let k = K.parts.length - 1; k >= 0; k--) { const m = K.parts[k], u = m.userData; u.life -= dt; u.v[1] -= 14 * dt; m.position.x += u.v[0] * dt; m.position.y += u.v[1] * dt; m.position.z += u.v[2] * dt; m.rotation.x += dt * 6; if (u.life <= 0) { K.scene.remove(m); m.geometry.dispose(); m.material.dispose(); K.parts.splice(k, 1); } }
-    K.clouds.children.forEach((cl) => { cl.position.x += dt * 0.6; if (cl.position.x > W * 1.4) cl.position.x = -W * 0.4; });
+    // gems: spin, bob, collect on touch
+    const o = tmpO || (tmpO = new THREE.Object3D());
+    K.LV.gems.forEach((g, k) => {
+      const plat = g[3] >= 0 ? K.plats.find((q) => q.k === g[3]) : null, visible = !s.got.includes(k) && (!plat || platOpen(plat));
+      o.position.set(g[0], g[1] + Math.sin(t * 2 + k) * 0.15, g[2]); o.rotation.set(0, t * 1.6 + k, 0); o.scale.setScalar(visible ? 1 : 0); o.updateMatrix(); K.gems.setMatrixAt(k, o.matrix);
+      if (visible && Math.hypot(p.x - g[0], p.z - g[2]) < 0.9 && Math.abs(p.y + 0.9 - g[1]) < 1.2) { s.got.push(k); s.gems += 1; sfx('pop'); burst(g[0], g[1], g[2], 0x46e1ff, 8); updHud(); checkQuests(); }
+    });
+    K.gems.instanceMatrix.needsUpdate = true;
+    // chest lids
+    K.chests.forEach((c) => { if (c.opening !== undefined && c.opening < 1) { c.opening = Math.min(1, c.opening + dt * 2); c.lid.rotation.x = -1.9 * c.opening; } });
+    if (K.starOpening !== undefined && K.starOpening < 1) { K.starOpening = Math.min(1, K.starOpening + dt * 2); K.star.lid.rotation.x = -1.9 * K.starOpening; } else if (s.star) K.star.lid.rotation.x = -1.9;
+    K.starIcon.rotation.y += dt * 1.5; K.starIcon.position.y = K.LV.star[1] + 2.6 + Math.sin(t * 2) * 0.2; K.starIcon.visible = !s.star;
+    // hero pose
+    const h = K.hero; h.grp.position.set(p.x, p.y, p.z);
+    let da = p.face - h.grp.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); h.grp.rotation.y += da * Math.min(1, dt * 12);
+    const spd = Math.min(1, Math.hypot(p.vx, p.vz) / 4), sw = Math.sin(p.walk * 2.4) * 0.8 * spd;
+    if (p.onGround) { h.legL.rotation.x = sw; h.legR.rotation.x = -sw; h.armL.rotation.x = -sw; h.armR.rotation.x = sw; h.body.position.y = Math.abs(Math.sin(p.walk * 2.4)) * 0.06 * spd; h.body.rotation.x = 0; }
+    else { h.legL.rotation.x = 0.5; h.legR.rotation.x = -0.3; h.armL.rotation.x = h.armR.rotation.x = -2.5; h.body.position.y = 0; if (p.jumps === 2 && p.spin !== undefined && p.spin < 1) { p.spin = Math.min(1, p.spin + dt * 2.6); h.body.rotation.x = -p.spin * Math.PI * 2; } else h.body.rotation.x = 0; }
+    const gy = Math.max(K.T.height(p.x, p.z), SEA - 0.03, p.plat ? p.plat.y : -99); h.shadow.position.set(p.x, gy + 0.03, p.z); h.shadow.scale.setScalar(Math.max(0.3, 1 - (p.y - gy) * 0.12));
+    // smooth follow camera (kept above the hills)
+    const c = K.cam, head = new THREE.Vector3(p.x, p.y + 1.5, p.z), back = new THREE.Vector3(Math.sin(c.yaw) * Math.cos(c.pitch), Math.sin(c.pitch), Math.cos(c.yaw) * Math.cos(c.pitch));
+    const want = head.clone().addScaledVector(back, c.dist), gh = K.T.height(want.x, want.z) + 0.8; if (want.y < gh) want.y = gh;
+    if (!K.camPos) K.camPos = want.clone(); K.camPos.lerp(want, Math.min(1, dt * 7));
+    K.camera.position.copy(K.camPos); K.camera.lookAt(head.x, head.y + 0.2, head.z);
+    // something to open nearby?
+    K.near = K.busy ? null : findNear();
+    const pr = document.getElementById('kbPrompt'), ab = document.getElementById('kbAct');
+    if (pr) { const lbl = K.near ? { chest: L('🧰 Tekan 👆 untuk buka peti', '🧰 Tap 👆 to open the chest'), gate: L('🚪 Tekan 👆 untuk buka pintu ajaib', '🚪 Tap 👆 to open the magic gate'), star: L('⭐ Tekan 👆 untuk buka Peti Bintang!', '⭐ Tap 👆 to open the Star Chest!') }[K.near.kind] : ''; if (pr.textContent !== lbl) { pr.textContent = lbl; pr.hidden = !lbl; } if (ab) ab.classList.toggle('ready', !!K.near); }
+    // sea waves, clouds, sparkles
+    if (!LITE()) { const a = K.sea.geometry.attributes.position, b = K.seaBase; for (let k = 0; k < a.count; k++) a.array[k * 3 + 1] = Math.sin(b[k * 3] * 0.15 + t * 1.3) * 0.12 + Math.cos(b[k * 3 + 2] * 0.18 + t) * 0.1; a.needsUpdate = true; }
+    K.clouds.children.forEach((cl) => { cl.position.x += dt * 1.2; if (cl.position.x > 100) cl.position.x = -100; });
+    for (let k = K.parts.length - 1; k >= 0; k--) { const m = K.parts[k], u = m.userData; u.life -= dt; u.v[1] -= 12 * dt; m.position.x += u.v[0] * dt; m.position.y += u.v[1] * dt; m.position.z += u.v[2] * dt; m.rotation.y += dt * 8; if (u.life <= 0) { K.scene.remove(m); m.geometry.dispose(); m.material.dispose(); K.parts.splice(k, 1); } }
     K.renderer.render(K.scene, K.camera);
     K.saveT += dt; if (K.saveT > 15) { K.saveT = 0; persist(); }
   }
 
   window.addEventListener('hashchange', () => { if (K && !/^#\/kubus\?p=/.test(location.hash)) unmount(); });
-  window.KUBUS = { view, ISLANDS, _k: () => K, _world: makeWorld };
+  window.KUBUS = { view, ISLANDS, _k: () => K };
 })();

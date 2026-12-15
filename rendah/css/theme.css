@@ -871,3 +871,21 @@ body.kb-on{overflow:hidden}
 .kb-ex{margin-top:12px;background:#fff8e1;border-radius:12px;padding:10px 12px}.kb-ex ol{margin:6px 0;padding-left:20px}
 
 .lv-nick{display:grid;grid-template-columns:1fr auto;gap:8px}.lv-nick .btn{font-size:22px;padding:0 16px}
+/* 🏝️ Pulau Magik (smooth low-poly) */
+.kb-prompt{position:absolute;left:50%;bottom:120px;transform:translateX(-50%);background:rgba(255,255,255,.95);color:#1b1b2f;font-weight:800;padding:10px 16px;border-radius:999px;box-shadow:0 8px 24px rgba(0,0,0,.25);animation:kbBob 1.2s ease-in-out infinite;pointer-events:none;white-space:nowrap}
+.kb-prompt[hidden]{display:none}
+@keyframes kbBob{50%{transform:translate(-50%,-6px)}}
+.kb-big.act{background:rgba(124,92,255,.45);transition:transform .2s,background .2s}
+.kb-big.act.ready{background:#ffc83d;border-color:#fff;transform:scale(1.12);box-shadow:0 0 0 6px rgba(255,200,61,.35);animation:kbPulse 1s ease-in-out infinite}
+@keyframes kbPulse{50%{box-shadow:0 0 0 12px rgba(255,200,61,.1)}}
+.kb-isle3d{position:relative;width:200px;height:130px;margin:6px auto 4px;perspective:600px}
+.kb-isle3d i{position:absolute;display:block}
+.kb-isle3d .sea{left:0;right:0;bottom:6px;height:44px;border-radius:50%;background:radial-gradient(ellipse,#5fb8ff,#2f8fe0);transform:rotateX(60deg);animation:kbWave 3s ease-in-out infinite}
+.kb-isle3d .land{left:40px;right:40px;bottom:22px;height:40px;border-radius:50% 50% 45% 45%;background:linear-gradient(#6cc24a 55%,#f2dca0 55%)}
+.kb-isle3d .hill{left:70px;width:70px;bottom:44px;height:46px;border-radius:50% 50% 0 0;background:linear-gradient(135deg,#7fd65a,#4fa83a)}
+.kb-isle3d .tree{left:58px;bottom:60px;width:26px;height:26px;border-radius:50%;background:#3fa34d;box-shadow:0 14px 0 -9px #8a5a32}
+.kb-isle3d .flag{left:128px;bottom:88px;width:4px;height:34px;background:#fff;animation:kbFloat 3s ease-in-out infinite}
+.kb-isle3d .flag::after{content:"";position:absolute;left:4px;top:0;width:18px;height:12px;background:#ff4d6d}
+@keyframes kbWave{50%{transform:rotateX(60deg) scale(1.04)}}
+@keyframes kbFloat{50%{transform:translateY(-6px)}}
+.kb-banner-i{grid-row:span 2;font-size:44px;filter:drop-shadow(0 6px 8px rgba(0,0,0,.25));animation:kbFloat 3s ease-in-out infinite}

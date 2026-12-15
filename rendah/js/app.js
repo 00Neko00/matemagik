@@ -635,7 +635,7 @@
     if (!Sync.user) return;
     const r = ROLE();
     if (r === 'parent') {
-      const [f, m, co, inv] = await Promise.all([Sync.myFamily(), Sync.familyMembers(), Sync.coFamilies(), Sync.myCoInvites()]); S.fam = f; S.famMem = m; S.coFams = co; S.coInv = inv; Sync.familySyncPremium();
+      const [f, m, co, inv] = await Promise.all([Sync.myFamily(), Sync.familyMembers(), Sync.coFamilies(), Sync.myCoInvites()]); S.fam = f; S.famMem = m; try { if (Sync.user) localStorage.setItem('mm_bg_block_' + Sync.user.uid, f && f.noBlackgate ? '1' : '0'); } catch (e) { /* */ } S.coFams = co; S.coInv = inv; Sync.familySyncPremium();
       S.idHelp = f ? await Sync.idHelpFor(Sync.famRef().collection('creds')) : [];
     }
     else if (r === 'student') { S.invites = await Sync.myInvites(); }
@@ -863,6 +863,7 @@
       ${ROLE() === 'teacher' ? '' : S.kidsLoading ? `<p class="fine">${L('Memuatkan…', 'Loading…')}</p>` : kids.length ? `<div class="kids">${kids.map((k) => `<div class="kidwrap"><button class="kid" data-act="pickkid" data-id="${esc(k.id)}">${avHtml(k, 'md')}<b>${esc(k.name)}</b><span>${T(k.tahun)} · ⭐ ${k.xp || 0}</span><small class="noid">📱 ${L('Tiada ID — guna di peranti ini', 'No ID — this device only')}</small></button>${ROLE() === 'parent' ? `<button class="kidcred" data-act="kidtoid" data-id="${esc(k.id)}" title="${L('Buat ID untuk anak ini', 'Make an ID for this child')}">🆔</button>` : ''}<button class="kiddel" data-act="delkid" data-id="${esc(k.id)}" title="${L('Padam murid', 'Delete pupil')}" aria-label="${L('Padam', 'Delete')} ${esc(k.name)}">🗑️</button></div>`).join('')}</div>` : `${(S.fam && (S.fam.students || []).length) ? '' : `<p class="fine">${L('Belum ada murid dalam akaun ini. Tambah anak anda di bawah.', 'No pupils in this account yet. Add your child below.')}</p>`}`}
       ${ROLE() === 'parent' && S.fam && ((S.fam.students || []).length || (S.fam.invites || []).length) ? `<h3 class="famh">📧 ${L('Akaun anak sendiri (disambung)', 'Children\'s own accounts (linked)')}</h3><div class="kids">${(S.fam.students || []).map((id) => { const m = (S.famMem || {})[id] || {}; return `<div class="kidwrap"><button class="kid linked" data-act="famview" data-id="${esc(id)}">${avHtml({ id, avatar: m.av, frameShow: m.fr }, 'md', true)}<b>${esc(m.name || L('Anak', 'Child'))}</b><span>${m.tahun ? T(m.tahun) + ' · ' : ''}⭐ ${m.xp || 0}</span><small>${m.lid ? '🆔 ' + esc(m.lid) : '📧 ' + L('akaun sendiri', 'own account')} · ${agoTxt(m.updatedAt)}</small></button>${m.lid ? `<button class="kidcred" data-act="famcred" data-id="${esc(id)}" title="${L('Lihat ID & kata laluan', 'See ID & password')}">🆔</button>` : ''}<button class="kiddel" data-act="famrm" data-id="${esc(id)}" title="${L('Putuskan sambungan', 'Unlink')}">🔗</button></div>`; }).join('')}
         ${(S.fam.invites || []).map((em) => `<div class="kidwrap"><div class="kid pending"><span class="av md" style="background:#fff3b0">⏳</span><b>${esc(em)}</b><small>${L('Menunggu anak terima di app', 'Waiting for your child to accept in the app')}</small></div><button class="kiddel" data-act="famcancel" data-em="${esc(em)}" title="${L('Batal jemputan', 'Cancel invite')}">✖</button></div>`).join('')}</div>` : ''}
+      ${ROLE() === 'parent' && Sync.user ? bgSwitch(!!(S.fam && S.fam.noBlackgate), 'fam') : ''}
       ${ROLE() === 'teacher' || (kids.length + ((S.fam && S.fam.students) || []).length + ((S.fam && S.fam.invites) || []).length) >= Sync.profileLimit() ? '' : `<details class="linkbox" ${kids.length && !S.addOpen ? '' : 'open'}><summary>➕ ${ROLE() === 'parent' ? L('Tambah anak', 'Add a child') : L('Buat profil', 'Create profile')}</summary>
         ${ROLE() === 'parent' ? `<div class="modesw addhow">${[['id', '🆔 ' + L('ID log masuk anak', 'Child login ID')], ['email', '📧 ' + L('E-mel anak', 'Child\'s e-mail')], ['here', '✍️ ' + L('Profil di peranti ini', 'Profile on this device')]].map(([k, l]) => `<button type="button" data-act="addhow" data-h="${k}" class="${(S.addHow || 'id') === k ? 'on' : ''}">${l}</button>`).join('')}</div>` : ''}
         ${ROLE() === 'parent' && (S.addHow || 'id') === 'id' ? idKidForm() : ROLE() === 'parent' && S.addHow === 'email' ? `<form id="famForm" autocomplete="off">
@@ -919,7 +920,7 @@
         <div><h2><a href="#/profil" class="hello-av" title="${L('Tukar gambar profil', 'Change profile picture')}">${avHtml(S.p, 'md')}</a>${greet}, ${esc(S.p.name || L('kawan', 'friend'))}! 👋</h2>
         <p>${L('Tahap', 'Level')} ${level(S.p.xp)} · ${L(`${done}/${units.length} topik Tahun ${t} sudah dicuba`, `${done}/${units.length} Year ${t} topics tried`)}${lastTest ? ` · ${L('Ujian terakhir', 'Last test')}: <b>${pct(lastTest.score, lastTest.n)}%</b>` : ''}</p></div>
         <div class="hello-actions">
-          ${ROLE() === 'teacher' ? `<a class="btn primary" href="#/kelas">🏫 ${L('Kelas Saya', 'My Class')}</a><a class="btn live-btn" href="#/live">⚡ ${L('Permainan Kelas Langsung', 'Live Class Games')}${lockTag(PREM())}</a>` : `<a class="btn live-btn" href="#/sertai">⚡ ${L('Sertai permainan kelas', 'Join a class game')}</a>${Sync.user ? `<a class="btn duel2-btn" href="#/duel2">🌐 ${L('Battle Online', 'Online Battle')}</a><a class="btn bg-home-btn" href="#/live?k=blackgate">🌑 Blackgate Online${lockTag(PREM())}</a>` : ''}`}
+          ${ROLE() === 'teacher' ? `<a class="btn primary" href="#/kelas">🏫 ${L('Kelas Saya', 'My Class')}</a><a class="btn live-btn" href="#/live">⚡ ${L('Permainan Kelas Langsung', 'Live Class Games')}${lockTag(PREM())}</a>` : `<a class="btn live-btn" href="#/sertai">⚡ ${L('Sertai permainan kelas', 'Join a class game')}</a>${Sync.user ? `<a class="btn duel2-btn" href="#/duel2">🌐 ${L('Battle Online', 'Online Battle')}</a>${Sync.bgBlock() ? '' : `<a class="btn bg-home-btn" href="#/live?k=blackgate">🌑 Blackgate Online${lockTag(PREM())}</a>`}` : ''}`}
           <a class="btn ${ROLE() === 'teacher' ? '' : 'primary'}" href="#/ujian?t=${t}">📝 ${L('Ujian Rawak', 'Random Test')}${lockTag(PREM())}</a>
           <a class="btn dark" href="#/latihan/${t}/kbat">🧠 ${L('Cabaran KBAT', 'HOTS Challenge')}${lockTag(PREM())}</a>
           <a class="btn game-btn" href="#/main?t=${t}">🎮 ${L('Jom Main!', 'Play!')}</a>
@@ -1137,6 +1138,8 @@
       return `<div class="hw ${k.score != null ? 'done' : late ? 'late' : ''}"><span><b>${un ? un.icon + ' ' + esc(un.title) : '🔀 ' + L('Campuran', 'Mixed')}</b> · ${k.n} ${L('soalan', 'qs')}<br><small>${esc(k.teacher || k.cls || '')} · ${late ? '⌛ ' + L('lewat', 'late') : '📅 ' + L('hingga', 'until')} ${new Date(k.due).toLocaleDateString(window.LANG() === 'en' ? 'en-GB' : 'ms-MY')}</small></span>
         ${k.score != null ? `<b class="hwscore">✅ ${k.score}%</b>` : `<button class="btn primary sm" data-act="taskgo" data-code="${esc(k.code)}">▶ ${L('Mula', 'Start')}</button>`}</div>`; }).join('')}</div>`;
   }
+  // parents & teachers can switch Blackgate off for their children / students
+  const bgSwitch = (on, kind) => `<div class="card bg-ctl"><div><b>🌑 Blackgate</b> <span class="fine">${L('(permainan seram tanpa matematik)', '(spooky game, no maths)')}</span><p class="fine">${kind === 'class' ? L('Sekat untuk semua murid dalam kelas ini: mereka tidak boleh menyertai atau menganjurkan Blackgate semasa log masuk ke akaun mereka.', 'Block for every student in this class: they can\'t join or host Blackgate while signed in to their account.') : L('Sekat untuk anak-anak anda (profil di peranti ini dan akaun anak yang disambung): mereka tidak boleh menyertai atau menganjurkan Blackgate.', 'Block for your children (profiles on this device and linked child accounts): they can\'t join or host Blackgate.')}</p></div><button class="btn ${on ? 'danger' : ''}" data-act="bgblock" data-k="${kind}" data-on="${on ? 1 : 0}">${on ? '🔒 ' + L('Disekat — tekan untuk benarkan', 'Blocked — tap to allow') : '✅ ' + L('Dibenarkan — tekan untuk sekat', 'Allowed — tap to block')}</button></div>`;
   function viewClass() {
     if (ROLE() !== 'teacher') return viewHome();
     if (!S.cls && !S.clsLoading && !S.clsErr) {
@@ -1148,6 +1151,7 @@
     const avg = (m) => { if (!m || !m.units) return '–'; const v = Object.entries(m.units).filter(([k]) => k.startsWith(m.tahun + '-')).map(([, u]) => u.b); return v.length ? Math.round(v.reduce((a, b) => a + b, 0) / v.length) + '%' : '–'; };
     const ago = (t) => { if (!t) return '–'; const d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? L('hari ini', 'today') : d === 1 ? L('semalam', 'yesterday') : L(`${d} hari lalu`, `${d} days ago`); };
     return shell(`
+      ${bgSwitch(!!c.noBlackgate, 'class')}
       <div class="page-th"><h2 class="page-t">🏫 ${L('Kelas Saya', 'My Class')}</h2><a class="btn live-btn pantau-btn" href="#/pantau">📊 ${L('Pemantauan & laporan', 'Monitor & report')}</a><a class="btn primary live-btn" href="#/live">⚡ ${L('Permainan Kelas Langsung', 'Live Class Games')}</a></div>
       <div class="grid2">
         <form class="card" id="clsForm"><h3>⚙️ ${L('Tetapan kelas', 'Class settings')}</h3>
@@ -1906,7 +1910,7 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
       case 'avatar': html = window.AVATAR ? viewAvatarMaker(params) : viewProfile(); break;
       case 'sijil': html = locked ? viewPremium(locked) : viewCerts(); break;
       case 'kelas': html = locked ? viewPremium(locked) : viewClass(); break;
-      case 'live': html = !window.LIVE ? viewHome() : window.LIVE.canHost(params) ? window.LIVE.hostView(params) : viewPremium(params.get('k') === 'blackgate' ? 'blackgate' : ROLE() === 'teacher' ? 'live' : 'liveteacher'); break;
+      case 'live': html = !window.LIVE ? viewHome() : params.get('k') === 'blackgate' && ROLE() !== 'teacher' && Sync.bgBlock() ? window.LIVE.blockedView(Sync.bgBlock()) : window.LIVE.canHost(params) ? window.LIVE.hostView(params) : viewPremium(params.get('k') === 'blackgate' ? 'blackgate' : ROLE() === 'teacher' ? 'live' : 'liveteacher'); break;
       case 'premium': html = viewPremium(params.get('f') || ''); break;
       case 'kubus': html = window.KUBUS ? window.KUBUS.view(params) : viewHome(); break;
       case 'main': html = locked ? viewPremium(locked) : parts[1] ? viewGame(parts[1], params) : viewGames(params); break;
@@ -2314,6 +2318,12 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
     if (a === 'famcred') { if (!(await needPin())) return; const id = b.dataset.id, cf = (S.coFams || []).find((f) => (f.students || []).includes(id)), mine = !cf; const c = await Sync.familyCreds(id, cf && cf.id), m = (cf ? cf.mem : S.famMem || {})[id] || {}; S.cred = c ? { ...c, uid: id, mine, name: c.name || m.name } : { id: m.lid, pw: '', name: m.name }; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (a === 'addhow') { S.addHow = b.dataset.h; S.addOpen = true; rerenderKeepScroll(); return; }
     if (a === 'famcancel' && !(await needPin())) return;
+    if (a === 'bgblock') {
+      const kind = b.dataset.k, on = b.dataset.on !== '1';
+      try { await Sync.setBgBlock(kind, on); if (kind === 'class' && S.cls) S.cls.noBlackgate = on; if (kind === 'fam') { S.fam = { ...(S.fam || {}), noBlackgate: on }; } toast(on ? '🔒 ' + L('Blackgate disekat.', 'Blackgate blocked.') : '✅ ' + L('Blackgate dibenarkan.', 'Blackgate allowed.')); rerenderKeepScroll(); }
+      catch (e) { toast('⚠️ ' + e.message); }
+      return;
+    }
     if (a === 'famcancel') { try { await Sync.familyCancel(b.dataset.em); await loadFamily(); toast(L('Jemputan dibatalkan.', 'Invite cancelled.')); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
     if (a === 'famrm' && !(await needPin())) return;
     if (a === 'famrm') { const m = (S.famMem || {})[b.dataset.id] || {}; if (!(await ask(L(`Putuskan sambungan dengan akaun <b>${esc(m.name || '')}</b>? Akaun & kemajuan anak tidak dipadam.`, `Unlink <b>${esc(m.name || '')}</b>'s account? Your child's account and progress are not deleted.`), L('Putuskan', 'Unlink')))) return; try { await Sync.familyRemove(b.dataset.id); await loadFamily(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }

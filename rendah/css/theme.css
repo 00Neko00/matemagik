@@ -1065,3 +1065,5 @@ button.bg-dchip{cursor:pointer;font:inherit;font-weight:700;transition:transform
 .bg-home-btn{background:linear-gradient(135deg,#2a0d12,#120a0c);color:#f0d79c;border:1px solid #6b4f2a}
 .bg-modnote{background:linear-gradient(135deg,#1b1012,#2a0d12);color:#eadfcf;border:1px solid #6b4f2a}
 .bg-cell{animation:none}
+.bg-ctl{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin:10px 0}
+.bg-ctl>div{flex:1 1 240px}.bg-ctl p{margin:4px 0 0}

@@ -735,7 +735,7 @@
       ${weak.length ? `<div class="notice">🎯 ${L('Cadangan ulang kaji', 'Suggested revision')}: ${weak.map((w) => `<a href="#/bab/${f}/${w.c.id}">${w.c.icon} ${w.c.title} (${w.pr.pct}%)</a>`).join(' · ')}</div>` : ''}
       ${formTabs(f, '#/t/')}
       <section class="units">${chs.map((c) => { const pr = chProg(c.key); return `
-        <a class="unit" href="#/bab/${f}/${c.id}" style="--uc:${c.color}"><span class="uicon">${c.icon}</span><span class="uno">${L('Bab', 'Ch.')} ${c.no}</span><span class="utitle">${c.title}</span><span class="ustars">${stars(pr.best)}</span><span class="ubar"><i style="width:${pr.best}%"></i></span><span class="umeta">${pr.n ? L(`${pr.n} soalan · ${pr.pct}% betul`, `${pr.n} questions · ${pr.pct}% correct`) : L('Belum dicuba', 'Not tried yet')}</span></a>`; }).join('')}
+        <a class="unit" href="#/bab/${f}/${c.id}" style="--uc:${c.color}"><span class="uicon">${c.icon}</span><span class="uno">${L('Bab', 'Ch.')} ${c.no}</span><span class="utitle">${c.title}</span><span class="ustars">${stars(pr.best)}</span><span class="ubar"><i style="width:${pr.best}%"></i></span><span class="umeta">${pr.n ? L(`${pr.n} soalan · terbaik ${pr.best}%`, `${pr.n} questions · best ${pr.best}%`) : L('Belum dicuba', 'Not tried yet')}</span></a>`; }).join('')}
         <a class="unit unit-kbat" href="#/kbat/${f}" style="--uc:#24304f"><span class="uicon">🧠</span><span class="uno">${T(f)}</span><span class="utitle">${L('Cabaran KBAT', 'HOTS Challenge')}</span><span class="umeta">${L('Soalan aras tinggi dari semua bab', 'Higher-order questions from every chapter')}</span></a>
       </section>`, '#/');
   }

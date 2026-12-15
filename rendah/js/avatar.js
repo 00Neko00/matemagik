@@ -88,6 +88,17 @@
   ];
   const activity = (p) => Math.round((p.xp || 0) + ((p.streak && p.streak.best) || (p.streak && p.streak.count) || 0) * 25 + (p.tests || []).length * 40 + Object.keys(p.stickers || {}).length * 15);
   const frameUnlocked = (p) => FRAMES.filter((f) => activity(p) >= f.need);
+  // live particle layer for each element frame (pure CSS animation; nothing loaded from outside)
+  const rep = (k, f) => Array.from({ length: k }, (_, i) => f(i)).join('');
+  const fr = (i, m) => ((i * 0.6180339) % 1) * m; // spread delays evenly but not in step
+  function frameFx(id) {
+    if (id === 'epik') return `<i class="fx fx-fire" aria-hidden="true"><s></s><s class="f2"></s>${rep(26, (i) => `<b style="--a:${((i * 360) / 26 + fr(i + 9, 9)).toFixed(1)}deg;--d:-${fr(i, 1.2).toFixed(2)}s;--s:${(0.55 + fr(i + 3, 0.9)).toFixed(2)};--t:${(fr(i + 5, 50) - 10).toFixed(0)}deg;--u:${(0.5 + fr(i + 8, 0.5)).toFixed(2)}s"></b>`)}${rep(18, (i) => `<b class="in" style="--a:${((i * 360) / 18 + 7).toFixed(1)}deg;--d:-${fr(i + 7, 0.9).toFixed(2)}s;--s:${(0.5 + fr(i + 1, 0.7)).toFixed(2)};--t:${(fr(i + 2, 40) - 5).toFixed(0)}deg;--u:${(0.35 + fr(i + 4, 0.35)).toFixed(2)}s"></b>`)}${rep(9, (i) => `<u style="--a:${(i * 40 + 13) % 360}deg;--d:-${fr(i + 2, 2.4).toFixed(2)}s"></u>`)}</i>`;
+    if (id === 'luarbiasa') return `<i class="fx fx-water" aria-hidden="true"><s></s><s class="w2"></s>${rep(12, (i) => `<b style="--a:${(i * 30 + 7) % 360}deg;--d:-${fr(i, 3).toFixed(2)}s;--s:${(0.6 + fr(i + 2, 0.7)).toFixed(2)}"></b>`)}</i>`;
+    if (id === 'jarang') return `<i class="fx fx-zap" aria-hidden="true"><s></s>${rep(7, (i) => `<b style="--a:${(i * 51 + 20) % 360}deg;--d:-${fr(i, 2.6).toFixed(2)}s"></b>`)}${rep(10, (i) => `<u style="--a:${i * 36}deg;--d:-${fr(i + 4, 1.4).toFixed(2)}s"></u>`)}</i>`;
+    if (id === 'biasa') return `<i class="fx fx-leaf" aria-hidden="true">${rep(9, (i) => `<b style="--a:${i * 40}deg;--d:-${fr(i, 4).toFixed(2)}s;--s:${(0.7 + fr(i + 5, 0.5)).toFixed(2)}"></b>`)}</i>`;
+    if (id === 'legenda') return `<i class="fx fx-cosmic" aria-hidden="true"><s></s>${rep(16, (i) => `<b style="--a:${(i * 22.5 + 5) % 360}deg;--d:-${fr(i, 2.2).toFixed(2)}s;--s:${(0.5 + fr(i + 1, 0.8)).toFixed(2)};--r:${(108 + fr(i + 3, 22)).toFixed(0)}%"></b>`)}<u></u><u class="c2"></u></i>`;
+    return '';
+  }
 
   // ---- seasonal characters (Malaysian weather). Learn on different days during the season to unlock; kept forever. ----
   const SEASONS = [
@@ -114,5 +125,5 @@
   }
   const seasonDays = (p) => (p.season && p.season.key === seasonKey() ? p.season.n : 0);
 
-  window.AVATAR = { chibiSVG, PARTS, SKIN, HAIRC, OUTC, BG, DEF, PART_LOCK, FRAMES, activity, frameUnlocked, esc, SEASONS, SEASON_NEED, seasonNow, seasonKey, seasonTick, seasonDays };
+  window.AVATAR = { chibiSVG, PARTS, SKIN, HAIRC, OUTC, BG, DEF, PART_LOCK, FRAMES, activity, frameUnlocked, frameFx, esc, SEASONS, SEASON_NEED, seasonNow, seasonKey, seasonTick, seasonDays };
 })();

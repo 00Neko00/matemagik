@@ -98,3 +98,14 @@ a.ccard:hover{border-color:var(--pri)}
 .pick-box { background: #fff; border-radius: 22px; padding: 22px; width: min(420px, 100%); display: grid; gap: 12px; text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,.25); }
 .pick-box h3 { margin: 0 0 4px; }
 .pick-box .lvl { text-align: left; }
+
+/* ===== smooth website: gentle scrolling, sections glide in, soft fade into the apps ===== */
+html{scroll-behavior:smooth}
+@view-transition{navigation:auto}
+::view-transition-old(root){animation:vtOut .18s ease-in both}
+::view-transition-new(root){animation:vtIn .32s cubic-bezier(.2,.8,.2,1) both}
+@keyframes vtOut{to{opacity:0;transform:translateY(-6px)}}
+@keyframes vtIn{from{opacity:0;transform:translateY(10px)}}
+.rv-wait{opacity:0;transform:translateY(24px);transition:opacity .6s ease,transform .6s cubic-bezier(.2,.8,.2,1)}
+.rv-wait.rv-in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.rv-wait{opacity:1;transform:none;transition:none}::view-transition-old(root),::view-transition-new(root){animation:none}}

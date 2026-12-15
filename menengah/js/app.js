@@ -1453,7 +1453,14 @@
     h.className = 'idhint'; h.textContent = '…';
     S.idT = setTimeout(async () => { const t = await Sync.idTaken(v); if (e.target.value.trim().toLowerCase() !== v) return; h.className = 'idhint ' + (t ? 'bad' : t === false ? 'good' : ''); h.textContent = t ? '❌ ' + L('ID ini sudah digunakan', 'This ID is taken') : t === false ? '✅ ' + L('ID ini tersedia', 'This ID is free') : ''; }, 450);
   });
-  window.addEventListener('hashchange', () => { S.navFresh = true; if (S.km && /^#\/kelas/.test(location.hash)) S.km.at = 0; if (S.pm && /^#\/pantau/.test(location.hash)) S.pm.at = 0; render(); });
+  // smooth page change: a soft cross-fade (View Transitions where the browser has them, a light fade otherwise)
+  const calmMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches || document.documentElement.classList.contains('lite');
+  function smoothNav(fn) {
+    if (calmMotion()) return fn();
+    if (document.startViewTransition) { try { document.startViewTransition(fn); return; } catch (e) { /* fall through */ } }
+    fn(); const a = document.getElementById('app'); if (a) { a.classList.remove('pg-in'); void a.offsetWidth; a.classList.add('pg-in'); }
+  }
+  window.addEventListener('hashchange', () => smoothNav(() => { S.navFresh = true; if (S.km && /^#\/kelas/.test(location.hash)) S.km.at = 0; if (S.pm && /^#\/pantau/.test(location.hash)) S.pm.at = 0; render(); }));
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); S.deferredInstall = e; });
 
   // boot

@@ -152,6 +152,8 @@
     if (type === 'katak') { const up = fr ? -1 : 0; ell(8, 11 + up, 5.5, 3.5, '#43b649'); ell(8, 12 + up, 3.5, 2, '#c8f29a'); ell(5, 7.5 + up, 1.8, 1.8, '#43b649'); ell(11, 7.5 + up, 1.8, 1.8, '#43b649'); set(5, 7 + up, eye); set(11, 7 + up, eye); rect(6, 11 + up, 4, 1, '#2a7a2e'); rect(2, 14, 3, 1, '#2f9e44'); rect(11, 14, 3, 1, '#2f9e44'); }
     if (type === 'landak') { ell(8, 11.5, 5.5, 3.2, '#8a5a3b'); for (let x = 3; x <= 13; x += 2) { set(x, 7 + (x % 4 ? 0 : 1), '#cfd3dc'); set(x, 8, '#cfd3dc'); set(x, 9, '#9aa0ab'); } ell(12.5, 12, 1.8, 1.4, '#e8c9a8'); set(13, 11, eye); set(14, 12, '#ff8fb1'); rect(5, 14, 2, 1, '#5e3b25'); rect(10, 14, 2, 1, '#5e3b25'); }
     if (type === 'kelawar') { ell(8, 8, 2.6, 2.6, '#6a4c93'); set(7, 7, '#fff'); set(9, 7, '#fff'); set(6, 5, '#6a4c93'); set(10, 5, '#6a4c93'); const w = fr ? 5 : 8; rect(1, w, 5, 2, '#4a2f73'); rect(11, w, 5, 2, '#4a2f73'); }
+    if (type === 'kura') { const up = fr ? -1 : 0; ell(7, 9 + up, 5.5, 4.2, '#2f9e44'); ell(7, 8 + up, 3.5, 2.6, '#5cc04e'); set(5, 8 + up, '#2a7a2e'); set(8, 7 + up, '#2a7a2e'); ell(13, 9 + up, 2.2, 2, '#f5d76e'); set(14, 8 + up, '#1d1726'); rect(3, 13, 2, 2, '#f5d76e'); rect(9, 13, 2, 2, '#f5d76e'); }
+    if (type === 'shell') { ell(8, 11, 6, 4.4, '#2f9e44'); ell(8, 10, 4, 2.8, '#5cc04e'); rect(3, 13, 10, 1, '#f5d76e'); set(6, 9 + fr, '#2a7a2e'); set(9, 10 - fr, '#2a7a2e'); }
     if (type === 'ketam') { const t = tint || '#e5484d'; ell(8, 11, 5.5, 3.5, t); set(6, 7, t); set(10, 7, t); set(6, 6, '#ffffff'); set(10, 6, '#ffffff'); set(6, 5, eye); set(10, 5, eye); set(7, 12, shade(t, -0.35)); set(8, 12, shade(t, -0.35)); set(9, 12, shade(t, -0.35)); ell(2.5, 9 + fr, 1.8, 1.6, t); ell(13.5, 9 + fr, 1.8, 1.6, t); [4, 6, 10, 12].forEach((x) => set(x, 15, shade(t, -0.3))); }
     const cv = toCanvas(G); SPR.set(key, cv); return cv;
   }
@@ -166,6 +168,27 @@
     const cv = toCanvas(G); SPR.set(key, cv); return cv;
   }
 
+  // power-up items (12×12) and tinted player sprites for powers
+  function itemSprite(k) {
+    const key = 'it|' + k; if (SPR.has(key)) return SPR.get(key);
+    const G2 = grid(12, 12), { set, ell, rect } = painter(G2), eye = '#1d1726';
+    if (k === 'mango') { ell(6, 7, 4.5, 4, '#ffb02e'); ell(5, 6, 2.5, 2, '#ffd66b'); rect(6, 1, 1, 2, '#6b4a2b'); rect(7, 1, 3, 2, '#43b649'); set(4, 7, eye); set(7, 7, eye); }
+    if (k === 'cili') { for (let i = 0; i < 8; i++) rect(3 + (i >> 1), 2 + i, 3 - (i > 5 ? 1 : 0), 1, '#e5384d'); rect(4, 1, 3, 2, '#43b649'); set(4, 4, '#ff9a9a'); set(5, 6, eye); }
+    if (k === 'star') { const pts = [[6, 0], [7, 3], [11, 4], [8, 7], [9, 11], [6, 9], [3, 11], [4, 7], [1, 4], [5, 3]]; for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) { let ins = false; for (let a = 0, b = pts.length - 1; a < pts.length; b = a++) { const [xi, yi] = pts[a], [xj, yj] = pts[b]; if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) ins = !ins; } if (ins) set(x, y, '#ffd23f'); } set(5, 5, eye); set(7, 5, eye); set(6, 4, '#fff6a8'); }
+    if (k === 'wau') { for (let y = 0; y < 10; y++) { const wd = y < 5 ? y : 9 - y; rect(6 - wd, y, wd * 2 + 1, 1, y < 5 ? '#ff5dd8' : '#7c5cff'); } rect(5, 4, 3, 1, '#ffd23f'); set(6, 10, '#ffd23f'); set(7, 11, '#ffd23f'); }
+    if (k === 'ais') { rect(5, 0, 2, 12, '#bdf4ff'); rect(0, 5, 12, 2, '#bdf4ff'); for (let i = 1; i < 11; i++) { set(i, i, '#7fe7ff'); set(11 - i, i, '#7fe7ff'); } ell(6, 6, 2, 2, '#ffffff'); }
+    if (k === 'magnet') { rect(1, 1, 3, 8, '#e5484d'); rect(8, 1, 3, 8, '#e5484d'); rect(1, 8, 10, 3, '#e5484d'); rect(1, 1, 3, 2, '#e9edf3'); rect(8, 1, 3, 2, '#e9edf3'); }
+    const cv = toCanvas(G2); SPR.set(key, cv); return cv;
+  }
+  function powSprite(p, fr, t) {
+    const base = animalSprite(p.a, p.k, fr), tint = p.star > 0 ? `hsla(${(t * 12) % 360},100%,60%,.45)` : p.pow === 'cili' ? 'rgba(255,80,20,.32)' : p.pow === 'ais' ? 'rgba(120,230,255,.4)' : '';
+    if (!tint) return base;
+    const key = p.star > 0 ? null : 'tint|' + p.a + p.k + fr + p.pow; if (key && SPR.has(key)) return SPR.get(key);
+    const cv = document.createElement('canvas'); cv.width = base.width; cv.height = base.height; const c = cv.getContext('2d');
+    c.drawImage(base, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = tint; c.fillRect(0, 0, cv.width, cv.height);
+    if (key) SPR.set(key, cv); return cv;
+  }
+
   // ---------------- worlds / themes ----------------
   const WORLDS = [
     { id: 1, ms: 'Kampung Ceria', en: 'Happy Village', sky: ['#8fd3ff', '#e0f4ff'], grass: '#5cc04e', dirt: '#a86a3c', dirt2: '#8a542d', far: '#9ad07f', near: '#6fbf5c', deco: 'kampung', boss: '#e5484d', enemies: ['siput', 'katak'] },
@@ -175,8 +198,8 @@
     { id: 5, ms: 'Bandar Menara', en: 'Tower City', sky: ['#ffb07a', '#7c5cff'], grass: '#c7ced8', dirt: '#9aa4b1', dirt2: '#7f8995', far: '#5b4a9e', near: '#433680', deco: 'bandar', boss: '#ffd23f', enemies: ['kelawar', 'ketam', 'landak', 'katak'] },
   ];
   const LEVELS = []; // key, world, kind
-  WORLDS.forEach((w) => { [['1', 'normal'], ['2', 'normal'], ['s', 'speed'], ['b', 'boss']].forEach(([k, kind]) => LEVELS.push({ key: w.id + '-' + k, w: w.id, kind })); });
-  const levelName = (lv) => { const w = WORLDS[lv.w - 1]; return `${L(w.ms, w.en)} · ${lv.kind === 'speed' ? '⚡ ' + L('Kancil Kilat', 'Kancil Kilat') : lv.kind === 'boss' ? '👑 ' + L('Bos', 'Boss') : L('Peringkat ', 'Level ') + lv.key.split('-')[1]}`; };
+  WORLDS.forEach((w) => { [['1', 'normal'], ['2', 'normal'], ['3', 'normal'], ['b', 'boss']].forEach(([k, kind]) => LEVELS.push({ key: w.id + '-' + k, w: w.id, kind })); });
+  const levelName = (lv) => { const w = WORLDS[lv.w - 1]; return `${L(w.ms, w.en)} · ${lv.kind === 'boss' ? '👑 ' + L('Bos', 'Boss') : L('Peringkat ', 'Level ') + lv.key.split('-')[1]}`; };
   const unlocked = (key) => { const i = LEVELS.findIndex((l) => l.key === key); return i <= 0 || !!(SAVE.lv[LEVELS[i - 1].key] && SAVE.lv[LEVELS[i - 1].key].done); };
 
   // tiles per world (16×16 canvases)
@@ -302,55 +325,47 @@
 
   // ---------------- level builder (seeded: everyone in an online race gets the same level) ----------------
   function buildLevel(lv) {
-    const w = WORLDS[lv.w - 1], R = rng(hash(lv.key + '|piksel-v1')), pick = (a) => a[(R() * a.length) | 0];
-    const W = 460, T = []; for (let y = 0; y < VH; y++) T.push(new Array(W).fill('.'));
+    const w = WORLDS[lv.w - 1], R = rng(hash(lv.key + '|piksel-v2')), pick = (a) => a[(R() * a.length) | 0];
+    const W = 560, T = []; for (let y = 0; y < VH; y++) T.push(new Array(W).fill('.'));
     const ents = []; let x = 0, g = 12;
     const put = (cx, cy, ch) => { if (cx >= 0 && cx < W && cy >= 0 && cy < VH) T[cy][cx] = ch; };
     const ground = (n, gy = g) => { for (let i = 0; i < n && x < W; i++, x++) for (let y = gy; y < VH; y++) T[y][x] = '#'; };
-    const diff = lv.w + (lv.key.endsWith('-2') ? 1 : 0);
-    const enemy = (cx, cy) => ents.push({ t: 'enemy', k: pick(w.enemies), x: cx, y: cy });
-    const finish = () => { const x0 = x; ground(16); for (let y = g - 9; y < g; y++) put(x0 + 8, y, 'F'); ents.push({ t: 'flag', x: x0 + 8, g }); };
+    const n = +(lv.key.split('-')[1]) || 1, diff = (lv.w - 1) * 3 + n; // 1 … 15
+    const foes = w.enemies.concat(diff >= 3 ? ['kura'] : []);
+    const enemy = (cx, cy, k) => ents.push({ t: 'enemy', k: k || pick(foes), x: cx, y: cy });
+    const finish = () => { ground(4); for (let s = 1; s <= 6; s++) { const cx = x; ground(1); for (let y = g - s; y < g; y++) put(cx, y, '#'); } ground(2); for (let y = g - 6; y < g; y++) { put(x - 1, y, '#'); put(x - 2, y, '#'); } ground(4); const fx = x; ground(10); for (let y = g - 10; y < g; y++) put(fx, y, 'F'); ents.push({ t: 'flag', x: fx, g }); };
     if (lv.kind === 'boss') {
       for (let y = 0; y < VH; y++) { T[y][0] = '#'; T[y][37] = '#'; }
       x = 1; ground(36); for (let y = 0; y < 2; y++) for (let i = 0; i < 38; i++) T[y][i] = '#';
-      put(9, g - 4, '='); put(10, g - 4, '='); put(27, g - 4, '='); put(28, g - 4, '=');
+      for (let i = 0; i < 3; i++) { put(8 + i, g - 4, '='); put(27 + i, g - 4, '='); }
+      put(17, g - 5, 'M'); put(20, g - 5, '?');
       ents.push({ t: 'boss', x: 26, g, tint: w.boss }); ents.push({ t: 'start', x: 3, g });
       return { w, lv, T, W: 38, ents, g };
     }
-    ents.push({ t: 'start', x: 2, g });
-    ground(10);
-    if (lv.kind === 'speed') {
-      const sec = {
-        run: () => { const x0 = x, n = 12 + ((R() * 8) | 0); ground(n); for (let i = 2; i < n - 2; i += 1) put(x0 + i, g - 2, 'C'); put(x0 + 3, g - 1, '>'); },
-        gap: () => { ground(3); put(x - 2, g - 1, '>'); const x0 = x; x += 4; for (let i = 0; i < 4; i++) put(x0 + i, g - 4, 'C'); ground(4); },
-        up: () => { for (let s = 0; s < 3; s++) { g = clamp(g - 1, 8, 12); ground(4); } for (let i = 0; i < 6; i++) put(x - 6 + i, g - 2, 'C'); },
-        down: () => { for (let s = 0; s < 3; s++) { g = clamp(g + 1, 8, 12); ground(3); } },
-        spring: () => { ground(3); put(x - 2, g - 1, 'P'); const x0 = x; ground(10); for (let i = 0; i < 8; i++) put(x0 + i, g - 8, 'C'); },
-        rings: () => { const x0 = x; ground(26); ents.push({ t: 'rings', x: x0 + 10, g }); put(x0 + 22, g - 1, '>'); },
-        crabs: () => { const x0 = x; ground(14); enemy(x0 + 7, g - 1); put(x0 + 2, g - 1, '>'); },
-      };
-      const order = ['run', 'rings', 'up', 'gap', 'run', 'spring', 'down', 'crabs', 'rings', 'gap', 'run', 'up', 'spring', 'down', 'gap', 'rings', 'run', 'crabs', 'gap', 'run'];
-      order.forEach((k, i) => { sec[k](); if (i === 9) { put(x - 4, g - 1, 'K'); ents.push({ t: 'cp', x: x - 4, g }); } });
-      finish(); return { w, lv, T, W: x + 2, ents, g };
-    }
+    ents.push({ t: 'start', x: 2, g }); ground(10);
     const sec = {
-      flat: () => { const x0 = x, n = 5 + ((R() * 5) | 0); ground(n); if (R() < 0.5) for (let i = 1; i < n - 1; i++) put(x0 + i, g - 2, 'C'); if (R() < 0.35 + diff * 0.07) enemy(x0 + n - 2, g - 1); },
-      step: () => { g = clamp(g + (R() < 0.5 ? -1 : 1) * (1 + ((R() * 2) | 0)), 8, 12); ground(4 + ((R() * 3) | 0)); },
-      gap: () => { ground(2); const x0 = x, gw = 2 + ((R() * Math.min(3, diff)) | 0); x += gw; for (let i = 0; i < gw; i++) put(x0 + i, g - 3 - (i > 0 && i < gw - 1 ? 1 : 0), 'C'); ground(3); },
-      plat: () => { ground(2); const x0 = x, gw = 6; x += gw; for (let i = 1; i < gw - 1; i++) put(x0 + i, g - 3, '='); put(x0 + 2, g - 5, 'C'); put(x0 + 3, g - 5, 'C'); ground(3); },
-      quiz: () => { const x0 = x; ground(12); put(x0 + 6, g - 4, '?'); },
-      gate: () => { const x0 = x; ground(15); for (let y = 0; y < g; y++) put(x0 + 13, y, 'G'); ents.push({ t: 'gate', x: x0 + 13, from: x0, g }); },
-      enemies: () => { const x0 = x, n = 9 + ((R() * 4) | 0); ground(n); const k = 1 + (diff > 2 ? 1 : 0) + (R() < 0.3 ? 1 : 0); for (let i = 0; i < k; i++) enemy(x0 + 3 + i * 3, g - 1); },
-      spikes: () => { const x0 = x; ground(9); put(x0 + 3, g - 1, '^'); put(x0 + 4, g - 1, '^'); if (diff > 2) put(x0 + 6, g - 1, '^'); for (let i = 2; i < 7; i++) put(x0 + i, g - 4, 'C'); },
-      spring: () => { ground(3); put(x - 2, g - 1, 'P'); const hg = clamp(g - 5, 5, 9), x0 = x; ground(6, hg); for (let i = 1; i < 5; i++) put(x0 + i, hg - 2, 'C'); ground(2); },
+      flat: () => { const x0 = x, k = 6 + ((R() * 5) | 0); ground(k); if (R() < 0.5) for (let i = 1; i < k - 1; i++) put(x0 + i, g - 3, 'C'); if (R() < 0.4 + diff * 0.04) enemy(x0 + k - 2, g - 1); },
+      step: () => { g = clamp(g + (R() < 0.5 ? -1 : 1) * (1 + ((R() * 2) | 0)), 8, 12); ground(4 + ((R() * 3) | 0)); if (R() < 0.3 + diff * 0.03) enemy(x - 2, g - 1); },
+      gap: () => { ground(2); const x0 = x, gw = 2 + ((R() * Math.min(3, 1 + diff / 4)) | 0); x += gw; for (let i = 0; i < gw; i++) put(x0 + i, g - 4 - (i > 0 && i < gw - 1 ? 1 : 0), 'C'); ground(3); },
+      blocks: () => { const x0 = x; ground(12); const y = g - 4; put(x0 + 3, y, 'B'); put(x0 + 4, y, '?'); put(x0 + 5, y, 'B'); put(x0 + 6, y, R() < 0.55 ? 'M' : '?'); put(x0 + 7, y, 'B'); if (R() < 0.6) put(x0 + 5, y - 4, '?'); enemy(x0 + 9, g - 1); },
+      power: () => { const x0 = x; ground(10); put(x0 + 4, g - 4, 'B'); put(x0 + 5, g - 4, 'M'); put(x0 + 6, g - 4, 'B'); if (diff > 1) enemy(x0 + 8, g - 1); },
+      plat: () => { ground(2); const x0 = x, gw = 5 + ((R() * 2) | 0); x += gw; for (let i = 1; i < gw - 1; i++) put(x0 + i, g - 3, '='); put(x0 + 2, g - 5, 'C'); put(x0 + 3, g - 5, 'C'); if (diff > 4) enemy(x0 + 3, g - 4, 'siput'); ground(3); },
+      squad: () => { const x0 = x, k = 10 + ((R() * 4) | 0); ground(k); const m = 2 + (diff > 5 ? 1 : 0) + (diff > 10 ? 1 : 0); for (let i = 0; i < m; i++) enemy(x0 + 3 + i * 2, g - 1); },
+      spikes: () => { const x0 = x; ground(9); put(x0 + 3, g - 1, '^'); put(x0 + 4, g - 1, '^'); if (diff > 3) put(x0 + 6, g - 1, '^'); for (let i = 2; i < 7; i++) put(x0 + i, g - 5, 'C'); },
+      spring: () => { ground(3); put(x - 2, g - 1, 'P'); const hg = clamp(g - 5, 5, 9), x0 = x; ground(6, hg); for (let i = 1; i < 5; i++) put(x0 + i, hg - 2, 'C'); if (diff > 3) enemy(x0 + 4, hg - 1); ground(2); },
       mplat: () => { ground(2); const x0 = x; x += 8; ents.push({ t: 'mplat', x: x0 + 1, y: g - 2, w: 3, range: 3 }); ground(3); },
-      bricks: () => { const x0 = x; ground(10); for (let i = 3; i < 8; i++) { put(x0 + i, g - 4, 'B'); put(x0 + i, g - 5, 'C'); } },
-      pillars: () => { const x0 = x; ground(10); const h = 2 + ((R() * 2) | 0); for (let y = g - h; y < g; y++) { put(x0 + 3, y, '#'); put(x0 + 4, y, '#'); } put(x0 + 3, g - h - 1, 'C'); put(x0 + 4, g - h - 1, 'C'); },
+      stairs: () => { ground(2); for (let s = 1; s <= 4; s++) { const cx = x; ground(1); for (let y = g - s; y < g; y++) put(cx, y, '#'); } const gw = diff > 6 ? 3 : 2; x += gw; for (let s = 4; s >= 1; s--) { const cx = x; ground(1); for (let y = g - s; y < g; y++) put(cx, y, '#'); } ground(3); },
+      stumps: () => { const x0 = x; ground(14); [3, 8].forEach((d, i) => { const h = 2 + ((R() * 2) | 0) + i; for (let y = g - h; y < g; y++) { put(x0 + d, y, '#'); put(x0 + d + 1, y, '#'); } put(x0 + d, g - h - 1, 'C'); put(x0 + d + 1, g - h - 1, 'C'); }); enemy(x0 + 6, g - 1); },
+      bridge: () => { ground(2); const x0 = x, gw = 9; x += gw; for (let i = 0; i < gw; i++) put(x0 + i, g - 1, '='); enemy(x0 + 5, g - 2, 'siput'); ground(3); },
+      lava: () => { ground(2); const x0 = x, gw = 3 + (diff > 8 ? 1 : 0); x += gw; ents.push({ t: 'api', x: x0 + ((gw / 2) | 0) }); for (let i = 0; i < gw; i++) put(x0 + i, g - 5, 'C'); ground(3); },
+      bricks: () => { const x0 = x; ground(11); for (let i = 2; i < 9; i++) put(x0 + i, g - 4, i === 5 ? '?' : 'B'); for (let i = 3; i < 8; i++) put(x0 + i, g - 8, 'C'); enemy(x0 + 6, g - 1); },
     };
-    const pool = ['flat', 'step', 'gap', 'plat', 'enemies', 'spikes', 'bricks', 'pillars', 'mplat', 'spring', 'gap', 'enemies'];
-    const plan = []; for (let i = 0; i < 13; i++) plan.push(pick(pool));
-    plan.splice(2, 0, 'quiz'); plan.splice(7, 0, 'gate'); plan.splice(11, 0, 'quiz');
-    plan.forEach((k, i) => { sec[k](); if (i === 8) { const x0 = x; ground(3); put(x0 + 1, g - 1, 'K'); ents.push({ t: 'cp', x: x0 + 1, g }); } });
+    const pool = ['flat', 'step', 'gap', 'plat', 'squad', 'spikes', 'spring', 'mplat', 'stairs', 'stumps', 'bricks', 'blocks', 'gap', 'squad'];
+    if (diff >= 4) pool.push('bridge'); if (w.deco === 'gua' || w.deco === 'bandar') pool.push('lava', 'lava');
+    const plan = []; const count = 12 + Math.min(8, diff);
+    for (let i = 0; i < count; i++) plan.push(pick(pool));
+    plan.splice(1, 0, 'power'); plan.splice(Math.floor(count * 0.6), 0, 'power');
+    plan.forEach((k, i) => { sec[k](); if (i === Math.floor(count / 2)) { const x0 = x; ground(3); put(x0 + 1, g - 1, 'K'); ents.push({ t: 'cp', x: x0 + 1, g }); } });
     finish(); return { w, lv, T, W: x + 2, ents, g };
   }
 
@@ -429,122 +444,136 @@
   }
 
   // ---------------- game state ----------------
-  let G = null;
-  const SOLID = new Set(['#', 'B', '?', 'U', 'G']);
+  let G = null, RUN = { lives: 3 };
+  const SOLID = new Set(['#', 'B', '?', 'U', 'M']);
   const PCOL = ['#ff5d6c', '#4c8dff', '#2fbf71', '#ffb02e'];
   const BCOL = ['#ff5d6c', '#4c8dff', '#2fbf71'];
+  // power-ups from ✨ blocks (new ones unlock in harder worlds)
+  const POW = {
+    mango: { i: '🥭', ms: 'Mangga Ajaib — jadi BESAR (tahan 1 kena, pecah bata)', en: 'Magic Mango — become BIG (survive a hit, break bricks)' },
+    cili: { i: '🌶️', ms: 'Cili Api — tekan butang KUASA untuk tembak bola api', en: 'Fire Chilli — press POWER to shoot fireballs' },
+    star: { i: '⭐', ms: 'Bintang — kebal 10 saat', en: 'Star — invincible for 10 seconds' },
+    wau: { i: '🪁', ms: 'Wau — tahan LOMPAT di udara untuk terbang', en: 'Kite — hold JUMP in the air to fly' },
+    ais: { i: '❄️', ms: 'Bunga Ais — tembak ais, musuh beku jadi syiling', en: 'Ice Flower — shoot ice, frozen foes turn to coins' },
+    magnet: { i: '🧲', ms: 'Magnet — syiling terbang kepada kamu', en: 'Magnet — coins fly to you' },
+  };
+  const POOL = (wid) => ['cili', 'star', 'wau', 'ais', 'magnet'].slice(0, Math.min(5, wid));
   function newGame(lv, roster, opt = {}) {
     const map = buildLevel(lv), T = map.T.map((r) => r.slice(0, map.W));
     const st = map.ents.find((e) => e.t === 'start');
-    G = { lv, map, T, W: map.W, w: map.w, tiles: tileset(map.w), bg: backgrounds(map.w), players: [], enemies: [], plats: [], gates: [], rings: [], parts: [],
-      bubbles: [], quiz: null, time: 0, cam: 0, shake: 0, paused: false, done: 0, msg: '', msgT: 0, speed: lv.kind === 'speed', online: opt.online || null, ghosts: {},
-      stats: { coins: 0, qAll: 0, qOk: 0, first: 0 }, coinsTotal: 0, cp: { x: st.x * TS, y: (st.g - 2) * TS }, flagX: 0, boss: null, startAt: opt.startAt || 0, springT: {} };
-    for (let y = 0; y < VH; y++) for (let x = 0; x < G.W; x++) if (T[y][x] === 'C') G.coinsTotal++;
+    G = { lv, map, T, W: map.W, w: map.w, tiles: tileset(map.w), bg: backgrounds(map.w), players: [], enemies: [], plats: [], items: [], shots: [], parts: [], pops: [],
+      modal: null, time: 0, cam: 0, shake: 0, paused: false, done: 0, msg: '', msgT: 0, online: opt.online || null, ghosts: {}, clock: 300 * 60,
+      stats: { coins: 0, qAll: 0, qOk: 0, deaths: 0 }, coinsTotal: 0, cp: { x: st.x * TS, y: (st.g - 2) * TS }, flagX: 0, boss: null, startAt: opt.startAt || 0, springT: {}, over: 0 };
+    if (opt.online) RUN.lives = 99; else if (opt.fresh || RUN.lives <= 0) RUN.lives = 3 + (roster.length - 1);
+    for (let y = 0; y < VH; y++) for (let x = 0; x < G.W; x++) if (G.T[y][x] === 'C') G.coinsTotal++;
     map.ents.forEach((e) => {
-      if (e.t === 'enemy') G.enemies.push({ k: e.k, x: e.x * TS + 1, y: e.y * TS + 4, vx: e.k === 'ketam' ? -0.8 : -0.4, vy: 0, w: 14, h: 12, dir: -1, alive: 1, t: (e.x * 7) % 90, y0: e.y * TS - 24, dead: 0 });
+      if (e.t === 'enemy') G.enemies.push(mkEnemy(e.k, e.x * TS + 1, e.y * TS + 4));
+      if (e.t === 'api') G.enemies.push({ k: 'api', x: e.x * TS + 2, y: VH * TS + 10, base: VH * TS + 10, vx: 0, vy: 0, w: 12, h: 12, dir: 1, alive: 1, t: (e.x * 13) % 100, dead: 0 });
       if (e.t === 'mplat') G.plats.push({ x0: e.x * TS, x: e.x * TS, y: e.y * TS, w: e.w * TS, range: e.range * TS, dx: 0 });
-      if (e.t === 'gate') G.gates.push({ x: e.x, from: e.from, g: e.g, open: 0 });
-      if (e.t === 'rings') G.rings.push({ x: e.x, g: e.g, used: 0 });
       if (e.t === 'flag') G.flagX = e.x * TS;
-      if (e.t === 'cp') e.hit = 0;
-      if (e.t === 'boss') G.boss = { x: e.x * TS, y: (e.g - 3) * TS, vx: -0.7, vy: 0, w: 48, h: 40, hp: 3, hurt: 0, t: 0, cool: 120, tint: e.tint, g: e.g, gone: 0 };
+      if (e.t === 'boss') G.boss = { x: e.x * TS, y: (e.g - 3) * TS, vx: -0.8, vy: 0, w: 48, h: 40, hp: 3, hurt: 0, t: 0, tint: e.tint, g: e.g, gone: 0, on: 0 };
     });
-    G.cps = map.ents.filter((e) => e.t === 'cp');
-    roster.forEach((r, i) => G.players.push({ i, an: AN[r.a] || ANIMALS[0], a: r.a, k: r.k, name: r.name || 'P' + (i + 1), ctrl: r.ctrl, pad: r.pad,
-      x: st.x * TS + i * 14, y: (st.g - 2) * TS, vx: 0, vy: 0, w: 10, h: 14, face: 1, on: 0, coy: 0, buf: 0, jumps: 0, hearts: 3, inv: 0, power: '', pt: 0,
-      boost: 0, coins: 0, fin: 0, land: 0, pound: 0, pj: 0, pd: 0, plat: null, fall: 0 }));
+    roster.forEach((r, i) => G.players.push({ i, an: AN[r.a] || ANIMALS[0], a: r.a, k: r.k, name: r.name || 'P' + (i + 1), ctrl: r.ctrl,
+      x: st.x * TS + i * 14, y: (st.g - 2) * TS, vx: 0, vy: 0, w: 10, h: 14, face: 1, on: 0, coy: 0, buf: 0, jumps: 0, inv: 0, big: false, pow: '', star: 0, fly: 90,
+      coins: 0, fin: 0, land: 0, pound: 0, pj: 0, pd: 0, pa: 0, plat: null, dead: 0, cool: 0 }));
     return G;
   }
+  function mkEnemy(k, x, y) { return { k, x, y, vx: k === 'ketam' ? -0.9 : k === 'kura' ? -0.5 : -0.4, vy: 0, w: 14, h: 12, dir: -1, alive: 1, t: (x * 7) % 90, y0: y - 24, dead: 0, shell: 0, frozen: 0 }; }
   const tAt = (cx, cy) => (cy < 0 ? '.' : cy >= VH || cx < 0 || cx >= G.W ? (cx < 0 ? '#' : '.') : G.T[cy][cx]);
   const solid = (cx, cy) => SOLID.has(tAt(cx, cy));
   function say(m, t = 150) { G.msg = m; G.msgT = t; }
   function puff(x, y, col, n = 6, sp = 1.5) { for (let i = 0; i < n; i++) G.parts.push({ x, y, vx: (Math.random() - 0.5) * sp * 2, vy: -Math.random() * sp * 1.6, life: 30 + Math.random() * 20, col, s: 2 }); }
+  function addCoins(p, n) {
+    if (p) p.coins += n; const before = Math.floor(G.stats.coins / 100); G.stats.coins += n;
+    if (Math.floor(G.stats.coins / 100) > before && !G.online) { RUN.lives++; SND.power(); say('🐾 +1 ' + L('nyawa!', 'life!'), 120); }
+  }
+  function coinPop(cx, cy, p) { addCoins(p, 1); SND.coin(); G.pops.push({ x: cx * TS + 4, y: cy * TS - 8, vy: -4, life: 26 }); }
 
-  // ---- quizzes: bubbles with A/B/C; touch the right one ----
-  function startQuiz(kind, spots, onRight, onMiss) {
-    if (G.quiz) return false;
-    const q = newQuestion(); G.stats.qAll++;
-    G.quiz = { kind, q, wrong: 0, onRight, onMiss, t: G.time };
-    G.bubbles = spots.map((s, i) => ({ x: s.x, y: s.y, r: s.r || 11, i, dead: 0 }));
-    SND.pop(); qHud(); return true;
+  // ---- ✨ power block: a quick maths question. Right = a power-up comes out; wrong = stay the same (a coin) ----
+  function powerQuiz(cx, cy, p) {
+    const q = newQuestion(); G.stats.qAll++; G.modal = { q, cx, cy, p, ans: -1 }; SND.pop(); modalHud();
   }
-  function endQuiz() { G.quiz = null; G.bubbles = []; qHud(); }
-  function choose(b, p) {
-    const Q = G.quiz; if (!Q || b.dead) return;
-    if (b.i === Q.q.ans) {
-      G.stats.qOk++; if (!Q.wrong) G.stats.first++;
-      SND.right(); for (let k = 0; k < 18; k++) puff(b.x, b.y, ['#ffd23f', '#ff5dd8', '#7fe7ff', '#a6ff7e'][k % 4], 1, 2.4);
-      const fn = Q.onRight, first = !Q.wrong; endQuiz(); fn(first, p);
-      say(first ? '✨ ' + L('Betul!', 'Correct!') : '👍 ' + L('Betul — cuba lagi berjaya!', 'Correct — nice retry!'), 90);
-    } else {
-      b.dead = 1; Q.wrong++; SND.wrong(); puff(b.x, b.y, '#9aa0ab', 8, 1.6); if (p) { p.vx *= 0.3; if (G.speed) p.boost = 0; }
-      say('🤔 ' + L('Belum tepat, cuba bulatan lain!', 'Not quite — try another bubble!'), 120); qHud();
-    }
+  function answer(i) {
+    const M = G && G.modal; if (!M || M.ans >= 0) return; M.ans = i; const ok = i === M.q.ans; modalHud();
+    if (ok) { G.stats.qOk++; SND.right(); const k = itemFor(M.p); G.items.push({ k, x: M.cx * TS + 2, y: M.cy * TS, vx: k === 'mango' || k === 'star' ? 1 : 0, vy: 0, rise: 16 }); say('✨ ' + L('Betul! Kuasa keluar!', 'Correct! A power-up appears!'), 120); }
+    else { SND.wrong(); coinPop(M.cx, M.cy, M.p); say('🙂 ' + L('Belum tepat — kekal sama. Jawapan: ', 'Not quite — you stay the same. Answer: ') + String.fromCharCode(65 + M.q.ans), 200); }
+    setTimeout(() => { if (G && G.modal === M) { G.modal = null; modalHud(); } }, ok ? 700 : 1500);
   }
-  function missQuiz() { const Q = G.quiz; if (!Q) return; const fn = Q.onMiss; say('💡 ' + L('Jawapan: ', 'Answer: ') + String.fromCharCode(65 + Q.q.ans), 180); endQuiz(); fn && fn(); }
-  function powerUp(p) { const k = ['star', 'kasut', 'heart'][ri(0, 2)]; if (k === 'heart') { p.hearts = Math.min(5, p.hearts + 1); say('❤️ ' + L('Nyawa tambahan!', 'Extra heart!')); } else { p.power = k; p.pt = 480; say(k === 'star' ? '⭐ ' + L('Perisai Bintang!', 'Star Shield!') : '👟 ' + L('Kasut Pantas!', 'Speed Shoes!')); } SND.power(); }
-  function addCoins(p, n) { if (p) p.coins += n; G.stats.coins += n; }
+  function itemFor(p) { if (!p.big) return 'mango'; const pool = POOL(G.w.id); return pool[(Math.random() * pool.length) | 0]; }
+  function givePower(p, k) {
+    SND.power(); puff(p.x + 5, p.y + 6, '#fff6a8', 14, 2.2);
+    if (k === 'mango') { if (!p.big) { p.big = true; p.y -= 12; p.h = 26; p.w = 12; } else addCoins(p, 5); }
+    else if (k === 'star') p.star = 600;
+    else { if (!p.big) { p.big = true; p.y -= 12; p.h = 26; p.w = 12; } p.pow = k; p.fly = 90; }
+    const seen = SAVE.seen || (SAVE.seen = {}); if (!seen[k]) { seen[k] = 1; save(); say(`🆕 ${POW[k].i} ${L(POW[k].ms, POW[k].en)}`, 300); } else say(`${POW[k].i} ${L(POW[k].ms.split(' — ')[0], POW[k].en.split(' — ')[0])}!`, 100);
+  }
 
   function hitBlock(cx, cy, p) {
     const ch = tAt(cx, cy);
-    if (ch === 'B') { G.T[cy][cx] = '.'; SND.brick(); for (let k = 0; k < 8; k++) G.parts.push({ x: cx * TS + 8, y: cy * TS + 8, vx: (Math.random() - 0.5) * 4, vy: -2 - Math.random() * 3, life: 50, col: '#c8643b', s: 3, g: 1 }); hitEnemiesAbove(cx, cy); return; }
-    if (ch !== '?') return;
-    const ok = startQuiz('block', [-4, 0, 4].map((dx) => ({ x: (cx + dx) * TS + 8, y: (cy + 1) * TS + 8 })), (first, who) => { addCoins(who || p, first ? 5 : 3); if (first) powerUp(who || p); },
-      () => {});
-    if (ok) { G.T[cy][cx] = 'U'; G.parts.push({ x: cx * TS + 4, y: cy * TS - 4, vx: 0, vy: -1.5, life: 30, col: '#ffd23f', s: 6 }); }
-    else { say('❓ ' + L('Jawab soalan yang ada dahulu!', 'Answer the current question first!'), 90); }
+    G.bump = { cx, cy, t: 8 }; hitEnemiesAbove(cx, cy);
+    if (ch === 'B') { if (p.big) { G.T[cy][cx] = '.'; SND.brick(); for (let k = 0; k < 8; k++) G.parts.push({ x: cx * TS + 8, y: cy * TS + 8, vx: (Math.random() - 0.5) * 4, vy: -2 - Math.random() * 3, life: 50, col: '#c8643b', s: 3, g: 1 }); addCoins(p, 0); } else SND.stomp(); return; }
+    if (ch === '?') { G.T[cy][cx] = 'U'; coinPop(cx, cy, p); return; }
+    if (ch === 'M') { G.T[cy][cx] = 'U'; if (G.online) { const k = itemFor(p); G.items.push({ k, x: cx * TS + 2, y: cy * TS, vx: k === 'mango' || k === 'star' ? 1 : 0, vy: 0, rise: 16 }); return; } powerQuiz(cx, cy, p); }
   }
-  function hitEnemiesAbove(cx, cy) { G.enemies.forEach((e) => { if (e.alive && Math.abs(e.x + 7 - (cx * TS + 8)) < 14 && Math.abs(e.y + e.h - cy * TS) < 6) kill(e); }); }
-  function kill(e) { e.alive = 0; e.dead = 40; SND.stomp(); puff(e.x + 7, e.y + 6, '#ffffff', 6, 1.4); }
+  function hitEnemiesAbove(cx, cy) { G.enemies.forEach((e) => { if (e.alive && e.k !== 'api' && Math.abs(e.x + 7 - (cx * TS + 8)) < 14 && Math.abs(e.y + e.h - cy * TS) < 6) kill(e); }); }
+  function kill(e, how) { e.alive = 0; e.dead = 40; e.how = how || ''; SND.stomp(); puff(e.x + 7, e.y + 6, how === 'ice' ? '#bdf4ff' : '#ffffff', 6, 1.4); }
   function hurt(p) {
-    if (p.inv > 0 || p.power === 'star' || p.fin) return;
-    p.hearts--; p.inv = 100; p.vy = -4; p.vx = -p.face * 2; SND.hurt(); G.shake = 6;
-    if (p.hearts <= 0) respawn(p, true);
+    if (p.inv > 0 || p.star > 0 || p.fin || p.dead) return;
+    if (p.pow) { p.pow = ''; p.inv = 100; SND.hurt(); say('💥 ' + L('Kuasa hilang!', 'Lost your power!'), 80); return; }
+    if (p.big) { p.big = false; p.h = 14; p.w = 10; p.y += 12; p.inv = 100; SND.hurt(); return; }
+    die(p);
   }
-  function respawn(p, ko) {
-    const lead = G.players.filter((q) => q !== p && !q.fin && q.fall <= 0).sort((a, b) => b.x - a.x)[0];
-    if (lead && !G.online && G.players.length > 1) { p.x = lead.x - 20; p.y = lead.y - 40; } else { p.x = G.cp.x; p.y = G.cp.y; }
-    p.vx = p.vy = 0; p.inv = 120; p.fall = 0; p.boost = 0;
-    if (ko) { p.hearts = 3; const lose = Math.min(p.coins, 10); p.coins -= lose; G.stats.coins = Math.max(0, G.stats.coins - lose); say('💫 ' + L('Cuba lagi dari bendera!', 'Back to the checkpoint!'), 100); }
+  function die(p) {
+    if (p.dead || p.fin) return; p.dead = 110; p.vy = -7; p.vx = 0; p.big = false; p.pow = ''; p.h = 14; p.w = 10; G.stats.deaths++;
+    SND.hurt(); beep(500, 120, 0.8, 'square', 0.05, 0.15); if (!G.online) RUN.lives--; G.shake = 6;
   }
-
+  function revive(p) {
+    const lead = G.players.filter((q) => q !== p && !q.fin && !q.dead).sort((a, b) => b.x - a.x)[0];
+    if (lead && !G.online) { p.x = lead.x - 20; p.y = lead.y - 40; } else { p.x = G.cp.x; p.y = G.cp.y; }
+    p.vx = p.vy = 0; p.inv = 140; p.dead = 0; p.fly = 90; G.clock = Math.max(G.clock, 100 * 60);
+  }
   // ---------------- input: keyboard (up to 4 sets), gamepads, touch ----------------
-  const KEYS = new Set(), TOUCH = { l: 0, r: 0, j: 0, d: 0 };
-  const KMAP = [{ l: ['ArrowLeft'], r: ['ArrowRight'], j: ['ArrowUp'], d: ['ArrowDown'] }, { l: ['KeyA'], r: ['KeyD'], j: ['KeyW'], d: ['KeyS'] }, { l: ['KeyJ'], r: ['KeyL'], j: ['KeyI'], d: ['KeyK'] }, { l: ['Numpad4'], r: ['Numpad6'], j: ['Numpad8'], d: ['Numpad5'] }];
-  const SOLO = { l: ['ArrowLeft', 'KeyA'], r: ['ArrowRight', 'KeyD'], j: ['ArrowUp', 'KeyW', 'Space', 'KeyZ'], d: ['ArrowDown', 'KeyS'] };
-  const KLABEL = [L('Anak panah ← → ↑ ↓', 'Arrows ← → ↑ ↓'), 'W A S D', 'I J K L', L('Numpad 8 4 6 5', 'Numpad 8 4 6 5')];
+  const KEYS = new Set(), TOUCH = { l: 0, r: 0, j: 0, d: 0, a: 0 };
+  const KMAP = [{ l: ['ArrowLeft'], r: ['ArrowRight'], j: ['ArrowUp'], d: ['ArrowDown'], a: ['ShiftRight', 'Enter', 'Slash'] }, { l: ['KeyA'], r: ['KeyD'], j: ['KeyW'], d: ['KeyS'], a: ['ShiftLeft', 'KeyQ'] }, { l: ['KeyJ'], r: ['KeyL'], j: ['KeyI'], d: ['KeyK'], a: ['KeyU'] }, { l: ['Numpad4'], r: ['Numpad6'], j: ['Numpad8'], d: ['Numpad5'], a: ['Numpad0'] }];
+  const SOLO = { l: ['ArrowLeft', 'KeyA'], r: ['ArrowRight', 'KeyD'], j: ['ArrowUp', 'KeyW', 'Space', 'KeyZ'], d: ['ArrowDown', 'KeyS'], a: ['KeyX', 'ShiftLeft', 'ShiftRight', 'KeyK', 'Enter'] };
+  const KLABEL = [L('← → ↑ · kuasa: Shift kanan', '← → ↑ · power: Right Shift'), L('W A D · kuasa: Q', 'W A D · power: Q'), L('I J L · kuasa: U', 'I J L · power: U'), L('Numpad 8 4 6 · kuasa: 0', 'Numpad 8 4 6 · power: 0')];
   function readInput(p) {
     const m = p.ctrl === 'solo' ? SOLO : KMAP[p.ctrl] || SOLO, any = (arr) => arr.some((k) => KEYS.has(k));
-    const s = { l: any(m.l), r: any(m.r), j: any(m.j), d: any(m.d) };
-    if (p.ctrl === 'solo' || p.i === 0) { s.l = s.l || !!TOUCH.l; s.r = s.r || !!TOUCH.r; s.j = s.j || !!TOUCH.j; s.d = s.d || !!TOUCH.d; }
+    const s = { l: any(m.l), r: any(m.r), j: any(m.j), d: any(m.d), a: any(m.a) };
+    if (p.ctrl === 'solo' || p.i === 0) { for (const k of 'lrjda') s[k] = s[k] || !!TOUCH[k]; }
     let pads = []; try { pads = navigator.getGamepads ? [...navigator.getGamepads()] : []; } catch (e) { /* */ }
     const gp = p.ctrl === 'solo' ? pads.find(Boolean) : pads[p.i];
-    if (gp) { const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, b = (n) => gp.buttons[n] && gp.buttons[n].pressed; s.l = s.l || ax < -0.4 || b(14); s.r = s.r || ax > 0.4 || b(15); s.j = s.j || b(0) || b(12); s.d = s.d || ay > 0.6 || b(13); }
+    if (gp) { const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, b = (n) => gp.buttons[n] && gp.buttons[n].pressed; s.l = s.l || ax < -0.4 || b(14); s.r = s.r || ax > 0.4 || b(15); s.j = s.j || b(0) || b(12); s.d = s.d || ay > 0.6 || b(13); s.a = s.a || b(2) || b(1) || b(5); }
     return s;
   }
 
   // ---------------- update ----------------
   function stepPlayer(p) {
     const an = p.an;
-    if (p.inv > 0) p.inv--; if (p.land > 0) p.land--;
-    if (p.pt > 0 && --p.pt === 0) p.power = '';
-    if (p.fin) { p.vx *= 0.9; if (p.on && G.time % 40 === 0) p.vy = -4; } else {
-      const inp = readInput(p), jE = inp.j && !p.pj, dE = inp.d && !p.pd; p.pj = inp.j; p.pd = inp.d;
-      const sp = an.spd * (G.speed ? 1.5 : 1) * (p.power === 'kasut' ? 1.35 : 1);
-      let maxV = 2.3 * sp; if (p.boost > 0) { p.boost--; maxV = Math.max(maxV, 7.2); }
-      const acc = (p.on ? 0.3 : 0.2) * (G.speed ? 1.2 : 1);
-      if (inp.r && !inp.l) { p.vx = Math.min(p.vx + acc * (p.vx < 0 ? 2 : 1), maxV); p.face = 1; }
-      else if (inp.l && !inp.r) { p.vx = Math.max(p.vx - acc * (p.vx > 0 ? 2 : 1), -maxV); p.face = -1; }
-      else if (p.boost > 0) p.vx = Math.max(p.vx, 5); else { p.vx *= p.on ? 0.78 : 0.95; if (Math.abs(p.vx) < 0.05) p.vx = 0; }
+    if (p.dead) { p.vy += 0.35; p.y += p.vy; if (--p.dead <= 0) { if (G.online || RUN.lives > 0) revive(p); else { p.dead = 1; p.gone = 1; } } return; }
+    if (p.inv > 0) p.inv--; if (p.land > 0) p.land--; if (p.star > 0) p.star--; if (p.cool > 0) p.cool--;
+    if (p.fin) { p.vx *= 0.9; if (p.on && G.time % 40 === 0) p.vy = -4; }
+    else {
+      const inp = readInput(p), jE = inp.j && !p.pj, dE = inp.d && !p.pd, aE = inp.a && !p.pa; p.pj = inp.j; p.pd = inp.d; p.pa = inp.a;
+      const run = inp.a && !p.pow ? 1.3 : 1;
+      const sp = an.spd * (p.star ? 1.2 : 1) * run, maxV = 2.1 * sp, acc = p.on ? 0.22 : 0.16;
+      if (inp.r && !inp.l) { p.vx = Math.min(p.vx + acc * (p.vx < 0 ? 2.2 : 1), maxV); p.face = 1; }
+      else if (inp.l && !inp.r) { p.vx = Math.max(p.vx - acc * (p.vx > 0 ? 2.2 : 1), -maxV); p.face = -1; }
+      else { p.vx *= p.on ? 0.8 : 0.96; if (Math.abs(p.vx) < 0.05) p.vx = 0; }
       if (jE) p.buf = 7; else if (p.buf > 0) p.buf--;
-      if (p.on) { p.coy = 7; p.jumps = 0; } else if (p.coy > 0) p.coy--;
-      if (p.buf > 0 && p.coy > 0) { p.vy = -7.4 * an.jmp; p.coy = 0; p.buf = 0; p.jumps = 1; p.on = 0; SND.jump(); puff(p.x + 5, p.y + 14, '#ffffff', 4, 0.8); }
-      else if (jE && !p.on && an.pw === 'double' && p.jumps < 2) { p.vy = -6.6; p.jumps = 2; p.buf = 0; SND.djump(); puff(p.x + 5, p.y + 12, '#fff6c8', 6, 1.2); }
+      if (p.on) { p.coy = 7; p.jumps = 0; p.fly = 90; } else if (p.coy > 0) p.coy--;
+      if (p.buf > 0 && p.coy > 0) { p.vy = -(7.1 + Math.abs(p.vx) * 0.3) * an.jmp; p.coy = 0; p.buf = 0; p.jumps = 1; p.on = 0; SND.jump(); puff(p.x + 5, p.y + p.h, '#ffffff', 4, 0.8); }
+      else if (jE && !p.on && an.pw === 'double' && p.jumps < 2 && p.pow !== 'wau') { p.vy = -6.6; p.jumps = 2; p.buf = 0; SND.djump(); puff(p.x + 5, p.y + p.h - 2, '#fff6c8', 6, 1.2); }
       if (!inp.j && p.vy < -3 && !p.spring) p.vy = -3;
-      p.glide = an.pw === 'glide' && inp.j && p.vy > 0.7 && !p.on;
+      p.glide = !p.on && inp.j && p.vy > 0.6 && (an.pw === 'glide' || (p.pow === 'wau' && p.fly <= 0));
+      p.flying = 0; if (p.pow === 'wau' && inp.j && !p.on && p.fly > 0 && p.vy > -2.5 && !p.buf) { p.vy = Math.max(p.vy - 0.8, -3.2); p.fly--; p.flying = 1; if (G.time % 6 === 0) G.parts.push({ x: p.x + 2, y: p.y + p.h, vx: -0.5, vy: 0.5, life: 16, col: '#ff8fd0', s: 2 }); }
       if (an.pw === 'pound' && dE && !p.on && !p.pound) { p.pound = 1; p.vy = 8.5; p.vx = 0; SND.boost(); }
+      if (aE && (p.pow === 'cili' || p.pow === 'ais') && p.cool <= 0 && G.shots.filter((s) => s.p === p).length < 2) {
+        const ice = p.pow === 'ais'; G.shots.push({ p, k: ice ? 'ice' : 'fire', x: p.x + (p.face > 0 ? p.w : -6), y: p.y + 6, vx: (ice ? 4.2 : 3.8) * p.face, vy: ice ? 0 : 1, life: ice ? 70 : 170 });
+        p.cool = 12; beep(ice ? 1200 : 700, ice ? 600 : 300, 0.12, 'square', 0.04);
+      }
     }
-    p.vy += 0.42; if (p.glide) p.vy = Math.min(p.vy, 0.7); if (p.vy > 8.5) p.vy = 8.5; if (p.vy >= 0) p.spring = 0;
+    p.vy += 0.42; if (p.glide) p.vy = Math.min(p.vy, 0.8); if (p.vy > 8.5) p.vy = 8.5; if (p.vy >= 0) p.spring = 0;
     // x
     p.x += p.vx + (p.plat ? p.plat.dx : 0);
     if (p.x < 0) { p.x = 0; p.vx = 0; }
@@ -563,114 +592,128 @@
       const cy = Math.floor(p.y / TS);
       for (let cx = x0; cx <= x1; cx++) if (solid(cx, cy)) { p.y = (cy + 1) * TS; p.vy = 0.5; const cc = Math.floor((p.x + p.w / 2) / TS); hitBlock(solid(cc, cy) ? cc : cx, cy, p); break; }
     }
-    // tiles touched: coins, springs, boosts, spikes, checkpoints
+    // tiles touched
     const tx0 = Math.floor(p.x / TS), tx1 = Math.floor((p.x + p.w - 0.01) / TS), ty0 = Math.floor(p.y / TS), ty1 = Math.floor((p.y + p.h - 0.01) / TS);
     for (let cy = ty0; cy <= ty1; cy++) for (let cx = tx0; cx <= tx1; cx++) {
       const ch = tAt(cx, cy);
       if (ch === 'C') { G.T[cy][cx] = '.'; addCoins(p, 1); SND.coin(); G.parts.push({ x: cx * TS + 8, y: cy * TS + 6, vx: 0, vy: -1.2, life: 18, col: '#fff2b0', s: 3 }); }
       else if (ch === 'P' && p.vy >= 0 && p.y + p.h > cy * TS + 6) { p.vy = -11.6; p.spring = 1; p.jumps = 1; G.springT[cx] = G.time; SND.spring(); }
-      else if (ch === '>' && !p.fin) { if (p.boost < 30) SND.boost(); p.boost = 70; p.vx = 7.2; p.face = 1; }
       else if (ch === '^' && p.y + p.h > cy * TS + 8) hurt(p);
       else if (ch === 'K') { G.T[cy][cx] = 'k'; G.cp = { x: cx * TS, y: (cy - 1) * TS }; SND.cp(); say('🚩 ' + L('Bendera semakan!', 'Checkpoint!'), 90); }
     }
+    if (p.pow === 'magnet') for (let cy = ty0 - 3; cy <= ty1 + 3; cy++) for (let cx = tx0 - 4; cx <= tx1 + 4; cx++) if (tAt(cx, cy) === 'C') { G.T[cy][cx] = '.'; addCoins(p, 1); SND.coin(); G.parts.push({ x: cx * TS + 8, y: cy * TS + 8, vx: (p.x - cx * TS) / 12, vy: (p.y - cy * TS) / 12, life: 12, col: '#ffd23f', s: 3 }); }
     if (G.flagX && !p.fin && p.x + p.w >= G.flagX) finishPlayer(p);
-    if (p.y > VH * TS + 24) { p.hearts--; SND.hurt(); respawn(p, p.hearts <= 0); }
+    if (p.y > VH * TS + 24) die(p);
   }
   function landing(p, wasOn) {
     if (!wasOn && p.vy > 3.5) p.land = 6;
     if (p.pound) {
       p.pound = 0; G.shake = 9; SND.brick(); const cy = Math.floor((p.y + p.h + 2) / TS);
-      for (let cx = Math.floor(p.x / TS) - 1; cx <= Math.floor((p.x + p.w) / TS) + 1; cx++) if (tAt(cx, cy) === 'B') hitBlock(cx, cy, p);
-      G.enemies.forEach((e) => { if (e.alive && Math.abs(e.x - p.x) < 48 && Math.abs(e.y - p.y) < 24) kill(e); });
+      for (let cx = Math.floor(p.x / TS) - 1; cx <= Math.floor((p.x + p.w) / TS) + 1; cx++) if (tAt(cx, cy) === 'B') { G.T[cy][cx] = '.'; puff(cx * TS + 8, cy * TS + 8, '#c8643b', 6, 2); }
+      G.enemies.forEach((e) => { if (e.alive && e.k !== 'api' && Math.abs(e.x - p.x) < 48 && Math.abs(e.y - p.y) < 30) kill(e); });
       puff(p.x + 5, p.y + p.h, '#e8dcc8', 12, 2);
     }
     p.vy = 0; p.on = 1; p.spring = 0;
   }
   function finishPlayer(p) {
-    p.fin = G.time; p.rank = G.players.filter((q) => q.fin).length; SND.flag(); addCoins(p, 0);
+    p.fin = G.time; p.rank = G.players.filter((q) => q.fin).length; SND.flag();
+    const bonus = Math.max(1, Math.round((G.map.g * TS - (p.y + p.h)) / 16)); addCoins(p, bonus); // higher on the pole = more coins
     for (let k = 0; k < 24; k++) puff(G.flagX, p.y, PCOL[k % 4], 1, 3);
-    say('🏁 ' + (G.players.length > 1 ? `${p.name} ${L('sampai!', 'finished!')}` : L('Berjaya!', 'Level clear!')), 140);
+    say('🏁 ' + (G.players.length > 1 ? `${p.name} ${L('sampai!', 'finished!')}` : L('Berjaya!', 'Level clear!')) + ` +${bonus}🪙`, 140);
     if (G.online) G.online.finish(p);
   }
+  const touch = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
   function stepEnemies() {
     G.enemies.forEach((e) => {
       if (!e.alive) { if (e.dead > 0) e.dead--; return; }
       if (Math.abs(e.x - (G.cam + G.vw / 2)) > G.vw * 1.2) return; // asleep off-screen
-      e.t++;
-      if (e.k === 'kelawar') { e.x += e.vx * 1.4; e.y = e.y0 + Math.sin(e.t * 0.05) * 22; if (e.t % 200 === 0) e.vx = -e.vx; e.dir = e.vx < 0 ? -1 : 1; }
-      else {
+      e.t++; if (e.frozen > 0 && --e.frozen === 0) e.vx = e.dir * 0.5;
+      if (e.k === 'api') { if (e.y >= e.base) { e.vy = 0; if (e.t % 120 === 0) e.vy = -8.8; } else e.vy += 0.3; e.y = Math.min(e.base, e.y + e.vy); }
+      else if (e.k === 'kelawar' && !e.frozen) { e.x += e.vx * 1.4; e.y = e.y0 + Math.sin(e.t * 0.05) * 22; if (e.t % 200 === 0) e.vx = -e.vx; e.dir = e.vx < 0 ? -1 : 1; }
+      else if (!e.frozen) {
         if (e.k === 'katak') { if (e.on && e.t % 100 === 0) { e.vy = -5.5; e.vx = e.dir * 1.3; } else if (e.on) e.vx = 0; }
         e.vy = Math.min(e.vy + 0.4, 7); e.x += e.vx;
         const cyM = Math.floor((e.y + e.h / 2) / TS), front = e.vx > 0 ? Math.floor((e.x + e.w) / TS) : Math.floor(e.x / TS);
-        if (e.vx && solid(front, cyM)) { e.x -= e.vx; e.vx = -e.vx; }
-        if (e.on && e.k !== 'katak' && e.vx) { const below = Math.floor((e.y + e.h + 2) / TS), ahead = e.vx > 0 ? Math.floor((e.x + e.w + 1) / TS) : Math.floor((e.x - 1) / TS); if (!solid(ahead, below) && tAt(ahead, below) !== '=') e.vx = -e.vx; }
+        if (e.vx && solid(front, cyM)) { e.x -= e.vx; e.vx = -e.vx; if (e.shell) SND.brick(); }
+        if (e.on && e.k !== 'katak' && !e.shell && e.vx) { const below = Math.floor((e.y + e.h + 2) / TS), ahead = e.vx > 0 ? Math.floor((e.x + e.w + 1) / TS) : Math.floor((e.x - 1) / TS); if (!solid(ahead, below) && tAt(ahead, below) !== '=') e.vx = -e.vx; }
         if (e.vx) e.dir = e.vx < 0 ? -1 : 1;
         e.y += e.vy; e.on = 0; const by = Math.floor((e.y + e.h) / TS), xa = Math.floor((e.x + 2) / TS), xb = Math.floor((e.x + e.w - 2) / TS);
-        if (e.vy >= 0 && (solid(xa, by) || solid(xb, by) || tAt(xa, by) === '=' || tAt(xb, by) === '=')) { e.y = by * TS - e.h; e.vy = 0; e.on = 1; if (e.k === 'katak' && !e.vx) e.vx = 0; }
+        if (e.vy >= 0 && (solid(xa, by) || solid(xb, by) || tAt(xa, by) === '=' || tAt(xb, by) === '=')) { e.y = by * TS - e.h; e.vy = 0; e.on = 1; }
         if (e.y > VH * TS) e.alive = 0;
+        if (e.shell && Math.abs(e.vx) > 2) G.enemies.forEach((o) => { if (o !== e && o.alive && o.k !== 'api' && touch(e, o)) { kill(o); addCoins(null, 1); } });
       }
       G.players.forEach((p) => {
-        if (p.fin || !e.alive) return;
-        if (p.x < e.x + e.w && p.x + p.w > e.x && p.y < e.y + e.h && p.y + p.h > e.y) {
-          if (p.power === 'star' || p.pound) { if (e.k !== 'landak' || p.power === 'star') { kill(e); addCoins(p, 1); return; } }
-          const fromTop = p.vy > 0 && p.y + p.h - p.vy <= e.y + 6;
-          if (fromTop && e.k !== 'landak') { kill(e); p.vy = p.an.pw === 'dash' ? -8.2 : -6.2; p.jumps = 1; addCoins(p, 1); }
-          else hurt(p);
-        }
+        if (p.fin || p.dead || !e.alive || !touch(p, e)) return;
+        if (e.frozen) { kill(e, 'ice'); coinPop(Math.floor(e.x / TS), Math.floor(e.y / TS), p); return; }
+        if (p.star > 0 && e.k !== 'api') { kill(e); addCoins(p, 1); return; }
+        if (p.pound && e.k !== 'landak' && e.k !== 'api') { kill(e); return; }
+        const fromTop = p.vy > 0 && p.y + p.h - p.vy <= e.y + 6;
+        if (e.k === 'kura' && e.shell && Math.abs(e.vx) < 0.1) { e.vx = (p.x + p.w / 2 < e.x + e.w / 2 ? 1 : -1) * 5; SND.stomp(); p.inv = Math.max(p.inv, 12); if (fromTop) p.vy = -5; return; }
+        if (fromTop && e.k !== 'landak' && e.k !== 'api') {
+          if (e.k === 'kura' && !e.shell) { e.shell = 1; e.vx = 0; e.h = 10; e.y += 2; SND.stomp(); }
+          else if (e.k === 'kura') { e.vx = 0; SND.stomp(); }
+          else kill(e);
+          p.vy = p.an.pw === 'dash' ? -8.2 : -6.2; p.jumps = 1; addCoins(p, 1);
+        } else if (p.inv <= 0) hurt(p);
       });
+    });
+  }
+  function stepShots() {
+    G.shots = G.shots.filter((s) => {
+      s.life--; s.x += s.vx;
+      if (solid(Math.floor((s.x + 3) / TS), Math.floor((s.y + 3) / TS))) { puff(s.x, s.y, s.k === 'ice' ? '#bdf4ff' : '#ffb02e', 4, 1); return false; }
+      if (s.k === 'fire') { s.vy += 0.35; s.y += s.vy; if (solid(Math.floor((s.x + 3) / TS), Math.floor((s.y + 6) / TS)) || tAt(Math.floor((s.x + 3) / TS), Math.floor((s.y + 6) / TS)) === '=') { s.y = Math.floor((s.y + 6) / TS) * TS - 6; s.vy = -3.4; } }
+      for (const e of G.enemies) if (e.alive && e.k !== 'api' && !e.frozen && s.x < e.x + e.w && s.x + 6 > e.x && s.y < e.y + e.h && s.y + 6 > e.y) {
+        if (s.k === 'ice') { e.frozen = 360; e.vx = 0; SND.pop(); } else { kill(e); addCoins(s.p, 1); } return false; }
+      if (G.boss && !G.boss.gone && s.k === 'fire' && touch({ x: s.x, y: s.y, w: 6, h: 6 }, G.boss)) { puff(s.x, s.y, '#ffb02e', 5, 1); return false; }
+      return s.life > 0 && s.y < VH * TS;
+    });
+  }
+  function stepItems() {
+    G.items = G.items.filter((it) => {
+      if (it.rise > 0) { it.y -= 1; it.rise--; return true; }
+      it.vy = Math.min(it.vy + (it.k === 'wau' ? 0.05 : 0.35), it.k === 'wau' ? 0.6 : 7); it.x += it.vx; it.y += it.vy;
+      const cx = it.vx > 0 ? Math.floor((it.x + 12) / TS) : Math.floor(it.x / TS); if (it.vx && solid(cx, Math.floor((it.y + 6) / TS))) it.vx = -it.vx;
+      const by = Math.floor((it.y + 12) / TS); if (it.vy > 0 && (solid(Math.floor((it.x + 6) / TS), by) || tAt(Math.floor((it.x + 6) / TS), by) === '=')) { it.y = by * TS - 12; it.vy = it.k === 'star' ? -5 : 0; }
+      for (const p of G.players) if (!p.dead && !p.fin && touch(p, { x: it.x, y: it.y, w: 12, h: 12 })) { givePower(p, it.k); return false; }
+      return it.y < VH * TS + 20;
     });
   }
   function stepBoss() {
     const b = G.boss; if (!b || b.gone) return;
     b.t++; if (b.hurt > 0) b.hurt--;
-    if (b.hurt < 30) { b.x += b.vx * (b.hp === 1 ? 1.6 : b.hp === 2 ? 1.25 : 1); }
-    if (b.x < 11 * TS) { b.x = 11 * TS; b.vx = Math.abs(b.vx); } if (b.x > 34 * TS - b.w) { b.x = 34 * TS - b.w; b.vx = -Math.abs(b.vx); }
-    if (b.on && b.t % 210 === 105) b.vy = -7;
+    const sp = b.hp === 1 ? 1.9 : b.hp === 2 ? 1.4 : 1;
+    if (b.hurt < 40) b.x += b.vx * sp;
+    if (b.x < 3 * TS) { b.x = 3 * TS; b.vx = Math.abs(b.vx); } if (b.x > 35 * TS - b.w) { b.x = 35 * TS - b.w; b.vx = -Math.abs(b.vx); }
+    if (b.on && b.t % Math.round(160 / sp) === 0) b.vy = -7.5;
     b.vy = Math.min(b.vy + 0.35, 8); b.y += b.vy; const floor = b.g * TS - b.h;
     if (b.y >= floor) { if (b.vy > 4) { G.shake = 8; puff(b.x + 24, floor + b.h, '#e8dcc8', 10, 2); } b.y = floor; b.vy = 0; b.on = 1; } else b.on = 0;
-    G.players.forEach((p) => { if (!p.fin && p.x < b.x + b.w - 6 && p.x + p.w > b.x + 6 && p.y < b.y + b.h && p.y + p.h > b.y + 8) { hurt(p); p.vx = p.x < b.x + b.w / 2 ? -4 : 4; } });
-    if (!G.quiz && b.hp > 0) {
-      if (b.cool > 0) b.cool--;
-      else startQuiz('boss', [{ x: 10 * TS, y: (b.g - 6) * TS + 8 }, { x: 19 * TS + 8, y: (b.g - 5) * TS + 8 }, { x: 28 * TS, y: (b.g - 6) * TS + 8 }], (first, p) => {
-        b.hp--; b.hurt = 50; b.cool = 140; G.shake = 14; SND.boss(); G.bolt = { x: b.x + b.w / 2, t: 22 }; addCoins(p, 5);
-        if (b.hp <= 0) { b.gone = 1; for (let k = 0; k < 40; k++) puff(b.x + 24, b.y + 20, [b.tint, '#ffd23f', '#ffffff'][k % 3], 1, 4); addCoins(p, 30); G.flagX = 34 * TS; for (let y = b.g - 8; y < b.g; y++) G.T[y][34] = 'F'; say('🏆 ' + L('Bos tewas! Lari ke bendera!', 'Boss beaten! Run to the flag!'), 220); SND.flag(); }
-      });
-    }
-  }
-  function triggers() {
-    const live = G.players.filter((p) => !p.fin); if (!live.length) return;
-    const lead = Math.max(...live.map((p) => p.x)), last = Math.min(...live.map((p) => p.x));
-    G.gates.forEach((gt) => {
-      if (gt.open || G.quiz || lead < (gt.from + 1) * TS) return;
-      startQuiz('gate', [10, 6.5, 3].map((d) => ({ x: (gt.x - d) * TS, y: (gt.g - 3) * TS + 8 })), (first, p) => {
-        gt.open = 1; for (let y = 0; y < gt.g; y++) if (G.T[y][gt.x] === 'G') { G.T[y][gt.x] = '.'; puff(gt.x * TS + 8, y * TS + 8, '#8d93a6', 2, 1.5); }
-        addCoins(p, first ? 5 : 2); SND.brick(); say('🚪 ' + L('Pintu terbuka!', 'Gate open!'));
-      });
+    G.players.forEach((p) => {
+      if (p.fin || p.dead || !touch(p, { x: b.x + 4, y: b.y + 6, w: b.w - 8, h: b.h - 6 })) return;
+      const fromTop = p.vy > 0 && p.y + p.h - p.vy <= b.y + 14;
+      if (fromTop && b.hurt <= 0) {
+        b.hp--; b.hurt = 70; p.vy = -9; G.shake = 12; SND.boss(); addCoins(p, 5); say(b.hp ? `💥 ${L('Kena! Lagi', 'Hit! Just')} ${b.hp} ${L('kali!', 'more!')}` : '', 90);
+        if (b.hp <= 0) { b.gone = 1; for (let k = 0; k < 40; k++) puff(b.x + 24, b.y + 20, [b.tint, '#ffd23f', '#ffffff'][k % 3], 1, 4); addCoins(p, 30); G.flagX = 33 * TS; for (let y = b.g - 8; y < b.g; y++) G.T[y][33] = 'F'; say('🏆 ' + L('Bos tewas! Lari ke bendera!', 'Boss beaten! Run to the flag!'), 220); SND.flag(); }
+      } else if (fromTop) p.vy = -6; else { hurt(p); p.vx = p.x < b.x + b.w / 2 ? -4 : 4; }
     });
-    G.rings.forEach((r) => {
-      if (!r.used && !G.quiz && lead > (r.x - 16) * TS) {
-        r.used = 1; startQuiz('ring', [0, 6, 12].map((d) => ({ x: (r.x + d) * TS + 8, y: (r.g - 3) * TS, r: 14 })), (first, p) => { G.players.forEach((q) => { if (!q.fin) { q.boost = 100; q.vx = 7.5; } }); addCoins(p, first ? 5 : 3); SND.boost(); }, () => {}); r.q = G.quiz;
-      }
-      if (r.q && G.quiz === r.q && last > (r.x + 15) * TS) missQuiz();
-    });
-    if (G.quiz && G.quiz.kind === 'block' && G.bubbles.length && last > Math.max(...G.bubbles.map((b) => b.x)) + 14 * TS) missQuiz();
   }
   function step() {
-    G.time++; if (G.msgT > 0) G.msgT--; if (G.shake > 0) G.shake--; if (G.bolt && --G.bolt.t <= 0) G.bolt = null;
+    G.time++; if (G.msgT > 0) G.msgT--; if (G.shake > 0) G.shake--; if (G.bump && --G.bump.t <= 0) G.bump = null;
     const frozen = G.startAt && Date.now() < G.startAt;
+    if (!frozen && !G.done && !G.online && --G.clock <= 0) { G.clock = 0; G.players.forEach((p) => { if (!p.fin) die(p); }); G.clock = 100 * 60; say('⏰ ' + L('Masa tamat!', "Time's up!"), 120); }
     G.plats.forEach((pl) => { const nx = pl.x0 + Math.sin(G.time * 0.02) * pl.range; pl.dx = nx - pl.x; pl.x = nx; });
     if (!frozen) G.players.forEach(stepPlayer);
-    stepEnemies(); stepBoss(); triggers();
-    G.bubbles.forEach((b) => { if (b.dead) return; G.players.forEach((p) => { if (p.fin) return; const dx = p.x + p.w / 2 - b.x, dy = p.y + p.h / 2 - b.y, rr = b.r + 7; if (dx * dx + dy * dy < rr * rr) choose(b, p); }); });
-    // camera follows the leader (or the only player)
-    const live = G.players.filter((p) => !p.fin), lead = (live.length ? live : G.players).reduce((a, p) => (p.x > a.x ? p : a));
+    stepEnemies(); stepShots(); stepItems(); stepBoss();
+    G.pops = G.pops.filter((q) => { q.y += q.vy; q.vy += 0.35; return --q.life > 0; });
+    const live = G.players.filter((p) => !p.fin && !p.dead), lead = (live.length ? live : G.players).reduce((a, p) => (p.x > a.x ? p : a));
     const tx = clamp(lead.x - G.vw * 0.4, 0, Math.max(0, G.W * TS - G.vw)); G.cam += (tx - G.cam) * 0.12;
     G.parts = G.parts.filter((q) => { q.x += q.vx; q.y += q.vy; q.vy += q.g ? 0.25 : 0.05; return --q.life > 0; });
     Object.values(G.ghosts).forEach((g) => { g.x += (g.tx - g.x) * 0.2; g.y += (g.ty - g.y) * 0.2; });
     if (G.online && G.time % 15 === 0) G.online.send(G.players[0]);
     if (!G.done) {
-      const fins = G.players.filter((p) => p.fin);
-      if (fins.length === G.players.length || (fins.length && G.players.length > 1 && G.time - Math.min(...fins.map((p) => p.fin)) > 720)) { G.done = G.time; setTimeout(() => { if (G) results(); }, 1500); }
+      const fins = G.players.filter((p) => p.fin), out = G.players.every((p) => p.fin || p.gone);
+      if (G.players.every((p) => p.gone)) { G.done = G.time; G.over = 1; setTimeout(() => { if (G) results(); }, 1400); }
+      else if (out || (fins.length && G.players.length > 1 && G.time - Math.min(...fins.map((p) => p.fin)) > 720)) { G.done = G.time; setTimeout(() => { if (G) results(); }, 1500); }
     }
   }
 
@@ -701,9 +744,9 @@
           else if (kd === 1 && w.deco !== 'bandar') { c.fillStyle = '#3f9b3a'; c.fillRect(px + 9, py - 4, 1, 4); c.fillStyle = ['#ff5d6c', '#ffd23f', '#ffffff', '#ff9fd6', '#7fb8ff'][hsh % 5]; c.fillRect(px + 8, py - 6, 3, 3); c.fillStyle = '#fff6a8'; c.fillRect(px + 9, py - 5, 1, 1); }
           else if (kd === 2 && w.deco !== 'gua' && w.deco !== 'bandar') { c.fillStyle = shade(w.grass, -0.08); c.beginPath(); c.ellipse(px + 8, py, 7, 4, 0, Math.PI, 0); c.fill(); c.fillStyle = 'rgba(255,255,255,.25)'; c.fillRect(px + 4, py - 3, 3, 1); }
           else if (kd === 3 && w.deco === 'gua') { c.fillStyle = ['#7fe7ff', '#c08cff'][hsh % 2]; c.fillRect(px + 6, py - 5, 2, 5); c.fillRect(px + 8, py - 3, 2, 3); } } }
-      else if (ch === 'B') c.drawImage(T.brick, px, py);
-      else if (ch === '?') c.drawImage(T.q[(t >> 3) % 4], px, py - (t % 60 < 4 ? 1 : 0));
-      else if (ch === 'U') c.drawImage(T.used, px, py);
+      else if (ch === 'B') { const bo = G.bump && G.bump.cx === x && G.bump.cy === y ? -Math.sin(G.bump.t / 8 * Math.PI) * 4 : 0; c.drawImage(T.brick, px, py + bo); }
+      else if (ch === '?' || ch === 'M') { const bo = G.bump && G.bump.cx === x && G.bump.cy === y ? -Math.sin(G.bump.t / 8 * Math.PI) * 5 : 0; c.drawImage(T.q[(t >> 3) % 4], px, py + bo); if (ch === 'M') { c.fillStyle = `hsla(${(t * 4 + x * 40) % 360},100%,70%,.45)`; c.fillRect(px + 1, py + 1 + bo, 14, 14); c.fillStyle = '#ffffff'; const sp = (t >> 2) % 16; c.fillRect(px + sp, py + bo, 1, 1); c.fillRect(px + 15 - sp, py + 15 + bo, 1, 1); c.fillStyle = 'rgba(255,255,255,.9)'; c.font = 'bold 7px monospace'; c.textAlign = 'center'; c.fillText('✦', px + 13, py + 5 + bo); } }
+      else if (ch === 'U') { const bo = G.bump && G.bump.cx === x && G.bump.cy === y ? -Math.sin(G.bump.t / 8 * Math.PI) * 5 : 0; c.drawImage(T.used, px, py + bo); }
       else if (ch === '=') c.drawImage(T.semi, px, py);
       else if (ch === '^') c.drawImage(T.spike, px, py);
       else if (ch === 'P') c.drawImage(T.spring[G.springT[x] && t - G.springT[x] < 10 ? 1 : 0], px, py);
@@ -715,34 +758,35 @@
     }
     G.plats.forEach((pl) => { for (let i = 0; i < pl.w; i += TS) c.drawImage(T.semi, Math.round(pl.x + i), pl.y); });
     G.enemies.forEach((e) => {
-      if (!e.alive && !e.dead) return; const img = enemySprite(e.k, (t >> 4) % 2, e.k === 'ketam' ? '#e5484d' : '');
-      c.save(); c.translate(Math.round(e.x + 7), Math.round(e.y + e.h)); if (e.dir > 0) c.scale(-1, 1); if (!e.alive) { c.scale(1, 0.35); c.globalAlpha = e.dead / 40; } c.drawImage(img, -8, -16); c.restore();
+      if (!e.alive && !e.dead) return;
+      if (e.k === 'api') { if (e.y < VH * TS) { const gl = c.createRadialGradient(e.x + 6, e.y + 6, 1, e.x + 6, e.y + 6, 14); gl.addColorStop(0, 'rgba(255,200,80,.8)'); gl.addColorStop(1, 'rgba(255,90,0,0)'); c.fillStyle = gl; c.fillRect(e.x - 8, e.y - 8, 28, 28); c.fillStyle = '#ff6a00'; c.beginPath(); c.arc(e.x + 6, e.y + 6, 6, 0, 7); c.fill(); c.fillStyle = '#ffe066'; c.beginPath(); c.arc(e.x + 5, e.y + 5, 3, 0, 7); c.fill(); c.fillStyle = '#1d1726'; c.fillRect(e.x + 3, e.y + 4, 1, 2); c.fillRect(e.x + 8, e.y + 4, 1, 2); } return; }
+      const img = enemySprite(e.shell ? 'shell' : e.k, e.shell ? (Math.abs(e.vx) > 1 ? (t >> 2) % 2 : 0) : (t >> 4) % 2, e.k === 'ketam' ? '#e5484d' : '');
+      c.save(); c.translate(Math.round(e.x + 7), Math.round(e.y + e.h)); if (e.dir > 0) c.scale(-1, 1); if (!e.alive) { if (e.how === 'ice') c.globalAlpha = e.dead / 40; else { c.scale(1, 0.35); c.globalAlpha = e.dead / 40; } } c.drawImage(img, -8, -16);
+      if (e.frozen) { c.fillStyle = 'rgba(160,235,255,.6)'; c.fillRect(-9, -15, 18, 16); c.strokeStyle = '#ffffff'; c.strokeRect(-9, -15, 18, 16); } c.restore();
     });
     if (G.boss && !G.boss.gone) { const b = G.boss, img = bossSprite((t >> 4) % 2, b.tint, b.hurt > 0 && (t >> 2) % 2); c.save(); c.translate(Math.round(b.x + b.w / 2), Math.round(b.y + b.h)); if (b.vx > 0) c.scale(-1, 1); c.drawImage(img, -28, -48, 56, 48); c.restore();
-      for (let i = 0; i < 3; i++) { c.fillStyle = i < b.hp ? '#ff5d6c' : 'rgba(0,0,0,.25)'; c.fillRect(Math.round(b.x) + 8 + i * 12, Math.round(b.y) - 10, 10, 5); } }
-    if (G.bolt) { c.strokeStyle = '#fff6a8'; c.lineWidth = 3; c.beginPath(); let yy = 0, xx = G.bolt.x; c.moveTo(xx, 0); while (yy < G.boss.y + 20) { yy += 14; xx += (Math.random() - 0.5) * 16; c.lineTo(xx, yy); } c.stroke(); }
-    // answer bubbles
-    G.bubbles.forEach((b) => {
-      const by = b.y + Math.sin((t + b.i * 20) / 12) * 2;
-      c.globalAlpha = b.dead ? 0.25 : 1;
-      if (G.quiz && G.quiz.kind === 'ring') { c.strokeStyle = BCOL[b.i]; c.lineWidth = 5; c.beginPath(); c.arc(b.x, by, b.r, 0, 7); c.stroke(); c.strokeStyle = '#ffffff'; c.lineWidth = 1; c.beginPath(); c.arc(b.x, by, b.r + 3, 0, 7); c.stroke(); }
-      else { c.fillStyle = BCOL[b.i]; c.beginPath(); c.arc(b.x, by, b.r, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.arc(b.x - 4, by - 4, 3, 0, 7); c.fill(); }
-      c.fillStyle = b.dead ? '#555' : (G.quiz && G.quiz.kind === 'ring' ? BCOL[b.i] : '#ffffff'); c.font = 'bold 11px "Courier New", monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String.fromCharCode(65 + b.i), b.x, by + 1);
-      c.globalAlpha = 1;
-    });
+      for (let i = 0; i < 3; i++) { c.fillStyle = i < b.hp ? '#ff5d6c' : 'rgba(0,0,0,.25)'; c.fillRect(Math.round(b.x) + 8 + i * 12, Math.round(b.y) - 10, 10, 5); } if (b.t < 200) { c.fillStyle = '#fff'; c.font = 'bold 9px "Courier New", monospace'; c.textAlign = 'center'; c.fillText(L('PIJAK KEPALA!', 'STOMP ITS HEAD!'), b.x + 24, b.y - 16); } }
+    // items, shots, coin pops
+    G.items.forEach((it) => { const im = itemSprite(it.k); c.drawImage(im, Math.round(it.x), Math.round(it.y + Math.sin(t / 6) * (it.rise ? 0 : 1))); });
+    G.shots.forEach((s) => { if (s.k === 'ice') { c.fillStyle = '#bdf4ff'; c.fillRect(Math.round(s.x), Math.round(s.y), 6, 4); c.fillStyle = '#ffffff'; c.fillRect(Math.round(s.x) + 1, Math.round(s.y) + 1, 2, 1); } else { c.fillStyle = '#ff6a00'; c.beginPath(); c.arc(s.x + 3, s.y + 3, 3.5, 0, 7); c.fill(); c.fillStyle = '#ffe066'; c.fillRect(Math.round(s.x) + 2, Math.round(s.y) + 2, 2, 2); } });
+    G.pops.forEach((q) => c.drawImage(T.coin[(t >> 2) % 4], Math.round(q.x), Math.round(q.y)));
     // online ghosts
     Object.values(G.ghosts).forEach((g) => { if (g.fin && g.done) return; c.globalAlpha = 0.5; const img = animalSprite(g.a, g.k, g.f || 0); c.save(); c.translate(Math.round(g.x + 5), Math.round(g.y + 14)); if (g.d < 0) c.scale(-1, 1); c.drawImage(img, -9, -17); c.restore(); c.globalAlpha = 0.85; tag(c, g.name, g.x + 5, g.y - 8, '#7c5cff'); c.globalAlpha = 1; });
     // players
     G.players.forEach((p) => {
-      if (p.inv > 0 && (t >> 2) % 2 && !p.fin) return;
-      const fr = p.pound || p.glide ? 4 : !p.on ? 3 : Math.abs(p.vx) > 0.3 ? 1 + ((t >> (Math.abs(p.vx) > 3 ? 2 : 3)) % 2) : 0;
-      const img = animalSprite(p.a, p.k, fr === 4 ? 3 : fr);
-      if (p.power === 'star') { c.fillStyle = `hsla(${(t * 12) % 360},100%,65%,.55)`; c.beginPath(); c.arc(p.x + 5, p.y + 7, 14, 0, 7); c.fill(); }
-      if (p.boost > 0 && G.time % 3 === 0) G.parts.push({ x: p.x, y: p.y + 6 + Math.random() * 8, vx: -1, vy: 0, life: 12, col: '#7fe7ff', s: 2 });
-      c.save(); c.translate(Math.round(p.x + 5), Math.round(p.y + 14));
-      const sq = p.land > 0 ? 1 - p.land * 0.03 : 1; c.scale(p.face < 0 ? -1 / sq : 1 / sq, sq);
-      c.drawImage(img, -9, -17); c.restore();
-      if (G.players.length > 1) tag(c, 'P' + (p.i + 1), p.x + 5, p.y - 9, PCOL[p.i]);
+      if (p.gone) return;
+      if (p.inv > 0 && (t >> 2) % 2 && !p.fin && !p.dead) return;
+      const fr = p.dead ? 3 : p.pound || p.glide || p.flying ? 4 : !p.on ? 3 : Math.abs(p.vx) > 0.3 ? 1 + ((t >> (Math.abs(p.vx) > 3 ? 2 : 3)) % 2) : 0;
+      const img = powSprite(p, fr === 4 ? 3 : fr, t), sc = p.big ? 2 : 1;
+      if (p.star > 0) { c.fillStyle = `hsla(${(t * 12) % 360},100%,65%,.5)`; c.beginPath(); c.arc(p.x + p.w / 2, p.y + p.h / 2, 10 * sc + 4, 0, 7); c.fill(); }
+      c.save(); c.translate(Math.round(p.x + p.w / 2), Math.round(p.y + p.h));
+      if (p.dead) c.rotate(Math.PI);
+      const sq = p.land > 0 ? 1 - p.land * 0.03 : 1; c.scale((p.face < 0 ? -1 : 1) * sc / sq, sc * sq);
+      if (p.pow === 'wau') { c.fillStyle = '#ff5dd8'; c.beginPath(); c.moveTo(-8, -22); c.lineTo(-3, -16); c.lineTo(-8, -10); c.lineTo(-13, -16); c.fill(); c.fillStyle = '#ffd23f'; c.fillRect(-9, -17, 2, 2); }
+      c.drawImage(img, -9, -17);
+      if (p.pow === 'magnet') { c.fillStyle = '#e5484d'; c.fillRect(-3, -24 + Math.sin(t / 6), 6, 3); c.fillRect(-3, -24 + Math.sin(t / 6), 2, 5); c.fillRect(1, -24 + Math.sin(t / 6), 2, 5); }
+      c.restore();
+      if (G.players.length > 1) tag(c, 'P' + (p.i + 1), p.x + p.w / 2, p.y - 9, PCOL[p.i]);
     });
     G.parts.forEach((q) => { c.fillStyle = q.col; c.fillRect(Math.round(q.x), Math.round(q.y), q.s, q.s); });
     c.restore();
@@ -789,13 +833,13 @@
       <div class="pk-hero">${img(sel.a, sel.k, 0, 'big')}<div><b>${esc(L(skinOf(sel.a, sel.k)[1], skinOf(sel.a, sel.k)[2]))}</b><small>✨ ${esc(L(AN[sel.a].pms, AN[sel.a].pen))}</small></div></div>
       <div class="pk-menubtns">
         <button class="pk-big c1" data-pk="map">▶ ${L('Pengembaraan', 'Adventure')}<small>${L('5 dunia Malaysia · bos di setiap dunia', '5 Malaysian worlds · a boss in each')}</small></button>
-        <button class="pk-big c2" data-pk="speed">⚡ ${L('Kancil Kilat', 'Kancil Kilat')}<small>${L('Peringkat laju — lari melalui gelang jawapan!', 'Speed levels — dash through answer rings!')}</small></button>
+        <button class="pk-big c2" data-pk="kancil">⚡ ${L('Kancil Kilat', 'Kancil Kilat')} ↗<small>${L('Permainan laju gaya lain: lereng, gelung & cincin!', 'Our other game: speed, slopes, loops & rings!')}</small></button>
         <button class="pk-big c3" data-pk="local">👥 ${L('Main Bersama', 'Play Together')}<small>${L('2–4 pemain, satu skrin (papan kekunci / gamepad)', '2–4 players, one screen (keyboard / gamepads)')}</small></button>
         <button class="pk-big c4" data-pk="online">🌐 ${L('Lumba Dalam Talian', 'Online Race')}<small>${L('Setiap orang di peranti sendiri, guna kod bilik', 'Everyone on their own device, with a room code')}</small></button>
         <button class="pk-big c5" data-pk="shop">🛒 ${L('Kedai Haiwan', 'Animal Shop')}<small>${L('Buka haiwan baharu & skin dengan syiling', 'Unlock animals & skins with coins')}</small></button>
       </div>
-      <p class="pk-help">⌨️ ${L('← → atau A D: gerak · ↑ W atau Space: lompat · ↓ S: kuasa khas', '← → or A D: move · ↑ W or Space: jump · ↓ S: special')} · 🎮 ${L('Gamepad disokong', 'Gamepads supported')} · 📱 ${L('Butang skrin di telefon', 'On-screen buttons on phones')}</p>
-      <p class="pk-help">🧮 ${L('Sentuh bulatan jawapan yang BETUL untuk buka kotak ?, pintu nombor, gelang laju dan kalahkan bos!', 'Touch the bubble with the RIGHT answer to open ? blocks, number gates, speed rings and beat the boss!')}</p></div>`;
+      <p class="pk-help">⌨️ ${L('← →: gerak · ↑ / Space: lompat · X / Shift: lari & tembak · ↓: hentak (beruang)', '← →: move · ↑ / Space: jump · X / Shift: run & shoot · ↓: pound (bear)')} · 🎮 ${L('Gamepad disokong', 'Gamepads supported')}</p>
+      <p class="pk-help">✨ ${L('Tanduk Kotak Kuasa dan jawab soalan: BETUL = dapat kuasa (🥭 besar, 🌶️ bola api, ⭐ kebal, 🪁 terbang, ❄️ ais, 🧲 magnet). SALAH = kekal sama. Pijak musuh, elak lubang, kalahkan bos dengan pijak kepalanya 3 kali!', 'Bump Power Blocks and answer: RIGHT = a power-up (🥭 big, 🌶️ fireballs, ⭐ star, 🪁 fly, ❄️ ice, 🧲 magnet). WRONG = you stay the same. Stomp enemies, avoid pits, beat each boss by stomping its head 3 times!')}</p></div>`;
   }
   function vMap() {
     const only = MAPF;
@@ -803,7 +847,7 @@
       <div class="pk-worlds">${WORLDS.map((w) => `<div class="pk-world" style="--s1:${w.sky[0]};--s2:${w.sky[1]};--gr:${w.grass}"><div class="pk-wh"><b>${w.id}. ${esc(L(w.ms, w.en))}</b></div><div class="pk-nodes">${LEVELS.filter((l) => l.w === w.id && (!only || l.kind === only)).map((l) => {
         const ok = unlocked(l.key), rec = SAVE.lv[l.key], icon = l.kind === 'speed' ? '⚡' : l.kind === 'boss' ? '👑' : l.key.split('-')[1];
         return `<button class="pk-node ${ok ? '' : 'lock'} ${rec && rec.done ? 'done' : ''} k-${l.kind}" ${ok ? `data-pk="play:${l.key}"` : 'disabled'}><b>${ok ? icon : '🔒'}</b><small>${rec ? '★'.repeat(rec.stars) + '☆'.repeat(3 - rec.stars) : ok ? L('Main', 'Play') : ''}</small></button>`; }).join('')}</div></div>`).join('')}</div>
-      ${only === 'speed' ? `<p class="pk-help">💡 ${L('Peringkat laju dibuka mengikut kemajuan di Peta Dunia. Sang Kancil paling laju!', 'Speed levels unlock as you progress on the World Map. Sang Kancil is the fastest!')}</p>` : ''}</div>`;
+      </div>`;
   }
   function vShop() {
     const an = AN[SHOP.a] || ANIMALS[0], have = owns(an.id), sel = SAVE.sel;
@@ -907,10 +951,10 @@
     return `<div class="pk-scr pk-game"><div class="pk-hud"><div class="pk-ps"></div><div class="pk-lv">${esc(levelName(G.lv))}</div><div class="pk-hb"><button class="pk-ib" data-pk="pause">⏸</button><button class="pk-ib" data-pk="music">${SAVE.music ? '🎵' : '🔇'}</button></div></div>
       <div class="pk-stage"><canvas id="pkCv"></canvas><div class="pk-q" hidden></div><div class="pk-msg"></div>
       <div class="pk-pause" hidden><h3>⏸ ${L('Rehat', 'Paused')}</h3><button class="pk-btn gold" data-pk="resume">▶ ${L('Sambung', 'Resume')}</button>${G.online ? '' : `<button class="pk-btn" data-pk="restart">🔁 ${L('Mula semula', 'Restart')}</button>`}<button class="pk-btn" data-pk="quit">🏠 ${L('Menu', 'Menu')}</button></div></div>
-      ${coarse && G.players.length === 1 ? `<div class="pk-touch"><div><button data-t="l">◀</button><button data-t="r">▶</button></div><div><button data-t="d">⬇</button><button data-t="j" class="j">⤒</button></div></div>` : ''}</div>`;
+      ${coarse && G.players.length === 1 ? `<div class="pk-touch"><div><button data-t="l">◀</button><button data-t="r">▶</button></div><div><button data-t="d">⬇</button><button data-t="a" class="a">✦</button><button data-t="j" class="j">⤒</button></div></div>` : ''}</div>`;
   }
   function setupGame() {
-    const cv = ROOT.querySelector('#pkCv'); G.cv = cv; G.ctx = cv.getContext('2d'); fit(); qHud(); hud();
+    const cv = ROOT.querySelector('#pkCv'); G.cv = cv; G.ctx = cv.getContext('2d'); fit(); modalHud(); hud();
     ROOT.querySelectorAll('.pk-touch [data-t]').forEach((b) => {
       const k = b.dataset.t, on = (e) => { e.preventDefault(); TOUCH[k] = 1; b.classList.add('on'); }, off = (e) => { e.preventDefault(); TOUCH[k] = 0; b.classList.remove('on'); };
       b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
@@ -926,19 +970,22 @@
   }
   function hud() {
     if (!ROOT || !G) return; const ps = ROOT.querySelector('.pk-ps'); if (!ps) return;
-    ps.innerHTML = G.players.map((p) => `<span class="pk-chip" style="--c:${PCOL[p.i]}">${img(p.a, p.k, 0, 'tiny')}${G.players.length > 1 ? `<b>P${p.i + 1}</b>` : ''}<i>${'❤'.repeat(Math.max(0, p.hearts))}</i><em>🪙${p.coins}</em>${p.power ? (p.power === 'star' ? '⭐' : '👟') : ''}${p.fin ? ` 🏁${p.rank}` : ''}</span>`).join('');
+    ps.innerHTML = `<span class="pk-chip life">🐾×${G.online ? '∞' : Math.max(0, RUN.lives)}</span><span class="pk-chip life">⏱ ${G.online ? '' : Math.ceil(G.clock / 60)}</span>` + G.players.map((p) => `<span class="pk-chip" style="--c:${PCOL[p.i]}">${img(p.a, p.k, 0, 'tiny')}${G.players.length > 1 ? `<b>P${p.i + 1}</b>` : ''}<em>🪙${p.coins}</em>${p.big ? '<i>⬆</i>' : ''}${p.pow ? POW[p.pow].i : ''}${p.star > 0 ? '⭐' : ''}${p.fin ? ` 🏁${p.rank}` : ''}${p.dead ? ' 💫' : ''}</span>`).join('');
     const m = ROOT.querySelector('.pk-msg'); if (m) { m.textContent = G.msgT > 0 ? G.msg : ''; m.classList.toggle('on', G.msgT > 0); }
   }
-  function qHud() {
-    const box = ROOT && ROOT.querySelector('.pk-q'); if (!box) return; const Q = G && G.quiz;
-    if (!Q) { box.hidden = true; box.innerHTML = ''; return; }
-    const hint = { block: L('Lompat & sentuh bulatan jawapan betul', 'Jump & touch the right answer bubble'), gate: L('Pintu terbuka bila kamu sentuh jawapan betul', 'The gate opens when you touch the right answer'), ring: L('Lompat MELALUI gelang jawapan betul untuk pecutan!', 'Jump THROUGH the right answer ring for a boost!'), boss: L('Sentuh jawapan betul untuk serang bos!', 'Touch the right answer to strike the boss!') }[Q.kind];
-    box.hidden = false; box.innerHTML = `<div class="pk-qq">${{ block: '❓', gate: '🚪', ring: '⭕', boss: '👑' }[Q.kind]} ${fmt(Q.q.q)}</div><div class="pk-qa">${Q.q.choices.map((c, i) => `<span class="${G.bubbles[i] && G.bubbles[i].dead ? 'x' : ''}"><b style="background:${BCOL[i]}">${String.fromCharCode(65 + i)}</b>${fmt(c)}</span>`).join('')}</div><small>${hint}</small>`;
+  function modalHud() {
+    const box = ROOT && ROOT.querySelector('.pk-q'); if (!box) return; const M = G && G.modal;
+    if (!M) { box.hidden = true; box.innerHTML = ''; return; }
+    box.hidden = false; box.className = 'pk-q modal';
+    box.innerHTML = `<div class="pk-qt">✨ ${L('Kotak Kuasa! Jawab betul untuk dapat kuasa', 'Power Block! Answer right to get a power-up')}</div><div class="pk-qq">${fmt(M.q.q)}</div>
+      <div class="pk-qb">${M.q.choices.map((c, i) => `<button data-pk="ans:${i}" class="${M.ans >= 0 ? (i === M.q.ans ? 'ok' : i === M.ans ? 'no' : 'dim') : ''}" style="--c:${BCOL[i]}"><b>${i + 1}</b>${fmt(c)}</button>`).join('')}</div>
+      <small>${M.ans >= 0 ? (M.ans === M.q.ans ? '✨ ' + L('Betul!', 'Correct!') : '🙂 ' + L('Salah — kekal sama, dapat 1 syiling.', 'Wrong — you stay the same and get 1 coin.')) : L('Tekan butang, atau kekunci 1 / 2 / 3', 'Tap a button, or press 1 / 2 / 3')}</small>`;
   }
   function results() {
     music(false); const st = G.stats, multi = G.players.length > 1;
-    const stars = 1 + (st.qAll && st.first === st.qAll ? 1 : 0) + (G.coinsTotal ? (st.coins >= G.coinsTotal * 0.6 ? 1 : 0) : 1);
-    const reward = st.coins + st.first * 10 + 20;
+    if (G.over) { RES = { over: 1, lv: G.lv, multi }; RUN.lives = 3; show('result'); return; }
+    const stars = 1 + (G.coinsTotal ? (st.coins >= G.coinsTotal * 0.5 ? 1 : 0) : 1) + (st.deaths === 0 ? 1 : 0);
+    const reward = st.coins + st.qOk * 15 + 20 + Math.floor(G.clock / 600);
     SAVE.coins += reward; const rec = SAVE.lv[G.lv.key] || {}; SAVE.lv[G.lv.key] = { done: true, stars: Math.max(rec.stars || 0, stars) }; save();
     RES = { stars, reward, st, lv: G.lv, multi, order: [...G.players].sort((a, b) => (a.fin || 1e9) - (b.fin || 1e9)), online: !!G.online };
     try { CFG.onWin && CFG.onWin({ key: G.lv.key, stars, kind: G.lv.kind }); } catch (e) { /* */ }
@@ -946,28 +993,29 @@
   }
   function vResult() {
     const R = RES; if (!R) return vMenu(); const i = LEVELS.findIndex((l) => l.key === R.lv.key), next = LEVELS[i + 1];
+    if (R.over) return `<div class="pk-scr pk-result"><div class="pk-card center"><h2>💫 ${L('Tamat Permainan', 'Game Over')}</h2><p>${esc(levelName(R.lv))}</p><p>${L('Jangan putus asa! Cuba lagi — kamu semakin hebat.', "Don't give up! Try again — you're getting better.")}</p><div class="pk-row"><button class="pk-btn gold" data-pk="${R.multi ? 'lstart' : 'play:' + R.lv.key}">🔁 ${L('Cuba lagi', 'Try again')}</button><button class="pk-btn" data-pk="${R.multi ? 'local' : 'map'}">🗺️ ${L('Peta', 'Map')}</button></div></div></div>`;
     const ranking = R.online ? Object.entries(ON.ps).map(([id, v]) => ({ id, ...v })).sort((a, b) => (a.fin || 1e12) - (b.fin || 1e12)) : null;
     return `<div class="pk-scr pk-result"><div class="pk-card center"><h2>🏁 ${esc(levelName(R.lv))}</h2>
       <div class="pk-stars">${[0, 1, 2].map((k) => `<span class="${k < R.stars ? 'on' : ''}" style="--d:${k * 0.25}s">★</span>`).join('')}</div>
       ${ranking ? `<div class="pk-rank">${ranking.map((v, k) => `<div>${['🥇', '🥈', '🥉', '4️⃣'][k] || ''} ${v.a ? img(v.a, v.k, 0) : ''} <b>${esc(v.name || '')}</b> <span>${v.fin ? (v.fin / 1000).toFixed(1) + ' s' : '🏃 ' + L('masih berlari…', 'still running…')}</span></div>`).join('')}</div>` : ''}
       ${R.multi ? `<div class="pk-rank">${R.order.map((p, k) => `<div>${['🥇', '🥈', '🥉', '4️⃣'][k]} ${img(p.a, p.k, 0)} <b>P${p.i + 1}</b> <span>🪙 ${p.coins}</span></div>`).join('')}</div>` : ''}
-      <div class="pk-stats"><span>🪙 ${R.st.coins}</span><span>🧮 ${R.st.qOk}/${R.st.qAll} ${L('betul', 'right')}</span><span>✨ ${R.st.first} ${L('cubaan pertama', 'first try')}</span></div>
+      <div class="pk-stats"><span>🪙 ${R.st.coins}</span><span>✨ ${R.st.qOk}/${R.st.qAll} ${L('kuasa', 'powers')}</span><span>💫 ${R.st.deaths} ${L('jatuh', 'falls')}</span></div>
       <p class="pk-gain">+🪙 <b>${R.reward}</b> ${L('syiling ke kedai', 'coins for the shop')}</p>
-      <div class="pk-row">${R.online ? (ON.room && ON.room.host === myId() ? `<button class="pk-btn gold" data-pk="olobby">↩ ${L('Kembali ke bilik', 'Back to the room')}</button>` : `<small>${L('Menunggu hos…', 'Waiting for the host…')}</small>`) : `${next && unlocked(next.key) && !R.multi ? `<button class="pk-btn gold" data-pk="play:${next.key}">▶ ${L('Seterusnya', 'Next')}</button>` : ''}<button class="pk-btn" data-pk="${R.multi ? 'lstart' : 'play:' + R.lv.key}">🔁 ${L('Main lagi', 'Play again')}</button><button class="pk-btn" data-pk="${R.multi ? 'local' : 'map'}">🗺️ ${L('Peta', 'Map')}</button>`}</div></div></div>`;
+      <div class="pk-row">${R.online ? (ON.room && ON.room.host === myId() ? `<button class="pk-btn gold" data-pk="olobby">↩ ${L('Kembali ke bilik', 'Back to the room')}</button>` : `<small>${L('Menunggu hos…', 'Waiting for the host…')}</small>`) : `${next && unlocked(next.key) && !R.multi ? `<button class="pk-btn gold" data-pk="play:${next.key}:keep">▶ ${L('Seterusnya', 'Next')}</button>` : ''}<button class="pk-btn" data-pk="${R.multi ? 'lstart' : 'play:' + R.lv.key}">🔁 ${L('Main lagi', 'Play again')}</button><button class="pk-btn" data-pk="${R.multi ? 'local' : 'map'}">🗺️ ${L('Peta', 'Map')}</button>`}</div></div></div>`;
   }
 
   // ---------------- actions ----------------
-  function startSolo(key) { const lv = LEVELS.find((l) => l.key === key); if (!lv || !unlocked(key)) return; newGame(lv, [{ a: SAVE.sel.a, k: SAVE.sel.k, name: CFG.name, ctrl: 'solo' }]); show('game'); }
-  function startLocal() { const lv = LEVELS.find((l) => l.key === LOCAL.lv) || LEVELS[0]; newGame(lv, SAVE.party.slice(0, LOCAL.n).map((c, i) => ({ a: c.a, k: c.k, name: 'P' + (i + 1), ctrl: i }))); show('game'); }
+  function startSolo(key, keep) { const lv = LEVELS.find((l) => l.key === key); if (!lv || !unlocked(key)) return; newGame(lv, [{ a: SAVE.sel.a, k: SAVE.sel.k, name: CFG.name, ctrl: 'solo' }], { fresh: !keep }); show('game'); }
+  function startLocal() { const lv = LEVELS.find((l) => l.key === LOCAL.lv) || LEVELS[0]; newGame(lv, SAVE.party.slice(0, LOCAL.n).map((c, i) => ({ a: c.a, k: c.k, name: 'P' + (i + 1), ctrl: i })), { fresh: true }); show('game'); }
   function onClick(e) {
     const b = e.target.closest('[data-pk]'); if (!b || !ROOT.contains(b)) return; ac();
     const [a, x, y] = b.dataset.pk.split(':');
     if (a === 'exit') { destroy(); location.hash = CFG.back || '#/'; return; }
     if (a === 'music') { SAVE.music = !SAVE.music; save(); music(SCREEN === 'game' && SAVE.music, G && G.w.id); b.textContent = SAVE.music ? '🎵' : '🔇'; return; }
     if (a === 'menu') { show('menu'); return; }
-    if (a === 'map' || a === 'speed') { MAPF = a === 'speed' ? 'speed' : ''; show('map'); return; }
+    if (a === 'map') { MAPF = ''; show('map'); return; }
     if (a === 'shop' || a === 'local' || a === 'online') { show(a); return; }
-    if (a === 'play') { startSolo(x); return; }
+    if (a === 'play') { startSolo(x, y === 'keep'); return; }
     if (a === 'shopA') { SHOP.a = x; show('shop'); return; }
     if (a === 'buyA') { const an = AN[x]; if (SAVE.coins < an.cost) { toast(`🪙 ${L('Perlu', 'Need')} ${an.cost - SAVE.coins} ${L('syiling lagi', 'more coins')}`); return; } SAVE.coins -= an.cost; SAVE.own[x] = [an.skins[0][0]]; SAVE.sel = { a: x, k: an.skins[0][0] }; save(); SND.power(); show('shop'); toast('🎉 ' + L(an.ms, an.en) + '!'); return; }
     if (a === 'buyK') { const s = skinOf(x, y); if (SAVE.coins < s[3]) { toast(`🪙 ${L('Perlu', 'Need')} ${s[3] - SAVE.coins} ${L('syiling lagi', 'more coins')}`); return; } SAVE.coins -= s[3]; SAVE.own[x].push(y); SAVE.sel = { a: x, k: y }; save(); SND.power(); show('shop'); return; }
@@ -982,8 +1030,10 @@
     if (a === 'ok') { rref(ON.code).update({ seats: FV().arrayRemove(x) }).then(() => rref(ON.code).collection('p').doc(x).delete()).catch((er) => { ON.err = er.message; show('online'); }); return; }
     if (a === 'oleave') { onLeave().then(() => show('online')); return; }
     if (a === 'olobby') { rref(ON.code).update({ state: 'lobby' }).catch(() => {}); return; }
+    if (a === 'ans') { answer(+x); return; }
+    if (a === 'kancil') { const to = CFG.kancil || '#/kancil'; destroy(); location.hash = to; return; }
     if (a === 'pause' || a === 'resume') { if (!G) return; G.paused = a === 'pause'; const p = ROOT.querySelector('.pk-pause'); if (p) p.hidden = !G.paused; return; }
-    if (a === 'restart') { const lv = G.lv, ros = G.players.map((p) => ({ a: p.a, k: p.k, name: p.name, ctrl: p.ctrl })); newGame(lv, ros); show('game'); return; }
+    if (a === 'restart') { const lv = G.lv, ros = G.players.map((p) => ({ a: p.a, k: p.k, name: p.name, ctrl: p.ctrl })); newGame(lv, ros, { fresh: true }); show('game'); return; }
     if (a === 'quit') { if (G && G.online) onLeave(); G = null; show('menu'); return; }
   }
   function onChange(e) {
@@ -995,6 +1045,7 @@
   function onKey(e) {
     if (!ROOT || !document.body.contains(ROOT)) return;
     if (e.target && /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+    if (e.type === 'keydown' && G && G.modal && /^(Digit|Numpad)[123]$/.test(e.code)) { answer(+e.code.slice(-1) - 1); e.preventDefault(); return; }
     if (e.type === 'keydown') { KEYS.add(e.code); if (SCREEN === 'game' && (GAMEKEYS.has(e.code) || /^Numpad/.test(e.code))) e.preventDefault(); if (e.code === 'Escape' && G && SCREEN === 'game') { G.paused = !G.paused; const p = ROOT.querySelector('.pk-pause'); if (p) p.hidden = !G.paused; } ac(); }
     else KEYS.delete(e.code);
   }
@@ -1003,7 +1054,7 @@
     if (!ROOT || !document.body.contains(ROOT)) { destroy(); return; }
     if (!G || SCREEN !== 'game' || !G.ctx) return;
     const dt = Math.min(100, ts - (LAST || ts)); LAST = ts;
-    if (!G.paused) { ACC += dt; let n = 0; while (ACC >= 1000 / 60 && n < 4) { step(); ACC -= 1000 / 60; n++; if (!G) return; } if (n === 4) ACC = 0; }
+    if (!G.paused && !G.modal) { ACC += dt; let n = 0; while (ACC >= 1000 / 60 && n < 4) { step(); ACC -= 1000 / 60; n++; if (!G) return; } if (n === 4) ACC = 0; }
     render(); if (G.time % 6 === 0) hud();
   }
   let bound = false;
@@ -1104,6 +1155,16 @@ html.pk-open,html.pk-open body{overflow:hidden}
 .pk-qa span{display:flex;align-items:center;gap:6px}.pk-qa span.x{opacity:.35;text-decoration:line-through}
 .pk-qa b{display:inline-grid;place-items:center;min-width:24px;height:24px;border-radius:50%;color:#fff;font-family:"Courier New",monospace}
 .pk-q small{display:block;opacity:.75;margin-top:2px;font-size:12px}
+.pk-q.modal{top:50%;transform:translate(-50%,-50%);animation:pkPop .35s cubic-bezier(.2,1.5,.4,1);padding:12px 16px 14px;border-width:4px;box-shadow:0 0 0 6px rgba(255,210,63,.25),0 20px 50px rgba(0,0,0,.6)}
+@keyframes pkPop{from{transform:translate(-50%,-50%) scale(.6);opacity:0}}
+.pk-qt{font-weight:900;color:#ffd23f;font-size:13px;letter-spacing:.5px;margin-bottom:4px}
+.pk-qb{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.pk-qb button{border:0;border-radius:14px;padding:10px 8px;background:var(--c);color:#fff;font-weight:900;font-size:clamp(14px,2.2vw,20px);box-shadow:0 5px 0 rgba(0,0,0,.35);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px}
+.pk-qb button b{background:rgba(255,255,255,.3);border-radius:8px;padding:0 7px;font-family:"Courier New",monospace}
+.pk-qb button:active{transform:translateY(3px);box-shadow:0 2px 0 rgba(0,0,0,.35)}
+.pk-qb button.ok{outline:4px solid #fff;animation:pkPop .3s}.pk-qb button.no{opacity:.5;text-decoration:line-through}.pk-qb button.dim{opacity:.35}
+.pk-chip.life{border-color:#ffd23f;padding:1px 10px}
+.pk-touch button.a{background:rgba(255,93,108,.6)}
 .pk-msg{position:absolute;bottom:12px;left:50%;transform:translateX(-50%) scale(.8);background:#ffd23f;color:#4a3000;font-weight:900;padding:6px 16px;border-radius:999px;opacity:0;transition:.2s;pointer-events:none;white-space:nowrap}
 .pk-msg.on{opacity:1;transform:translateX(-50%) scale(1)}
 .pk-pause{position:absolute;inset:0;background:rgba(10,6,24,.72);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:10px;z-index:3}.pk-pause[hidden]{display:none}
@@ -1126,5 +1187,5 @@ html.pk-open,html.pk-open body{overflow:hidden}
   }
 
   window.PIKSEL = { view, mount, destroy, ANIMALS, WORLDS, LEVELS,
-    _t: { buildLevel, animalSprite, enemySprite, bossSprite, newGame: (lv, r, o) => { load(); return newGame(lv, r, o); }, step: () => step(), render: () => render(), menQ, get G() { return G; }, set G(v) { G = v; }, KEYS, cfg: (c) => { CFG = Object.assign({}, CFG, c); load(); } } };
+    _t: { buildLevel, animalSprite, enemySprite, bossSprite, itemSprite, answer: (i) => answer(i), givePower: (p, k) => givePower(p, k), RUN, newGame: (lv, r, o) => { load(); return newGame(lv, r, o); }, step: () => step(), render: () => render(), menQ, get G() { return G; }, set G(v) { G = v; }, KEYS, cfg: (c) => { CFG = Object.assign({}, CFG, c); load(); } } };
 })();

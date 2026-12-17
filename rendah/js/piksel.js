@@ -1,8 +1,8 @@
 /* MateMagik — 🐾 Geng Haiwan Piksel: a 2D pixel platformer in the classic stomp-and-power-up style, with maths built in.
    All art is drawn in code (no image files), every character is our own.
    - 6 animals, each with its own power, and 7 skins each; unlocked with coins earned in the game.
-   - 5 Malaysian worlds (Kampung, Hutan Hujan, Gua Batu Kapur, Pantai, Bandar), each: 3 levels and a boss (stomp it 3 times).
-   - Maths only in the ✨ power blocks: right answer = power-up, wrong = you stay the same. Lives, timer, shells, flagpole.
+   - 1000 levels: 100 worlds × 10 (boss every 10th — stomp it 3 times); 8 themes (Kampung, Sungai, Hutan, Gua, Pantai, Gunung, Bandar, Atas Awan) with living backgrounds.
+   - No maths inside a level: power blocks give power-ups. Maths is asked to UNLOCK each new level (wrong = another question + the working).
    - The sister speed game ⚡ Kancil Kilat lives in kancil.js and reuses the art/sounds/save through window.PIXCORE.
    - 1 player, 2–4 players on one screen (keyboard / gamepads), or an online race by room code (each on their own device).
    Used by Tahun 1–6 (questions from the curriculum) and Menengah (built-in Form 1–5 generator). */
@@ -27,6 +27,7 @@
   function load() {
     let s = null; try { s = JSON.parse(localStorage.getItem(SKEY()) || 'null'); } catch (e) { /* */ }
     SAVE = Object.assign({ coins: 0, own: { kucing: ['oren'] }, sel: { a: 'kucing', k: 'oren' }, lv: {}, music: true, party: [] }, s || {});
+    migrateTop(SAVE.lv, 'top');
   }
   function save() { try { localStorage.setItem(SKEY(), JSON.stringify(SAVE)); } catch (e) { /* */ } }
 
@@ -215,15 +216,23 @@
   // ---------------- worlds / themes ----------------
   const WORLDS = [
     { id: 1, ms: 'Kampung Ceria', en: 'Happy Village', sky: ['#8fd3ff', '#e0f4ff'], grass: '#5cc04e', dirt: '#a86a3c', dirt2: '#8a542d', far: '#9ad07f', near: '#6fbf5c', deco: 'kampung', boss: '#e5484d', enemies: ['siput', 'katak'] },
-    { id: 2, ms: 'Hutan Hujan', en: 'Rainforest', sky: ['#5fb894', '#cdf0dc'], grass: '#2f9e44', dirt: '#6b4a2b', dirt2: '#523820', far: '#3f8f5e', near: '#2b7346', deco: 'hutan', boss: '#7c5cff', enemies: ['katak', 'siput', 'landak'] },
-    { id: 3, ms: 'Gua Batu Kapur', en: 'Limestone Cave', sky: ['#2b2540', '#54467a'], grass: '#b9b4d6', dirt: '#7d7a99', dirt2: '#65627f', far: '#3d3560', near: '#4a416f', deco: 'gua', boss: '#2fb5c9', enemies: ['kelawar', 'landak', 'siput'] },
-    { id: 4, ms: 'Pantai & Pulau', en: 'Beach & Islands', sky: ['#7fd4ff', '#ffeab8'], grass: '#f6d58a', dirt: '#e2b86a', dirt2: '#c99c4c', far: '#4fb3e0', near: '#3aa06b', deco: 'pantai', boss: '#ff7a2e', enemies: ['ketam', 'katak', 'landak'] },
-    { id: 5, ms: 'Bandar Menara', en: 'Tower City', sky: ['#ffb07a', '#7c5cff'], grass: '#c7ced8', dirt: '#9aa4b1', dirt2: '#7f8995', far: '#5b4a9e', near: '#433680', deco: 'bandar', boss: '#ffd23f', enemies: ['kelawar', 'ketam', 'landak', 'katak'] },
+    { id: 2, ms: 'Sungai Jernih', en: 'Clear River', sky: ['#8fd8ff', '#e8f8ff'], grass: '#4fb04a', dirt: '#8a5a3a', dirt2: '#6e4429', far: '#6fb98a', near: '#3f8f5e', deco: 'sungai', boss: '#2fb5c9', enemies: ['katak', 'ketam', 'siput'] },
+    { id: 3, ms: 'Hutan Hujan', en: 'Rainforest', sky: ['#5fb894', '#cdf0dc'], grass: '#2f9e44', dirt: '#6b4a2b', dirt2: '#523820', far: '#3f8f5e', near: '#2b7346', deco: 'hutan', boss: '#7c5cff', enemies: ['katak', 'siput', 'landak'] },
+    { id: 4, ms: 'Gua Batu Kapur', en: 'Limestone Cave', sky: ['#2b2540', '#54467a'], grass: '#b9b4d6', dirt: '#7d7a99', dirt2: '#65627f', far: '#3d3560', near: '#4a416f', deco: 'gua', boss: '#2fb5c9', enemies: ['kelawar', 'landak', 'siput'] },
+    { id: 5, ms: 'Pantai & Pulau', en: 'Beach & Islands', sky: ['#7fd4ff', '#ffeab8'], grass: '#f6d58a', dirt: '#e2b86a', dirt2: '#c99c4c', far: '#4fb3e0', near: '#3aa06b', deco: 'pantai', boss: '#ff7a2e', enemies: ['ketam', 'katak', 'landak'] },
+    { id: 6, ms: 'Gunung Kinabalu', en: 'Mount Kinabalu', sky: ['#6fa8ff', '#e2ecff'], grass: '#7cb342', dirt: '#8d8478', dirt2: '#6f675c', far: '#6b7fa8', near: '#4e6b5a', deco: 'gunung', boss: '#7c5cff', enemies: ['kelawar', 'landak', 'kura'] },
+    { id: 7, ms: 'Bandar Menara', en: 'Tower City', sky: ['#ffb07a', '#7c5cff'], grass: '#c7ced8', dirt: '#9aa4b1', dirt2: '#7f8995', far: '#5b4a9e', near: '#433680', deco: 'bandar', boss: '#ffd23f', enemies: ['kelawar', 'ketam', 'landak', 'katak'] },
+    { id: 8, ms: 'Atas Awan', en: 'Above the Clouds', sky: ['#ffc8ec', '#c4e6ff'], grass: '#ffffff', dirt: '#9fb6ea', dirt2: '#7f97d2', far: '#ffe0f2', near: '#e3efff', deco: 'awan', boss: '#ff5dd8', enemies: ['kelawar', 'siput', 'katak'] },
   ];
-  const LEVELS = []; // key, world, kind
-  WORLDS.forEach((w) => { [['1', 'normal'], ['2', 'normal'], ['3', 'normal'], ['b', 'boss']].forEach(([k, kind]) => LEVELS.push({ key: w.id + '-' + k, w: w.id, kind })); });
-  const levelName = (lv) => { const w = WORLDS[lv.w - 1]; return `${L(w.ms, w.en)} · ${lv.kind === 'boss' ? '👑 ' + L('Bos', 'Boss') : L('Peringkat ', 'Level ') + lv.key.split('-')[1]}`; };
-  const unlocked = (key) => { const i = LEVELS.findIndex((l) => l.key === key); return i <= 0 || !!(SAVE.lv[LEVELS[i - 1].key] && SAVE.lv[LEVELS[i - 1].key].done); };
+  // 1000 levels: 100 worlds × 10 (the 10th is a boss). Themes cycle through the 8 Malaysian worlds; it gets harder all the way.
+  const NLV = 1000;
+  const lvInfo = (n) => { n = clamp(n | 0, 1, NLV); const world = Math.floor((n - 1) / 10) + 1, k = (n - 1) % 10 + 1; return { key: String(n), n, world, w: (world - 1) % WORLDS.length + 1, k, kind: k === 10 ? 'boss' : 'normal', diff: 1 + 19 * (1 - Math.exp(-n / 250)) }; };
+  const LEVELS = Array.from({ length: NLV }, (_, i) => lvInfo(i + 1));
+  const levelName = (lv) => { const w = WORLDS[lv.w - 1]; return `#${lv.n} · ${L(w.ms, w.en)}${lv.kind === 'boss' ? ' · 👑 ' + L('Bos', 'Boss') : ''}`; };
+  // progress: SAVE.top = highest unlocked level (a maths question opens each new one)
+  const migrateTop = (lvRec, topKey) => { if (SAVE[topKey]) return; const old = Object.keys(lvRec || {}).filter((k) => k.includes('-') && lvRec[k] && lvRec[k].done).length; SAVE[topKey] = Math.max(1, Math.min(NLV, old + 1)); };
+  const topLv = () => SAVE.top || 1;
+  const unlocked = (key) => +key >= 1 && +key <= topLv();
 
   // tiles per world (16×16 canvases)
   const TILES = new Map();
@@ -259,6 +268,9 @@
     gua: { sun: 0, liquid: 'lava', amb: 'firefly', torches: 1 },
     pantai: { sun: 1, liquid: 'sea', amb: 'spark' },
     bandar: { sun: 2, liquid: 'water', amb: 'firefly' },
+    sungai: { sun: 1, liquid: 'water', amb: 'spark' },
+    gunung: { sun: 1, liquid: 'water', amb: 'pollen', fog: 1 },
+    awan: { sun: 1, liquid: 'sky', amb: 'spark' },
   };
   const BGS = new Map();
   function backgrounds(w) {
@@ -274,6 +286,15 @@
     const mtn = mk((c) => {
       if (w.deco === 'gua') { c.fillStyle = shade(w.far, -0.2); for (let x = 0; x < BW; x += 14) { const h = 30 + R() * 70; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 7, h); c.lineTo(x + 14, 0); c.fill(); } hazeOver(c, w.sky[1], 0.35); return; }
       if (w.deco === 'bandar') return;
+      if (w.deco === 'awan') { for (let i = 0; i < 9; i++) { const x = i * 60 + R() * 20, y = 170 + R() * 20; wrap(c, x, (xx) => { c.fillStyle = 'rgba(255,255,255,.75)'; [[0, 0, 34], [26, 6, 26], [-24, 8, 24]].forEach(([dx, dy, r]) => { c.beginPath(); c.arc(xx + dx, y + dy, r, 0, 7); c.fill(); }); }); } c.fillStyle = 'rgba(255,255,255,.85)'; c.fillRect(0, 195, BW, H - 195); return; }
+      if (w.deco === 'gunung') {
+        c.fillStyle = vg(c, 10, 190, shade(w.far, -0.25), shade(w.far, 0.05)); c.beginPath(); c.moveTo(0, H);
+        const peaks = [[60, 70], [150, 40], [205, 22], [250, 30], [290, 18], [330, 34], [420, 60], [500, 80]];
+        for (let x = 0; x <= BW; x += 4) { let y = 175; peaks.forEach(([px, py]) => { y = Math.min(y, py + Math.abs(x - px) * (0.9 + (px % 3) * 0.2)); }); c.lineTo(x, y + Math.abs(Math.sin(x * 0.7)) * 3); }
+        c.lineTo(BW, H); c.fill();
+        c.fillStyle = 'rgba(255,255,255,.85)'; peaks.forEach(([px, py]) => { if (py > 50) return; c.beginPath(); c.moveTo(px, py); c.lineTo(px - 14, py + 14); c.lineTo(px - 6, py + 11); c.lineTo(px, py + 16); c.lineTo(px + 7, py + 10); c.lineTo(px + 14, py + 14); c.fill(); });
+        hazeOver(c, w.sky[1], 0.3); return;
+      }
       const base = w.deco === 'pantai' ? 150 : 140;
       c.fillStyle = vg(c, 40, base + 40, shade(w.far, -0.15), shade(w.far, 0.1));
       c.beginPath(); c.moveTo(0, H);
@@ -289,6 +310,18 @@
       }
       if (w.deco === 'hutan') { for (let i = 0; i < 9; i++) { const x = i * 58 + R() * 20; wrap(c, x, (xx) => { c.fillStyle = '#3a2a1e'; c.fillRect(xx - 3, 70, 7, 150); blob(c, xx, 66, 30 + R() * 10, 26, shade(w.far, -0.05)); blob(c, xx - 18, 82, 18, 14, w.far); blob(c, xx + 18, 80, 18, 14, w.far); }); } hazeOver(c, w.sky[1], 0.4); }
       if (w.deco === 'gua') { for (let i = 0; i < 16; i++) { const x = R() * BW, y = 150 + R() * 50, h = 10 + R() * 18; c.fillStyle = ['rgba(127,231,255,.55)', 'rgba(190,140,255,.55)', 'rgba(255,140,220,.45)'][i % 3]; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 4, y - h); c.lineTo(x + 8, y); c.fill(); } c.fillStyle = shade(w.far, -0.1); for (let x = 0; x < BW; x += 20) { const h = 30 + R() * 60; c.beginPath(); c.moveTo(x, H); c.lineTo(x + 10, H - 40 - h); c.lineTo(x + 20, H); c.fill(); } }
+      if (w.deco === 'sungai') {
+        c.fillStyle = shade(w.far, -0.05); c.beginPath(); c.moveTo(0, 168); for (let x = 0; x <= BW; x += 8) c.lineTo(x, 150 - Math.sin(x / BW * Math.PI * 6) * 6 - (x % 24 < 12 ? 4 : 0)); c.lineTo(BW, 168); c.fill();
+        for (let i = 0; i < 6; i++) { const x = i * 88 + 20; wrap(c, x, (xx) => { c.strokeStyle = '#7a5a3a'; c.lineWidth = 2; c.beginPath(); c.moveTo(xx, 168); c.quadraticCurveTo(xx + 4, 150, xx + 2, 132); c.stroke(); for (let a = 0; a < 6; a++) { c.fillStyle = a % 2 ? '#2e8b57' : '#3fa86a'; c.beginPath(); c.ellipse(xx + 2 + Math.cos(a * 1.05) * 11, 132 + Math.sin(a * 1.05) * 3, 13, 3, a * 1.05, 0, 7); c.fill(); } }); }
+        [[120], [360]].forEach(([x]) => { c.fillStyle = '#6b4a2b'; for (let k = 0; k < 4; k++) c.fillRect(x + 2 + k * 9, 160, 2, 16); c.fillStyle = '#a87a4f'; c.fillRect(x, 146, 34, 14); c.fillStyle = '#c0392b'; c.beginPath(); c.moveTo(x - 6, 148); c.lineTo(x + 17, 132); c.lineTo(x + 40, 148); c.fill(); c.fillStyle = '#ffe9a8'; c.fillRect(x + 6, 150, 6, 6); c.fillRect(x + 22, 150, 6, 6); });
+        c.fillStyle = vg(c, 168, H, '#58c4ee', '#2a86c9'); c.fillRect(0, 168, BW, H - 168); c.fillStyle = 'rgba(255,255,255,.35)'; for (let k = 0; k < 40; k++) c.fillRect(R() * BW, 172 + R() * 60, 6 + R() * 10, 1);
+        hazeOver(c, w.sky[1], 0.15);
+      }
+      if (w.deco === 'gunung') { [[0.18, 150, '#3f6b55'], [0, 170, '#2f5a45']].forEach(([hz, y0, col]) => { for (let x = -10; x < BW + 10; x += 12 + R() * 8) { const h = 26 + R() * 22; c.fillStyle = col; c.beginPath(); c.moveTo(x, y0 + 30); c.lineTo(x + 8, y0 - h); c.lineTo(x + 16, y0 + 30); c.fill(); c.fillStyle = 'rgba(255,255,255,.12)'; c.beginPath(); c.moveTo(x + 8, y0 - h); c.lineTo(x + 8, y0 + 20); c.lineTo(x + 3, y0 + 20); c.fill(); } c.fillStyle = col; c.fillRect(0, y0 + 20, BW, H); if (hz) hazeOver(c, w.sky[1], hz); }); }
+      if (w.deco === 'awan') {
+        [[80, 92, 50], [300, 70, 64], [450, 120, 38]].forEach(([x, y, r]) => { c.fillStyle = vg(c, y, y + r, '#a88a6a', '#6e5a48'); c.beginPath(); c.moveTo(x - r, y); c.lineTo(x - r * 0.3, y + r * 0.9); c.lineTo(x, y + r * 1.3); c.lineTo(x + r * 0.4, y + r * 0.8); c.lineTo(x + r, y); c.fill(); c.fillStyle = '#7ed36a'; c.beginPath(); c.ellipse(x, y, r, 7, 0, 0, 7); c.fill(); c.fillStyle = '#a8ec8a'; c.fillRect(x - r * 0.7, y - 4, r * 1.4, 2); blob(c, x - r * 0.4, y - 12, 9, 10, '#43b649'); blob(c, x + r * 0.3, y - 16, 12, 13, '#2e9e57'); c.fillStyle = 'rgba(160,220,255,.7)'; c.fillRect(x + r * 0.6, y + 2, 2, r * 1.6); });
+        c.lineWidth = 5; ['#ff5d6c', '#ffb02e', '#ffe14d', '#5cc04e', '#4c8dff', '#9b6bff'].forEach((col, k) => { c.strokeStyle = col; c.globalAlpha = 0.35; c.beginPath(); c.arc(200, 210, 120 - k * 5, Math.PI, 0); c.stroke(); }); c.globalAlpha = 1;
+      }
       if (w.deco === 'pantai') { c.fillStyle = vg(c, 150, H, '#3fb6e8', '#1f7fbf'); c.fillRect(0, 150, BW, H - 150); c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(0, 150, BW, 2); [[90, 40], [330, 60]].forEach(([x, wd]) => { blob(c, x, 152, wd, 14, '#3aa06b'); c.fillStyle = '#f6d58a'; c.fillRect(x - wd * 0.8, 150, wd * 1.6, 3); }); }
       if (w.deco === 'bandar') { for (let x = 0; x < BW; x += 24) { const h = 60 + R() * 80; c.fillStyle = vg(c, 180 - h, H, shade(w.far, 0.08), shade(w.far, -0.2)); c.fillRect(x, 180 - h, 22, h + 60); for (let yy = 186 - h; yy < 178; yy += 7) for (let xx = x + 3; xx < x + 20; xx += 5) if (R() < 0.55) { c.fillStyle = R() < 0.2 ? 'rgba(127,231,255,.7)' : 'rgba(255,224,140,.75)'; c.fillRect(xx, yy, 2, 3); } }
         c.fillStyle = shade(w.far, -0.3); [[300], [332]].forEach(([x]) => { c.fillRect(x, 34, 18, 150); for (let k = 0; k < 6; k++) c.fillRect(x - 1, 50 + k * 20, 20, 2); c.beginPath(); c.moveTo(x, 34); c.lineTo(x + 9, 14); c.lineTo(x + 18, 34); c.fill(); c.fillRect(x + 8, 0, 2, 16); });
@@ -304,6 +337,9 @@
       if (w.deco === 'hutan') { for (let i = 0; i < 5; i++) { const x = i * 104 + R() * 30; wrap(c, x, (xx) => { c.fillStyle = vg(c, 40, 220, '#4a3424', '#2a1c12'); c.fillRect(xx - 7, 40, 14, 190); c.beginPath(); c.moveTo(xx - 7, 200); c.lineTo(xx - 20, 225); c.lineTo(xx - 7, 225); c.fill(); c.beginPath(); c.moveTo(xx + 7, 200); c.lineTo(xx + 22, 225); c.lineTo(xx + 7, 225); c.fill(); blob(c, xx, 40, 46, 34, w.near); c.strokeStyle = '#3f9b3a'; c.lineWidth = 2; for (let v = 0; v < 3; v++) { c.beginPath(); c.moveTo(xx - 30 + v * 25, 60); c.quadraticCurveTo(xx - 24 + v * 25, 110, xx - 30 + v * 25, 150 + v * 15); c.stroke(); } }); } for (let i = 0; i < 8; i++) { const x = R() * BW; wrap(c, x, (xx) => blob(c, xx, 214, 22, 14, '#2f8a3f')); } }
       if (w.deco === 'gua') { c.fillStyle = vg(c, 0, 60, shade(w.near, -0.1), w.near); for (let i = 0; i < 9; i++) { const x = i * 58 + R() * 20; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 12, 40 + R() * 40); c.lineTo(x + 24, 0); c.fill(); } for (let i = 0; i < 3; i++) { const x = i * 170 + 60; c.fillStyle = vg(c, 120, H, shade(w.near, 0.05), shade(w.near, -0.2)); c.fillRect(x, 120, 22, 140); c.fillStyle = 'rgba(255,255,255,.08)'; c.fillRect(x + 2, 120, 3, 140); c.fillStyle = '#5a3a22'; c.fillRect(x + 8, 128, 6, 14); } }
       if (w.deco === 'pantai') { [[70], [260], [430]].forEach(([x]) => { c.strokeStyle = '#a0703c'; c.lineWidth = 5; c.beginPath(); c.moveTo(x, 205); c.quadraticCurveTo(x - 14, 160, x + 4, 116); c.stroke(); for (let a = 0; a < 7; a++) { c.fillStyle = a % 2 ? '#2e9e57' : '#45b36a'; c.beginPath(); c.ellipse(x + 4 + Math.cos(a * 0.9) * 16, 116 + Math.sin(a * 0.9) * 5, 20, 4, a * 0.9, 0, 7); c.fill(); } c.fillStyle = '#7a4d27'; c.beginPath(); c.arc(x + 1, 122, 3, 0, 7); c.arc(x + 8, 121, 3, 0, 7); c.fill(); }); for (let i = 0; i < 6; i++) { const x = R() * BW; wrap(c, x, (xx) => blob(c, xx, 214, 16, 9, '#3aa06b')); } }
+      if (w.deco === 'sungai') { for (let i = 0; i < 24; i++) { const x = R() * BW; wrap(c, x, (xx) => { c.strokeStyle = i % 2 ? '#3f8f3a' : '#5fae4a'; c.lineWidth = 2; for (let k = 0; k < 4; k++) { c.beginPath(); c.moveTo(xx + k * 3, 232); c.quadraticCurveTo(xx + k * 3 + (k - 1.5) * 4, 214, xx + k * 3 + (k - 1.5) * 7, 196 + R() * 10); c.stroke(); } if (i % 4 === 0) { c.fillStyle = '#7a4d27'; c.fillRect(xx + 4, 192, 3, 10); } }); } c.fillStyle = '#7a5a3a'; for (let x = 30; x < BW; x += 140) { c.fillRect(x, 200, 4, 40); c.fillRect(x + 40, 204, 4, 36); c.fillStyle = '#a87a4f'; c.fillRect(x - 4, 200, 52, 4); c.fillStyle = '#7a5a3a'; } }
+      if (w.deco === 'gunung') { for (let i = 0; i < 6; i++) { const x = i * 90 + R() * 30; wrap(c, x, (xx) => { c.fillStyle = vg(c, 196, 240, '#8d8478', '#5d564d'); c.beginPath(); c.ellipse(xx, 222, 26, 18, 0, Math.PI, 0); c.fill(); c.fillStyle = 'rgba(255,255,255,.18)'; c.beginPath(); c.ellipse(xx - 8, 210, 8, 3, -0.3, 0, 7); c.fill(); c.fillStyle = '#2f5a45'; c.beginPath(); c.moveTo(xx + 30, 230); c.lineTo(xx + 40, 170); c.lineTo(xx + 50, 230); c.fill(); }); } }
+      if (w.deco === 'awan') { for (let i = 0; i < 10; i++) { const x = i * 55 + R() * 20; wrap(c, x, (xx) => { c.fillStyle = '#ffffff'; [[0, 222, 26], [22, 228, 20], [-20, 230, 18]].forEach(([dx, y, r]) => { c.beginPath(); c.arc(xx + dx, y, r, 0, 7); c.fill(); }); c.fillStyle = 'rgba(180,210,255,.5)'; c.fillRect(xx - 30, 236, 70, 4); }); } }
       if (w.deco === 'bandar') { for (let x = 0; x < BW; x += 32) { const h = 34 + R() * 40; c.fillStyle = vg(c, 200 - h, H, shade(w.near, 0.1), shade(w.near, -0.15)); c.fillRect(x, 200 - h, 30, h + 40); for (let yy = 206 - h; yy < 198; yy += 7) for (let xx = x + 4; xx < x + 28; xx += 6) if (R() < 0.5) { c.fillStyle = 'rgba(255,240,170,.8)'; c.fillRect(xx, yy, 3, 3); } if (R() < 0.35) { c.fillStyle = ['#ff5dd8', '#7fe7ff', '#ffd23f'][(x / 32) % 3 | 0]; c.fillRect(x + 4, 204 - h, 22, 3); } } }
     });
     // puffy shaded clouds
@@ -332,6 +368,7 @@
   function shafts(c, VW, H, t) { c.save(); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 4; i++) { const x = ((i * 137 + t * 0.15) % (VW + 200)) - 100; const g = c.createLinearGradient(x, 0, x + 60, H); g.addColorStop(0, 'rgba(255,250,200,.16)'); g.addColorStop(1, 'rgba(255,250,200,0)'); c.fillStyle = g; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + 30, 0); c.lineTo(x + 110, H); c.lineTo(x + 60, H); c.fill(); } c.restore(); }
   function liquid(c, kind, x0, x1, t) {
     const top = (VH - 1.55) * TS, H = VH * TS, wd = x1 - x0;
+    if (kind === 'sky') { const g = c.createLinearGradient(0, top - 10, 0, H); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(255,255,255,.95)'); c.fillStyle = g; c.fillRect(x0, top - 10, wd, H - top + 10); c.fillStyle = '#ffffff'; for (let x = x0; x < x1; x += 14) { c.beginPath(); c.arc(x + 7, top + 10 + Math.sin((x + t) / 20) * 3, 10, 0, 7); c.fill(); } return; }
     if (kind === 'lava') {
       const glow = c.createLinearGradient(0, top - 40, 0, top); glow.addColorStop(0, 'rgba(255,120,0,0)'); glow.addColorStop(1, 'rgba(255,120,0,.35)'); c.fillStyle = glow; c.fillRect(x0, top - 40, wd, 40);
       const g = c.createLinearGradient(0, top, 0, H); g.addColorStop(0, '#ffe066'); g.addColorStop(0.25, '#ff8a00'); g.addColorStop(1, '#c01d00'); c.fillStyle = g; c.fillRect(x0, top, wd, H - top);
@@ -348,12 +385,12 @@
 
   // ---------------- level builder (seeded: everyone in an online race gets the same level) ----------------
   function buildLevel(lv) {
-    const w = WORLDS[lv.w - 1], R = rng(hash(lv.key + '|piksel-v2')), pick = (a) => a[(R() * a.length) | 0];
+    const w = WORLDS[lv.w - 1], R = rng(hash(lv.key + '|piksel-v3')), pick = (a) => a[(R() * a.length) | 0];
     const W = 560, T = []; for (let y = 0; y < VH; y++) T.push(new Array(W).fill('.'));
     const ents = []; let x = 0, g = 12;
     const put = (cx, cy, ch) => { if (cx >= 0 && cx < W && cy >= 0 && cy < VH) T[cy][cx] = ch; };
     const ground = (n, gy = g) => { for (let i = 0; i < n && x < W; i++, x++) for (let y = gy; y < VH; y++) T[y][x] = '#'; };
-    const n = +(lv.key.split('-')[1]) || 1, diff = (lv.w - 1) * 3 + n; // 1 … 15
+    const diff = lv.diff; // 1 … 20
     const foes = w.enemies.concat(diff >= 3 ? ['kura'] : []);
     const enemy = (cx, cy, k) => ents.push({ t: 'enemy', k: k || pick(foes), x: cx, y: cy });
     const finish = () => { ground(4); for (let s = 1; s <= 6; s++) { const cx = x; ground(1); for (let y = g - s; y < g; y++) put(cx, y, '#'); } ground(2); for (let y = g - 6; y < g; y++) { put(x - 1, y, '#'); put(x - 2, y, '#'); } ground(4); const fx = x; ground(10); for (let y = g - 10; y < g; y++) put(fx, y, 'F'); ents.push({ t: 'flag', x: fx, g }); };
@@ -369,11 +406,11 @@
     const sec = {
       flat: () => { const x0 = x, k = 6 + ((R() * 5) | 0); ground(k); if (R() < 0.5) for (let i = 1; i < k - 1; i++) put(x0 + i, g - 3, 'C'); if (R() < 0.4 + diff * 0.04) enemy(x0 + k - 2, g - 1); },
       step: () => { g = clamp(g + (R() < 0.5 ? -1 : 1) * (1 + ((R() * 2) | 0)), 8, 12); ground(4 + ((R() * 3) | 0)); if (R() < 0.3 + diff * 0.03) enemy(x - 2, g - 1); },
-      gap: () => { ground(2); const x0 = x, gw = 2 + ((R() * Math.min(3, 1 + diff / 4)) | 0); x += gw; for (let i = 0; i < gw; i++) put(x0 + i, g - 4 - (i > 0 && i < gw - 1 ? 1 : 0), 'C'); ground(3); },
+      gap: () => { ground(2); const x0 = x, gw = 2 + ((R() * Math.min(diff > 14 ? 3.6 : 3, 1 + diff / 4)) | 0); x += gw; for (let i = 0; i < gw; i++) put(x0 + i, g - 4 - (i > 0 && i < gw - 1 ? 1 : 0), 'C'); ground(3); },
       blocks: () => { const x0 = x; ground(12); const y = g - 4; put(x0 + 3, y, 'B'); put(x0 + 4, y, '?'); put(x0 + 5, y, 'B'); put(x0 + 6, y, R() < 0.55 ? 'M' : '?'); put(x0 + 7, y, 'B'); if (R() < 0.6) put(x0 + 5, y - 4, '?'); enemy(x0 + 9, g - 1); },
       power: () => { const x0 = x; ground(10); put(x0 + 4, g - 4, 'B'); put(x0 + 5, g - 4, 'M'); put(x0 + 6, g - 4, 'B'); if (diff > 1) enemy(x0 + 8, g - 1); },
       plat: () => { ground(2); const x0 = x, gw = 5 + ((R() * 2) | 0); x += gw; for (let i = 1; i < gw - 1; i++) put(x0 + i, g - 3, '='); put(x0 + 2, g - 5, 'C'); put(x0 + 3, g - 5, 'C'); if (diff > 4) enemy(x0 + 3, g - 4, 'siput'); ground(3); },
-      squad: () => { const x0 = x, k = 10 + ((R() * 4) | 0); ground(k); const m = 2 + (diff > 5 ? 1 : 0) + (diff > 10 ? 1 : 0); for (let i = 0; i < m; i++) enemy(x0 + 3 + i * 2, g - 1); },
+      squad: () => { const x0 = x, k = 10 + ((R() * 4) | 0); ground(k); const m = 2 + (diff > 5 ? 1 : 0) + (diff > 10 ? 1 : 0) + (diff > 16 ? 1 : 0); for (let i = 0; i < m; i++) enemy(x0 + 3 + i * 2, g - 1); },
       spikes: () => { const x0 = x; ground(9); put(x0 + 3, g - 1, '^'); put(x0 + 4, g - 1, '^'); if (diff > 3) put(x0 + 6, g - 1, '^'); for (let i = 2; i < 7; i++) put(x0 + i, g - 5, 'C'); },
       spring: () => { ground(3); put(x - 2, g - 1, 'P'); const hg = clamp(g - 5, 5, 9), x0 = x; ground(6, hg); for (let i = 1; i < 5; i++) put(x0 + i, hg - 2, 'C'); if (diff > 3) enemy(x0 + 4, hg - 1); ground(2); },
       mplat: () => { ground(2); const x0 = x; x += 8; ents.push({ t: 'mplat', x: x0 + 1, y: g - 2, w: 3, range: 3 }); ground(3); },
@@ -383,9 +420,10 @@
       lava: () => { ground(2); const x0 = x, gw = 3 + (diff > 8 ? 1 : 0); x += gw; ents.push({ t: 'api', x: x0 + ((gw / 2) | 0) }); for (let i = 0; i < gw; i++) put(x0 + i, g - 5, 'C'); ground(3); },
       bricks: () => { const x0 = x; ground(11); for (let i = 2; i < 9; i++) put(x0 + i, g - 4, i === 5 ? '?' : 'B'); for (let i = 3; i < 8; i++) put(x0 + i, g - 8, 'C'); enemy(x0 + 6, g - 1); },
     };
-    const pool = ['flat', 'step', 'gap', 'plat', 'squad', 'spikes', 'spring', 'mplat', 'stairs', 'stumps', 'bricks', 'blocks', 'gap', 'squad'];
+    const pool = ['flat', 'step', 'gap', 'plat', 'squad', 'spikes', 'spring', 'stairs', 'stumps', 'bricks', 'blocks', 'gap', 'squad'];
+    if (diff >= 1.8) pool.push('mplat');
     if (diff >= 4) pool.push('bridge'); if (w.deco === 'gua' || w.deco === 'bandar') pool.push('lava', 'lava');
-    const plan = []; const count = 12 + Math.min(8, diff);
+    const plan = []; const count = 12 + Math.min(14, Math.round(diff));
     for (let i = 0; i < count; i++) plan.push(pick(pool));
     plan.splice(1, 0, 'power'); plan.splice(Math.floor(count * 0.6), 0, 'power');
     plan.forEach((k, i) => { sec[k](); if (i === Math.floor(count / 2)) { const x0 = x; ground(3); put(x0 + 1, g - 1, 'K'); ents.push({ t: 'cp', x: x0 + 1, g }); } });
@@ -437,34 +475,99 @@
     o.type = type; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(Math.max(30, f2), t + dur);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); o.connect(g).connect(a.destination); o.start(t); o.stop(t + dur + 0.02);
   }
+  // music bus (quieter than effects) + a white-noise buffer for drums
+  let MBUS = null, NOISE = null;
+  const bus = () => { const a = ac(); if (!a) return null; if (!MBUS) { MBUS = a.createGain(); MBUS.gain.value = 0.55; MBUS.connect(a.destination); } return MBUS; };
+  const noise = () => { const a = ac(); if (!NOISE) { NOISE = a.createBuffer(1, a.sampleRate * 0.6, a.sampleRate); const d = NOISE.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; } return NOISE; };
+  function tone(f, t, dur, type, vol, dest, o = {}) {
+    const a = ac(); if (!a) return; const osc = a.createOscillator(), g = a.createGain(); let out = g;
+    osc.type = type; osc.frequency.setValueAtTime(f, t); if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t + (o.glide || dur));
+    if (o.vib) { const l = a.createOscillator(), lg = a.createGain(); l.frequency.value = o.vib; lg.gain.setValueAtTime(o.vd || f * 0.03, t); if (o.vdecay) lg.gain.exponentialRampToValueAtTime(0.01, t + dur); l.connect(lg).connect(osc.frequency); l.start(t); l.stop(t + dur + 0.05); }
+    if (o.lp || o.bp) { const fl = a.createBiquadFilter(); fl.type = o.lp ? 'lowpass' : 'bandpass'; fl.frequency.value = o.lp || o.bp; fl.Q.value = o.q || 1; g.connect(fl); out = fl; }
+    const at = o.att || 0.005; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(vol, t + at); if (o.sus) g.gain.setValueAtTime(vol, t + dur * o.sus); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(g); out.connect(dest || a.destination); osc.start(t); osc.stop(t + dur + 0.05);
+  }
+  function hiss(t, dur, vol, type, f, dest, q = 1) { const a = ac(); if (!a) return; const s = a.createBufferSource(), fl = a.createBiquadFilter(), g = a.createGain(); s.buffer = noise(); fl.type = type; fl.frequency.value = f; fl.Q.value = q; g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur); s.connect(fl).connect(g).connect(dest || a.destination); s.start(t, Math.random() * 0.3); s.stop(t + dur + 0.02); }
+  function drum(k, t, dest) {
+    if (k === 'k') tone(150, t, 0.2, 'sine', 0.5, dest, { to: 42, glide: 0.12 });
+    else if (k === 's') { hiss(t, 0.13, 0.22, 'bandpass', 1900, dest, 0.8); tone(200, t, 0.08, 'triangle', 0.12, dest, { to: 140 }); }
+    else if (k === 'h') hiss(t, 0.035, 0.1, 'highpass', 7500, dest);
+    else if (k === 'o') hiss(t, 0.16, 0.08, 'highpass', 6500, dest);
+    else if (k === 't') { tone(230, t, 0.16, 'sine', 0.3, dest, { to: 120, glide: 0.1 }); hiss(t, 0.04, 0.12, 'bandpass', 1100, dest, 2); } // kompang
+  }
+  const hz = (n) => 440 * Math.pow(2, (n - 69) / 12);
+  // ---- songs: 64 sixteenth-steps; digits/letters = scale degree (0-9, a-e), '.' rest, '-' hold ----
+  const PENTA = [0, 2, 4, 7, 9], MAJ = [0, 2, 4, 5, 7, 9, 11], DOR = [0, 2, 3, 5, 7, 9, 10], MINP = [0, 3, 5, 7, 10];
+  const SONGS = {
+    piksel: [ // cheerful kampung tunes with gamelan-like bells and kompang drums
+      { bpm: 118, scale: PENTA, lead: '5.4.5.7.8-7.5...4.5.4.2.0-2.4...5.4.5.7.8-a.8.7.5.7.5.4.5---....', bass: '0.0.4.0.3.3.4.3.2.2.4.2.1.1.3.1.0.0.4.0.3.3.4.3.4.4.3.2.0...0...', drums: 'k.h.t.h.k.htt.h.k.h.t.h.k.htt.h.k.h.t.h.k.htt.h.k.h.t.h.k.t.tttt', bell: 1, lt: 'square' },
+      { bpm: 112, scale: MAJ, lead: '4.4.5.7-.5.4.2..3.3.4.5-.4.3.1..4.4.5.7-.9.8.7..5.4.3.1.2---....', bass: '0...4...3...4...1...5...4...0...0...4...5...4...3...4...0...0...', drums: 'k...t.h.k.h.t.h.k...t.h.k.h.t.h.k...t.h.k.h.t.h.k...t.h.t.t.ttt', bell: 1, lt: 'triangle' },
+    ],
+    pikselBoss: [{ bpm: 142, scale: MINP, lead: '0.0.3.0.4.3.0...0.0.3.0.6.5.4...5.5.4.3.4.3.2.0.2.3.4.5.6---....', bass: '0.0.0.0.2.2.1.1.0.0.0.0.3.3.2.2.0.0.0.0.2.2.1.1.3.3.2.2.1.1.0.0.', drums: 'k.hsk.hsk.hsk.hsk.hsk.hsk.hsk.hsk.hsk.hsk.hsk.hsk.hskkhsk.sssss', lt: 'square' }],
+    kancil: [ // fast and driving: punchy bass, rock beat, bright saw lead
+      { bpm: 150, scale: DOR, lead: '7.9.a.9.7...4.5.7.9.a.c.a.9.7...a.a.9.7.9.a.7.5.4.5.7.....7-9-a-', bass: '07070707070707075c5c5c5c5c5c5c5c3a3a3a3a3a3a3a3a4b4b4b4b4b4b4b4b', drums: 'k.hhs.hhk.kks.hhk.hhs.hhk.kks.hhk.hhs.hhk.kks.hhk.hhs.hhkskss.ss', lt: 'sawtooth', drive: 1 },
+      { bpm: 158, scale: MINP, lead: '5.6.7.6.5.3.4.5.7.8.7.5.4---....5.6.7.6.5.3.4.5.7.9.8.7.8---....', bass: '0505050505050505353535353535353525252525252525254949494949494949', drums: 'k.hhs.hkk.hhs.hhk.hhs.hkk.hhs.hhk.hhs.hkk.hhs.hhk.hhs.hhs.s.ssss', lt: 'square', drive: 1 },
+    ],
+    kancilBoss: [{ bpm: 168, scale: MINP, lead: '0...0.3.2...1.0.0...0.3.4...5.4.0...0.3.2...1.0.5.4.3.2.1.0.1.2.', bass: '0000000000000000222222221111111100000000000000003333333322221111', drums: 'kshskshskshskshskshskshskshskshskshskshskshskshskshskskkssssssss', lt: 'sawtooth', drive: 1 }],
+  };
+  const MUSIC_FILES = {}; // optional licensed tracks: { piksel: 'audio/piksel.mp3', ... } (plays instead of the synth when set)
+  // look-ahead sequencer: notes are scheduled slightly ahead on the audio clock, so tempo stays steady even if the game lags
+  function music(on, wid = 1, gate, style = 'piksel') {
+    if (MUS) { clearInterval(MUS.t); if (MUS.el) MUS.el.pause(); MUS = null; }
+    if (typeof style === 'number') style = 'piksel';
+    if (!on || !SAVE.music) return; const a = ac(); if (!a) return; const dest = bus();
+    const isOn = () => (gate ? gate() : G && !G.paused) && !document.hidden;
+    if (MUSIC_FILES[style]) { const el = new Audio(MUSIC_FILES[style]); el.loop = true; el.volume = 0.5; MUS = { el, t: setInterval(() => { if (isOn()) { if (el.paused) el.play().catch(() => {}); } else if (!el.paused) el.pause(); }, 250) }; return; }
+    const list = SONGS[style] || SONGS.piksel, song = list[(wid - 1) % list.length], root = [60, 62, 57, 65, 59, 64, 58, 67][(wid - 1) % 8] - (style.startsWith('kancil') ? 3 : 0);
+    const sd = 60 / song.bpm / 4, deg = (c) => { const i = parseInt(c, 16); const sc = song.scale; return sc[i % sc.length] + 12 * Math.floor(i / sc.length); };
+    let step = 0, next = a.currentTime + 0.1;
+    const playStep = (t) => {
+      const i = step % 64, l = song.lead[i], b = song.bass[i], d = song.drums[i];
+      if (l && l !== '.' && l !== '-') { let len = 1; while (song.lead[(i + len) % 64] === '-') len++; const f = hz(root + 12 + deg(l)), dur = sd * len * 0.95;
+        tone(f, t, dur, song.lt, song.drive ? 0.07 : 0.06, dest, song.drive ? { lp: 2600, q: 2, sus: 0.6 } : { sus: 0.5, vib: 6, vd: f * 0.008 });
+        if (song.bell && i % 2 === 0) { tone(f * 2, t, 0.5, 'sine', 0.05, dest); tone(f * 2 * 2.76, t, 0.18, 'sine', 0.015, dest); } }
+      if (b && b !== '.' && b !== '-') { const f = hz(root - 12 + deg(b)); tone(f, t, song.drive ? sd * 0.9 : sd * 1.8, song.drive ? 'square' : 'triangle', song.drive ? 0.07 : 0.14, dest, song.drive ? { lp: 900 } : {}); }
+      if (d && d !== '.') drum(d, t, dest);
+    };
+    MUS = { t: setInterval(() => {
+      if (!isOn()) { next = a.currentTime + 0.05; return; }
+      while (next < a.currentTime + 0.12) { playStep(next); next += sd; step++; }
+    }, 25) };
+  }
+  // ---- sound effects (8-bit, springy) ----
   const SND = {
-    jump: () => beep(330, 700, 0.13, 'square', 0.04), djump: () => beep(500, 1000, 0.12, 'square', 0.04),
+    jump: () => { const a = ac(); if (!a) return; const t = a.currentTime; tone(240, t, 0.22, 'square', 0.035, null, { to: 720, glide: 0.09, vib: 22, vd: 60, vdecay: 1, lp: 3000 }); tone(1100, t, 0.03, 'square', 0.02); }, // spring pop
+    djump: () => { const a = ac(); if (!a) return; const t = a.currentTime; tone(420, t, 0.2, 'square', 0.035, null, { to: 1100, glide: 0.08, vib: 26, vd: 80, vdecay: 1, lp: 3500 }); },
     coin: () => { beep(988, 988, 0.05, 'square', 0.035); beep(1319, 1319, 0.12, 'square', 0.035, 0.05); },
-    stomp: () => beep(320, 80, 0.12, 'triangle', 0.1), hurt: () => beep(420, 110, 0.32, 'sawtooth', 0.045),
+    stomp: () => { beep(320, 80, 0.12, 'triangle', 0.1); beep(700, 300, 0.06, 'square', 0.03); }, hurt: () => beep(420, 110, 0.32, 'sawtooth', 0.045),
     pop: () => beep(500, 950, 0.09, 'sine', 0.07), brick: () => beep(170, 50, 0.16, 'square', 0.07),
     right: () => [523, 659, 784, 1047].forEach((f, i) => beep(f, f, 0.12, 'square', 0.04, i * 0.07)),
     wrong: () => { beep(240, 200, 0.12, 'square', 0.04); beep(180, 150, 0.2, 'square', 0.04, 0.12); },
-    boost: () => beep(180, 1300, 0.35, 'sawtooth', 0.035), spring: () => beep(200, 950, 0.25, 'triangle', 0.08),
+    boost: () => beep(180, 1300, 0.35, 'sawtooth', 0.035), spring: () => { const a = ac(); if (!a) return; tone(160, a.currentTime, 0.4, 'triangle', 0.1, null, { to: 900, glide: 0.15, vib: 16, vd: 90, vdecay: 1 }); },
     power: () => [392, 523, 659, 784, 1047, 1319].forEach((f, i) => beep(f, f, 0.08, 'triangle', 0.06, i * 0.05)),
     boss: () => { beep(90, 40, 0.5, 'sawtooth', 0.08); beep(1600, 200, 0.3, 'square', 0.03, 0.05); },
     flag: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => beep(f, f, 0.14, 'square', 0.045, i * 0.11)),
     cp: () => [659, 880].forEach((f, i) => beep(f, f, 0.1, 'triangle', 0.06, i * 0.08)),
+    tick: (i = 0) => beep(700 + Math.min(i, 40) * 18, 700 + Math.min(i, 40) * 18, 0.035, 'square', 0.025), // score counter
+    notify: () => { beep(880, 880, 0.07, 'square', 0.035); beep(1320, 1320, 0.14, 'square', 0.035, 0.08); },
+    unlock: () => [523, 659, 784, 1047, 1319, 1568].forEach((f, i) => { beep(f, f, 0.1, 'square', 0.035, i * 0.06); beep(f * 2, f * 2, 0.1, 'sine', 0.02, i * 0.06 + 0.03); }),
   };
-  // background loop: bass + melody, a different key per world
-  function music(on, wid = 1, gate, ms = 170) {
-    if (MUS) { clearInterval(MUS.t); MUS = null; }
-    if (!on || !SAVE.music) return; const a = ac(); if (!a) return;
-    const root = [60, 57, 55, 62, 59][(wid - 1) % 5], scale = [0, 2, 4, 7, 9, 12, 14, 16];
-    const mel = [0, 2, 4, 2, 5, 4, 2, 0, 3, 4, 5, 7, 5, 4, 2, 1], bass = [0, 0, 5, 5, 3, 3, 4, 4];
-    const hz = (n) => 440 * Math.pow(2, (n - 69) / 12); let step = 0;
-    MUS = { gate, t: setInterval(() => {
-      if (!(MUS.gate ? MUS.gate() : G && !G.paused) || document.hidden) return;
-      const m = mel[step % 16], b = bass[(step >> 1) % 8];
-      if (step % 2 === 0) beep(hz(root - 12 + scale[b]), hz(root - 12 + scale[b]), 0.18, 'triangle', 0.05);
-      if (m >= 0 && (step % 4 !== 3)) beep(hz(root + scale[m]), hz(root + scale[m]), 0.12, 'square', 0.018);
-      step++;
-    }, ms) };
+  // ---- animal voices (synthesised, short and cute): on jump and when winning ----
+  function voice(aid, kind = 'jump') {
+    const a = ac(); if (!a) return; const t = a.currentTime, big = kind === 'win', v = big ? 0.09 : 0.045, d = big ? 0.55 : 0.18;
+    const call = (dt) => {
+      const T = t + dt;
+      if (aid === 'kucing') tone(big ? 620 : 700, T, d, 'sawtooth', v, null, { to: big ? 480 : 950, glide: d * 0.8, bp: 1300, q: 3, att: 0.03, vib: 7, vd: 15 }); // meow / mrrp
+      else if (aid === 'arnab') { tone(1500, T, d * 0.5, 'sine', v * 1.4, null, { to: 2300, glide: d * 0.4 }); if (big) tone(1700, T + 0.18, 0.15, 'sine', v * 1.4, null, { to: 2600 }); } // squeak
+      else if (aid === 'kancil') tone(520, T, d, 'sawtooth', v, null, { to: big ? 430 : 560, bp: 1100, q: 4, vib: 28, vd: 40, att: 0.02 }); // bleat "meh-eh"
+      else if (aid === 'beruang') { tone(120, T, d * 1.2, 'sawtooth', v * 1.3, null, { to: 85, lp: 600, vib: 9, vd: 8 }); hiss(T, d, v * 0.6, 'lowpass', 500); } // huff / grr
+      else if (aid === 'harimau') { tone(200, T, d * 1.2, 'sawtooth', v * 1.2, null, { to: 120, bp: 700, q: 2, vib: 30, vd: 18 }); hiss(T, d, v * 0.7, 'bandpass', 900); } // little roar
+      else if (aid === 'kenyalang') { tone(390, T, d * 0.6, 'square', v, null, { to: 340, bp: 950, q: 5 }); if (big) tone(390, T + 0.22, 0.2, 'square', v, null, { to: 330, bp: 950, q: 5 }); } // honk
+    };
+    call(0); if (big && aid !== 'arnab' && aid !== 'kenyalang') call(0.45);
   }
+  // count a number up with 8-bit ticks (results screens)
+  function countUp(el, n) { if (!el) return; const steps = Math.min(30, Math.max(1, n)); let i = 0; el.textContent = '0'; const h = setInterval(() => { i++; el.textContent = String(Math.round(n * i / steps)); SND.tick(i); if (i >= steps) { clearInterval(h); SND.notify(); } }, 45); }
 
   // ---------------- game state ----------------
   let G = null, RUN = { lives: 3 };
@@ -481,11 +584,12 @@
     magnet: { i: '🧲', ms: 'Magnet — syiling terbang kepada kamu', en: 'Magnet — coins fly to you' },
   };
   const POOL = (wid) => ['cili', 'star', 'wau', 'ais', 'magnet'].slice(0, Math.min(5, wid));
+  const powWorld = () => Math.min(5, G.lv.world);
   function newGame(lv, roster, opt = {}) {
     const map = buildLevel(lv), T = map.T.map((r) => r.slice(0, map.W));
     const st = map.ents.find((e) => e.t === 'start');
     G = { lv, map, T, W: map.W, w: map.w, tiles: tileset(map.w), bg: backgrounds(map.w), players: [], enemies: [], plats: [], items: [], shots: [], parts: [], pops: [],
-      modal: null, time: 0, cam: 0, shake: 0, paused: false, done: 0, msg: '', msgT: 0, online: opt.online || null, ghosts: {}, clock: 300 * 60,
+      espd: 1 + Math.min(0.9, (lv.n - 1) / 650), modal: null, time: 0, cam: 0, shake: 0, paused: false, done: 0, msg: '', msgT: 0, online: opt.online || null, ghosts: {}, clock: 300 * 60,
       stats: { coins: 0, qAll: 0, qOk: 0, deaths: 0 }, coinsTotal: 0, cp: { x: st.x * TS, y: (st.g - 2) * TS }, flagX: 0, boss: null, startAt: opt.startAt || 0, springT: {}, over: 0 };
     if (opt.online) RUN.lives = 99; else if (opt.fresh || RUN.lives <= 0) RUN.lives = 3 + (roster.length - 1);
     for (let y = 0; y < VH; y++) for (let x = 0; x < G.W; x++) if (G.T[y][x] === 'C') G.coinsTotal++;
@@ -501,7 +605,7 @@
       coins: 0, fin: 0, land: 0, pound: 0, pj: 0, pd: 0, pa: 0, plat: null, dead: 0, cool: 0 }));
     return G;
   }
-  function mkEnemy(k, x, y) { return { k, x, y, vx: k === 'ketam' ? -0.9 : k === 'kura' ? -0.5 : -0.4, vy: 0, w: 14, h: 12, dir: -1, alive: 1, t: (x * 7) % 90, y0: y - 24, dead: 0, shell: 0, frozen: 0 }; }
+  function mkEnemy(k, x, y) { const f = (G && G.espd) || 1; return { k, x, y, vx: (k === 'ketam' ? -0.9 : k === 'kura' ? -0.5 : -0.4) * f, vy: 0, w: 14, h: 12, dir: -1, alive: 1, t: (x * 7) % 90, y0: y - 24, dead: 0, shell: 0, frozen: 0 }; }
   const tAt = (cx, cy) => (cy < 0 ? '.' : cy >= VH || cx < 0 || cx >= G.W ? (cx < 0 ? '#' : '.') : G.T[cy][cx]);
   const solid = (cx, cy) => SOLID.has(tAt(cx, cy));
   function say(m, t = 150) { G.msg = m; G.msgT = t; }
@@ -522,7 +626,7 @@
     else { SND.wrong(); coinPop(M.cx, M.cy, M.p); say('🙂 ' + L('Belum tepat — kekal sama. Jawapan: ', 'Not quite — you stay the same. Answer: ') + String.fromCharCode(65 + M.q.ans), 200); }
     setTimeout(() => { if (G && G.modal === M) { G.modal = null; modalHud(); } }, ok ? 700 : 1500);
   }
-  function itemFor(p) { if (!p.big) return 'mango'; const pool = POOL(G.w.id); return pool[(Math.random() * pool.length) | 0]; }
+  function itemFor(p) { if (!p.big) return 'mango'; const pool = POOL(powWorld()); return pool[(Math.random() * pool.length) | 0]; }
   function givePower(p, k) {
     SND.power(); puff(p.x + 5, p.y + 6, '#fff6a8', 14, 2.2);
     if (k === 'mango') { if (!p.big) { p.big = true; p.y -= 12; p.h = 26; p.w = 12; } else addCoins(p, 5); }
@@ -536,7 +640,7 @@
     G.bump = { cx, cy, t: 8 }; hitEnemiesAbove(cx, cy);
     if (ch === 'B') { if (p.big) { G.T[cy][cx] = '.'; SND.brick(); for (let k = 0; k < 8; k++) G.parts.push({ x: cx * TS + 8, y: cy * TS + 8, vx: (Math.random() - 0.5) * 4, vy: -2 - Math.random() * 3, life: 50, col: '#c8643b', s: 3, g: 1 }); addCoins(p, 0); } else SND.stomp(); return; }
     if (ch === '?') { G.T[cy][cx] = 'U'; coinPop(cx, cy, p); return; }
-    if (ch === 'M') { G.T[cy][cx] = 'U'; if (G.online) { const k = itemFor(p); G.items.push({ k, x: cx * TS + 2, y: cy * TS, vx: k === 'mango' || k === 'star' ? 1 : 0, vy: 0, rise: 16 }); return; } powerQuiz(cx, cy, p); }
+    if (ch === 'M') { G.T[cy][cx] = 'U'; G.stats.qAll++; SND.pop(); const k = itemFor(p); G.items.push({ k, x: cx * TS + 2, y: cy * TS, vx: k === 'mango' || k === 'star' ? 1 : 0, vy: 0, rise: 16 }); }
   }
   function hitEnemiesAbove(cx, cy) { G.enemies.forEach((e) => { if (e.alive && e.k !== 'api' && Math.abs(e.x + 7 - (cx * TS + 8)) < 14 && Math.abs(e.y + e.h - cy * TS) < 6) kill(e); }); }
   function kill(e, how) { e.alive = 0; e.dead = 40; e.how = how || ''; SND.stomp(); puff(e.x + 7, e.y + 6, how === 'ice' ? '#bdf4ff' : '#ffffff', 6, 1.4); }
@@ -585,7 +689,7 @@
       else { p.vx *= p.on ? 0.8 : 0.96; if (Math.abs(p.vx) < 0.05) p.vx = 0; }
       if (jE) p.buf = 7; else if (p.buf > 0) p.buf--;
       if (p.on) { p.coy = 7; p.jumps = 0; p.fly = 90; } else if (p.coy > 0) p.coy--;
-      if (p.buf > 0 && p.coy > 0) { p.vy = -(7.1 + Math.abs(p.vx) * 0.3) * an.jmp; p.coy = 0; p.buf = 0; p.jumps = 1; p.on = 0; SND.jump(); puff(p.x + 5, p.y + p.h, '#ffffff', 4, 0.8); }
+      if (p.buf > 0 && p.coy > 0) { p.vy = -(7.1 + Math.abs(p.vx) * 0.3) * an.jmp; p.coy = 0; p.buf = 0; p.jumps = 1; p.on = 0; SND.jump(); voice(p.a, 'jump'); puff(p.x + 5, p.y + p.h, '#ffffff', 4, 0.8); }
       else if (jE && !p.on && an.pw === 'double' && p.jumps < 2 && p.pow !== 'wau') { p.vy = -6.6; p.jumps = 2; p.buf = 0; SND.djump(); puff(p.x + 5, p.y + p.h - 2, '#fff6c8', 6, 1.2); }
       if (!inp.j && p.vy < -3 && !p.spring) p.vy = -3;
       p.glide = !p.on && inp.j && p.vy > 0.6 && (an.pw === 'glide' || (p.pow === 'wau' && p.fly <= 0));
@@ -639,7 +743,7 @@
     p.vy = 0; p.on = 1; p.spring = 0;
   }
   function finishPlayer(p) {
-    p.fin = G.time; p.rank = G.players.filter((q) => q.fin).length; SND.flag();
+    p.fin = G.time; p.rank = G.players.filter((q) => q.fin).length; SND.flag(); if (p.rank === 1) setTimeout(() => voice(p.a, 'win'), 350);
     const bonus = Math.max(1, Math.round((G.map.g * TS - (p.y + p.h)) / 16)); addCoins(p, bonus); // higher on the pole = more coins
     for (let k = 0; k < 24; k++) puff(G.flagX, p.y, PCOL[k % 4], 1, 3);
     say('🏁 ' + (G.players.length > 1 ? `${p.name} ${L('sampai!', 'finished!')}` : L('Berjaya!', 'Level clear!')) + ` +${bonus}🪙`, 140);
@@ -705,7 +809,7 @@
   function stepBoss() {
     const b = G.boss; if (!b || b.gone) return;
     b.t++; if (b.hurt > 0) b.hurt--;
-    const sp = b.hp === 1 ? 1.9 : b.hp === 2 ? 1.4 : 1;
+    const sp = (b.hp === 1 ? 1.9 : b.hp === 2 ? 1.4 : 1) * (0.9 + G.espd * 0.25);
     if (b.hurt < 40) b.x += b.vx * sp;
     if (b.x < 3 * TS) { b.x = 3 * TS; b.vx = Math.abs(b.vx); } if (b.x > 35 * TS - b.w) { b.x = 35 * TS - b.w; b.vx = -Math.abs(b.vx); }
     if (b.on && b.t % Math.round(160 / sp) === 0) b.vy = -7.5;
@@ -750,7 +854,7 @@
     const look = G.bg.look;
     const c0 = Math.max(0, Math.floor(cam / TS) - 1), c1 = Math.min(G.W - 1, Math.ceil((cam + VW) / TS) + 1);
     skyFX(c, VW, H, t, w, look);
-    layer(G.bg.mtn, 0.1); layer(G.bg.clouds, 0.06, t * 0.12); layer(G.bg.far, 0.28);
+    layer(G.bg.mtn, 0.1); layer(G.bg.clouds, 0.06, t * 0.12); layer(G.bg.far, 0.28); bgLife(c, VW, t, w, cam);
     if (look.shafts) shafts(c, VW, H, t);
     layer(G.bg.near, 0.52);
     if (look.torches) { const off = -(((cam * 0.52) % 512) + 512) % 512; for (let k = -1; k < VW / 512 + 1; k++) for (let i = 0; i < 3; i++) { const tx = off + k * 512 + i * 170 + 71, ty = 126; if (tx < -40 || tx > VW + 40) continue; const fl = 1 + Math.sin(t * 0.3 + i) * 0.12 + Math.random() * 0.06; const gl = c.createRadialGradient(tx, ty, 1, tx, ty, 34 * fl); gl.addColorStop(0, 'rgba(255,190,90,.55)'); gl.addColorStop(1, 'rgba(255,140,40,0)'); c.fillStyle = gl; c.fillRect(tx - 40, ty - 40, 80, 80); c.fillStyle = '#ffb02e'; c.beginPath(); c.ellipse(tx, ty - 2, 3 * fl, 6 * fl, 0, 0, 7); c.fill(); c.fillStyle = '#fff3b0'; c.beginPath(); c.ellipse(tx, ty, 1.5, 3, 0, 0, 7); c.fill(); } }
@@ -816,6 +920,52 @@
     ambient(c, VW, H, t, look.amb, cam);
     if (G.startAt && Date.now() < G.startAt + 800) { const n = Math.ceil((G.startAt - Date.now()) / 1000); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, 0, VW, H); c.fillStyle = '#fff'; c.font = 'bold 48px "Courier New", monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n > 0 ? String(n) : L('MULA!', 'GO!'), VW / 2, H / 2); }
   }
+
+  // ---------------- living background: animated things behind the action, different in every theme ----------------
+  function bgLife(c, VW, t, w, cam) {
+    const span = VW + 200, X = (base, sp, par) => ((((base + t * sp - cam * par) % span) + span) % span) - 100;
+    const bird = (x, y, s, col, ph) => { const f = Math.sin(t * 0.25 + ph) * 3 * s; c.strokeStyle = col; c.lineWidth = Math.max(1, s); c.beginPath(); c.moveTo(x - 5 * s, y - f); c.lineTo(x, y); c.lineTo(x + 5 * s, y - f); c.stroke(); };
+    const fly = (n, y0, col, sp) => { for (let i = 0; i < n; i++) bird(X(i * 37 + 40, sp, 0.15), y0 + (i % 3) * 7 + Math.sin(t * 0.02 + i) * 4, 1 + (i % 2) * 0.4, col, i); };
+    const butterfly = (i) => { const x = X(i * 133, 0.3, 0.45) + Math.sin(t * 0.04 + i) * 18, y = 170 + Math.sin(t * 0.06 + i * 2) * 14, f = Math.abs(Math.sin(t * 0.4 + i)); c.fillStyle = ['#ff7ad9', '#ffd23f', '#7fe7ff'][i % 3]; c.fillRect(x - 3 * f - 1, y - 2, 3 * f + 1, 3); c.fillRect(x + 1, y - 2, 3 * f + 1, 3); c.fillStyle = '#2a1f2e'; c.fillRect(x, y - 2, 1, 4); };
+    const d = w.deco;
+    if (d === 'kampung') {
+      [[0, 60, '#ff5d6c'], [260, 40, '#4c8dff']].forEach(([b, y, col], i) => { // wau kites with swaying tails
+        const x = X(b + 120, 0.05, 0.12), yy = y + Math.sin(t * 0.03 + i) * 8, sw = Math.sin(t * 0.05 + i) * 0.2; c.save(); c.translate(x, yy); c.rotate(sw);
+        c.fillStyle = col; c.beginPath(); c.moveTo(0, -12); c.lineTo(14, 0); c.lineTo(0, 6); c.lineTo(-14, 0); c.fill(); c.fillStyle = '#ffd23f'; c.beginPath(); c.moveTo(0, 6); c.lineTo(8, 14); c.lineTo(-8, 14); c.fill(); c.fillStyle = '#fff'; c.fillRect(-1, -10, 2, 22);
+        c.strokeStyle = col; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 14); for (let k = 1; k < 6; k++) c.lineTo(Math.sin(t * 0.15 + k + i) * 4, 14 + k * 6); c.stroke(); c.restore();
+        c.strokeStyle = 'rgba(255,255,255,.5)'; c.lineWidth = 1; c.beginPath(); c.moveTo(x, yy + 6); c.lineTo(x - 60, 240); c.stroke(); });
+      fly(5, 50, '#3b3b4a', 0.35); for (let i = 0; i < 3; i++) butterfly(i);
+    } else if (d === 'sungai') {
+      c.fillStyle = 'rgba(255,255,255,.45)'; for (let k = 0; k < 18; k++) { const x = X(k * 47, 0.5, 0.28); c.fillRect(x, 178 + (k % 5) * 10, 8 + (k % 3) * 4, 1); } // flowing water
+      { const x = X(60, 0.18, 0.28), y = 182 + Math.sin(t * 0.05) * 1.5; c.fillStyle = '#7a4d27'; c.beginPath(); c.moveTo(x - 20, y); c.lineTo(x + 22, y); c.lineTo(x + 16, y + 6); c.lineTo(x - 14, y + 6); c.fill(); c.fillStyle = '#ffd23f'; c.beginPath(); c.moveTo(x - 6, y - 2); c.lineTo(x + 2, y - 10); c.lineTo(x + 10, y - 2); c.fill(); c.fillStyle = '#2a1f2e'; c.fillRect(x - 2, y - 8, 3, 6); c.strokeStyle = '#a87a4f'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x + 8, y - 6); c.lineTo(x + 18 + Math.sin(t * 0.1) * 3, y + 8); c.stroke(); } // sampan
+      for (let i = 0; i < 2; i++) { const ph = (t + i * 97) % 140; if (ph < 40) { const x = X(i * 230 + 100, 0, 0.28), a = ph / 40; c.fillStyle = '#c8d6e5'; c.save(); c.translate(x + a * 30, 196 - Math.sin(a * Math.PI) * 26); c.rotate(-0.8 + a * 1.6); c.beginPath(); c.ellipse(0, 0, 6, 3, 0, 0, 7); c.fill(); c.fillRect(-9, -2, 4, 4); c.restore(); if (ph < 4 || ph > 36) { c.fillStyle = '#fff'; c.fillRect(x + (ph < 4 ? 0 : 30) - 3, 194, 6, 2); } } } // jumping fish
+      for (let i = 0; i < 3; i++) { const x = X(i * 160 + 40, 0.6, 0.4) + Math.sin(t * 0.1 + i) * 10, y = 150 + Math.sin(t * 0.07 + i) * 10; c.fillStyle = '#2fb5c9'; c.fillRect(x - 4, y, 8, 1); c.fillStyle = 'rgba(255,255,255,.7)'; const f = (t >> 1) % 2; c.fillRect(x - 2, y - 2 + f, 2, 1); c.fillRect(x + 1, y - 2 + f, 2, 1); } // dragonflies
+      fly(3, 60, '#3b3b4a', 0.3);
+    } else if (d === 'hutan') {
+      { const x = X(0, 0.45, 0.2), y = 70 + Math.sin(t * 0.03) * 10, f = Math.sin(t * 0.2) * 6; c.fillStyle = '#26232b'; c.beginPath(); c.ellipse(x, y, 9, 4, 0, 0, 7); c.fill(); c.beginPath(); c.moveTo(x - 4, y); c.lineTo(x - 12, y - 6 - f); c.lineTo(x + 2, y - 1); c.fill(); c.fillStyle = '#f5c518'; c.fillRect(x + 8, y - 2, 6, 3); c.fillStyle = '#ff8a1e'; c.fillRect(x + 8, y - 4, 4, 2); c.fillStyle = '#ffffff'; c.fillRect(x - 12, y - 1, 4, 3); } // hornbill
+      for (let i = 0; i < 4; i++) butterfly(i);
+      for (let i = 0; i < 2; i++) { const x = X(i * 250 + 90, 0, 0.28), sw = Math.sin(t * 0.04 + i) * 0.5; c.save(); c.translate(x, 60); c.rotate(sw); c.strokeStyle = '#3f9b3a'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 70); c.stroke(); c.fillStyle = '#6b4a2b'; c.beginPath(); c.arc(0, 76, 6, 0, 7); c.fill(); c.fillRect(-7, 72, 3, 8); c.fillStyle = '#f3dcc6'; c.fillRect(-2, 75, 4, 3); c.restore(); } // swinging monkeys
+    } else if (d === 'gua') {
+      for (let i = 0; i < 5; i++) { const x = X(i * 90, 1.1 + (i % 2) * 0.4, 0.2), y = 60 + Math.sin(t * 0.09 + i * 2) * 24 + i * 12, f = (t >> 2) % 2; c.fillStyle = '#1d1726'; c.fillRect(x - 2, y - 1, 4, 3); if (f) { c.fillRect(x - 7, y - 3, 5, 2); c.fillRect(x + 2, y - 3, 5, 2); } else { c.fillRect(x - 7, y + 1, 5, 2); c.fillRect(x + 2, y + 1, 5, 2); } c.fillStyle = '#ff5d6c'; c.fillRect(x - 1, y, 1, 1); c.fillRect(x + 1, y, 1, 1); } // bats
+      for (let i = 0; i < 6; i++) { const ph = (t * 1.6 + i * 53) % 200, x = X(i * 81 + 30, 0, 0.28); c.fillStyle = 'rgba(160,230,255,.85)'; c.fillRect(x, 40 + ph, 2, 4); } // water drips
+    } else if (d === 'pantai') {
+      for (let i = 0; i < 2; i++) { const x = X(i * 260 + 50, 0.12, 0.2), y = 150 + Math.sin(t * 0.04 + i) * 1.5; c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(x, y - 20); c.lineTo(x, y - 2); c.lineTo(x + 14, y - 2); c.fill(); c.fillStyle = i ? '#e5484d' : '#ffd23f'; c.beginPath(); c.moveTo(x - 1, y - 16); c.lineTo(x - 1, y - 2); c.lineTo(x - 10, y - 2); c.fill(); c.fillStyle = '#7a4d27'; c.fillRect(x - 12, y - 1, 28, 4); } // sailboats
+      c.fillStyle = 'rgba(255,255,255,.6)'; for (let k = 0; k < 14; k++) { const x = X(k * 61, 0.25, 0.28), on = (t + k * 17) % 60 < 30; if (on) c.fillRect(x, 160 + (k % 4) * 12, 10, 1); }
+      fly(4, 70, '#ffffff', 0.4);
+    } else if (d === 'gunung') {
+      { const a = t * 0.012, x = VW * 0.6 + Math.cos(a) * VW * 0.3, y = 60 + Math.sin(a * 2) * 18; bird(x, y, 2.2, '#3b2a1e', 0); } // soaring eagle
+      for (let k = 0; k < 3; k++) { const x = X(k * 260, 0.15 + k * 0.05, 0.1), y = 120 + k * 28, g = c.createLinearGradient(x - 120, 0, x + 120, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(x - 120, y, 240, 14); } // drifting fog
+      { const x = X(180, 0, 0.12); for (let k = 0; k < 10; k++) { c.fillStyle = (k + (t >> 2)) % 3 ? 'rgba(200,235,255,.8)' : '#ffffff'; c.fillRect(x, 110 + k * 7, 4, 7); } c.fillStyle = 'rgba(255,255,255,.6)'; c.beginPath(); c.ellipse(x + 2, 182, 10 + (t % 8) / 2, 4, 0, 0, 7); c.fill(); } // waterfall
+    } else if (d === 'bandar') {
+      { const x = X(0, 0.9, 0.05), y = 40 + Math.sin(t * 0.01) * 4; c.fillStyle = '#e9edf3'; c.fillRect(x - 14, y, 28, 4); c.fillRect(x - 4, y - 6, 8, 16); c.fillRect(x - 14, y - 4, 4, 4); c.fillStyle = (t >> 4) % 2 ? '#ff5d6c' : '#7fe7ff'; c.fillRect(x + 14, y + 1, 2, 2); } // plane
+      const off = -(((cam * 0.28) % 512) + 512) % 512; for (let k = -1; k < VW / 512 + 1; k++) [309, 341, 443].forEach((tx, i) => { if ((t >> 4) % 2 === i % 2) { const x = off + k * 512 + tx; c.fillStyle = '#ff3b5c'; c.fillRect(x - 1, i === 2 ? 25 : 1, 3, 3); c.fillStyle = 'rgba(255,60,90,.3)'; c.fillRect(x - 4, (i === 2 ? 25 : 1) - 3, 9, 9); } }); // tower lights
+      for (let k = 0; k < 8; k++) { const dir = k % 2 ? 1 : -1, x = X(k * 70, 2.2 * dir, 0.4); c.fillStyle = dir > 0 ? 'rgba(255,240,170,.9)' : 'rgba(255,90,90,.9)'; c.fillRect(x, 200 + (k % 2) * 4, 8, 2); } // traffic light trails
+    } else if (d === 'awan') {
+      for (let i = 0; i < 3; i++) { const x = X(i * 190 + 60, 0.08, 0.15), y = 90 + Math.sin(t * 0.02 + i * 2) * 14; c.fillStyle = ['#ff5d6c', '#ffd23f', '#7c5cff'][i]; c.beginPath(); c.arc(x, y, 11, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(x - 6, y - 8, 3, 10); c.strokeStyle = '#7a4d27'; c.lineWidth = 1; c.beginPath(); c.moveTo(x - 6, y + 8); c.lineTo(x - 3, y + 16); c.moveTo(x + 6, y + 8); c.lineTo(x + 3, y + 16); c.stroke(); c.fillStyle = '#a87a4f'; c.fillRect(x - 4, y + 16, 8, 5); } // hot-air balloons
+      for (let k = 0; k < 10; k++) { const x = X(k * 53, 0.2, 0.2), on = (t + k * 13) % 50 < 20; if (on) { c.fillStyle = '#ffffff'; c.fillRect(x, 40 + (k % 5) * 25, 1, 5); c.fillRect(x - 2, 42 + (k % 5) * 25, 5, 1); } }
+      fly(4, 55, '#ffffff', 0.5);
+    }
+  }
   function ambient(c, VW, H, t, kind, cam) {
     if (!kind) return;
     for (let i = 0; i < 22; i++) {
@@ -831,6 +981,44 @@
   function tag(c, txt, x, y, col) { c.font = 'bold 8px "Courier New", monospace'; const wd = c.measureText(txt).width + 6; c.fillStyle = col; c.fillRect(Math.round(x - wd / 2), Math.round(y - 5), Math.round(wd), 9); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, Math.round(x), Math.round(y)); }
 
 
+
+  // ---------------- 1000-level map page + the maths question that unlocks each new level (shared) ----------------
+  function worldPage(wn, levels, rec, top, pre) {
+    const maxW = levels.length / 10, first = (wn - 1) * 10, w = WORLDS[(wn - 1) % WORLDS.length], curW = Math.floor((top - 1) / 10) + 1;
+    const btn = (to, label, dis) => `<button class="pk-ib wp" data-${pre}="wpage:${to}" ${dis ? 'disabled' : ''}>${label}</button>`;
+    const nodes = levels.slice(first, first + 10).map((l) => {
+      const r = rec[l.key], ok = l.n <= top, can = l.n === top + 1 && rec[String(top)] && rec[String(top)].done;
+      const cls = ok ? (r && r.done ? 'done' : 'cur') : can ? 'ask' : 'lock';
+      const act = ok ? `play:${l.key}` : can ? `unlock:${l.key}` : '';
+      return `<button class="pk-node wp-n ${cls} k-${l.kind}" ${act ? `data-${pre}="${act}"` : 'disabled'}><b>${ok ? (l.kind === 'boss' ? '👑' : l.n) : can ? '❓' : '🔒'}</b><small>${ok ? (r ? '★'.repeat(r.stars || 0) + '☆'.repeat(3 - (r.stars || 0)) : L('Main', 'Play')) : can ? L('Buka', 'Unlock') : l.n}</small></button>`;
+    }).join('');
+    return `<div class="pk-world wp-world" style="--s1:${w.sky[0]};--s2:${w.sky[1]};--gr:${w.grass}">
+      <div class="wp-head">${btn(Math.max(1, wn - 10), '«', wn <= 1)}${btn(wn - 1, '◀', wn <= 1)}<div class="wp-t"><b>${L('Dunia', 'World')} ${wn} <small>/ ${maxW}</small></b><span>${esc(L(w.ms, w.en))}</span></div>${btn(wn + 1, '▶', wn >= maxW)}${btn(Math.min(maxW, wn + 10), '»', wn >= maxW)}</div>
+      <div class="wp-path">${nodes}</div>
+      <div class="wp-foot"><span>🏆 ${L('Peringkat dibuka', 'Levels unlocked')}: <b>${top}</b> / ${levels.length}</span>${wn !== curW ? btn(curW, '📍 ' + L('Peringkat semasa', 'Current level')) : ''}</div></div>
+      <p class="pk-help">❓ ${L('Habiskan peringkat, kemudian jawab satu soalan matematik untuk membuka peringkat seterusnya. Salah? Kamu dapat soalan lain — tiada had!', 'Finish a level, then answer one maths question to unlock the next. Wrong? You get another question — no limit!')}</p>`;
+  }
+  // a full-screen card: one question. Right = unlock (and play). Wrong = show the working, then a fresh question.
+  function unlockQuiz(root, n, onUnlock, onClose) {
+    if (!root) return; const box = document.createElement('div'); box.className = 'pk-unlock'; root.appendChild(box);
+    let q = null, tries = 0;
+    const close = (play) => { box.remove(); onClose && onClose(play); };
+    const draw = (state, pick) => {
+      const steps = q.steps && q.steps.length ? `<ol class="pk-steps">${q.steps.map((st) => `<li>${fmt(st)}</li>`).join('')}</ol>` : '';
+      box.innerHTML = `<div class="pk-unlock-c ${state || ''}"><button class="pk-unlock-x" data-u="x">✕</button>
+        <div class="pk-unlock-lock">${state === 'ok' ? '🔓' : '🔒'}</div><h3>${state === 'ok' ? L('Peringkat', 'Level') + ' ' + n + ' ' + L('dibuka!', 'unlocked!') : L('Buka Peringkat', 'Unlock Level') + ' ' + n}</h3>
+        ${state === 'ok' ? `<p>🎉 ${L('Betul! Hebat!', 'Correct! Brilliant!')}</p><button class="pk-btn big gold" data-u="play">▶ ${L('Main sekarang', 'Play now')}</button><button class="pk-btn" data-u="x">🗺️ ${L('Peta', 'Map')}</button>`
+        : `<div class="pk-qq">${fmt(q.q)}</div><div class="pk-qb">${q.choices.map((c, i) => `<button data-u="a:${i}" class="${state === 'no' ? (i === q.ans ? 'ok' : i === pick ? 'no' : 'dim') : ''}" style="--c:${['#e5484d', '#2f80ed', '#22a35a', '#f0a020', '#7c5cff'][i % 5]}" ${state === 'no' ? 'disabled' : ''}><b>${i + 1}</b>${fmt(c)}</button>`).join('')}</div>
+          ${state === 'no' ? `<div class="pk-explain">🙂 ${L('Belum tepat. Jawapan betul:', 'Not quite. The right answer:')} <b>${fmt(q.choices[q.ans])}</b>${steps}</div><button class="pk-btn big gold" data-u="next">🔁 ${L('Soalan lain', 'Another question')}</button>` : `<small>${tries ? L('Cubaan ke-', 'Try #') + (tries + 1) + ' · ' : ''}${L('Jawab betul untuk buka', 'Answer right to unlock')}</small>`}`}</div>`;
+    };
+    const ask = () => { q = newQuestion(); draw(''); SND.notify(); };
+    box.addEventListener('click', (e) => {
+      const b = e.target.closest('[data-u]'); if (!b) return; e.stopPropagation(); const [k, v] = b.dataset.u.split(':');
+      if (k === 'x') close(false); else if (k === 'play') close(true); else if (k === 'next') { tries++; ask(); }
+      else if (k === 'a') { const i = +v; if (i === q.ans) { onUnlock && onUnlock(); SND.unlock(); draw('ok'); } else { SND.wrong(); draw('no', i); } }
+    });
+    ask();
+  }
   // idle: breathe slowly, blink now and then, twitch the tail/ears
   const idleFrame = (t) => { const k = t % 220; return k < 7 ? 11 : k > 130 && k < 150 ? 12 : (t >> 5) % 2 ? 13 : 0; };
   // ---------------- "Cara Main" coach: step-by-step hints in the first level (shared with Kancil Kilat) ----------------
@@ -860,7 +1048,7 @@
     };
   }
   // ---------------- screens ----------------
-  let ROOT = null, SCREEN = 'menu', RAF = 0, LAST = 0, ACC = 0, SHOP = { a: 'kucing' }, LOCAL = { n: 2, lv: '1-1' }, RES = null, MAPF = '';
+  let ROOT = null, SCREEN = 'menu', RAF = 0, LAST = 0, ACC = 0, SHOP = { a: 'kucing' }, LOCAL = { n: 2, lv: '1' }, RES = null, MAPF = '';
   const URLS = new Map();
   const spr = (a, k, fr = 0) => { const key = a + k + fr; if (!URLS.has(key)) URLS.set(key, animalSprite(a, k, fr).toDataURL()); return URLS.get(key); };
   const img = (a, k, fr, cls = '') => `<img class="pk-spr ${cls}" src="${spr(a, k, fr)}" alt="">`;
@@ -876,6 +1064,7 @@
     const H = { menu: vMenu, map: vMap, shop: vShop, local: vLocal, online: vOnline, game: vGame, result: vResult }[s] || vMenu;
     ROOT.innerHTML = H() + '<div class="pk-toast"></div>';
     if (s === 'game') setupGame();
+    if (s === 'result') { const gb = ROOT.querySelector('.pk-gain b'); if (gb && RES && RES.reward) countUp(gb, RES.reward); }
   }
   function vMenu() {
     const sel = SAVE.sel, parade = combos().slice(0, 6);
@@ -884,23 +1073,19 @@
       <div class="pk-parade">${parade.map((c, i) => `<span style="--d:${i * 0.12}s">${img(c.a, c.k, 1 + (i % 2))}</span>`).join('')}</div>
       <div class="pk-hero">${img(sel.a, sel.k, 0, 'big')}<div><b>${esc(L(skinOf(sel.a, sel.k)[1], skinOf(sel.a, sel.k)[2]))}</b><small>✨ ${esc(L(AN[sel.a].pms, AN[sel.a].pen))}</small></div></div>
       <div class="pk-menubtns">
-        <button class="pk-big c1" data-pk="map">▶ ${L('Pengembaraan', 'Adventure')}<small>${L('5 dunia Malaysia · bos di setiap dunia', '5 Malaysian worlds · a boss in each')}</small></button>
+        <button class="pk-big c1" data-pk="map">▶ ${L('Pengembaraan', 'Adventure')}<small>${L('1000 peringkat · 8 tema Malaysia · bos setiap 10', '1000 levels · 8 Malaysian themes · a boss every 10')} · 🏆 ${topLv()}</small></button>
         <button class="pk-big c2" data-pk="kancil">⚡ ${L('Kancil Kilat', 'Kancil Kilat')} ↗<small>${L('Permainan laju gaya lain: lereng, gelung & cincin!', 'Our other game: speed, slopes, loops & rings!')}</small></button>
         <button class="pk-big c3" data-pk="local">👥 ${L('Main Bersama', 'Play Together')}<small>${L('2–4 pemain, satu skrin (papan kekunci / gamepad)', '2–4 players, one screen (keyboard / gamepads)')}</small></button>
         <button class="pk-big c4" data-pk="online">🌐 ${L('Lumba Dalam Talian', 'Online Race')}<small>${L('Setiap orang di peranti sendiri, guna kod bilik', 'Everyone on their own device, with a room code')}</small></button>
-        <button class="pk-big c6" data-pk="play:1-1">❓ ${L('Cara Main', 'How to Play')}<small>${L('Belajar langkah demi langkah di Peringkat 1', 'Learn step by step in Level 1')}</small></button>
+        <button class="pk-big c6" data-pk="play:1">❓ ${L('Cara Main', 'How to Play')}<small>${L('Belajar langkah demi langkah di Peringkat 1', 'Learn step by step in Level 1')}</small></button>
         <button class="pk-big c5" data-pk="shop">🛒 ${L('Kedai Haiwan', 'Animal Shop')}<small>${L('Buka haiwan baharu & skin dengan syiling', 'Unlock animals & skins with coins')}</small></button>
       </div>
       <p class="pk-help">⌨️ ${L('← →: gerak · ↑ / Space: lompat · X / Shift: lari & tembak · ↓: hentak (beruang)', '← →: move · ↑ / Space: jump · X / Shift: run & shoot · ↓: pound (bear)')} · 🎮 ${L('Gamepad disokong', 'Gamepads supported')}</p>
-      <p class="pk-help">✨ ${L('Tanduk Kotak Kuasa dan jawab soalan: BETUL = dapat kuasa (🥭 besar, 🌶️ bola api, ⭐ kebal, 🪁 terbang, ❄️ ais, 🧲 magnet). SALAH = kekal sama. Pijak musuh, elak lubang, kalahkan bos dengan pijak kepalanya 3 kali!', 'Bump Power Blocks and answer: RIGHT = a power-up (🥭 big, 🌶️ fireballs, ⭐ star, 🪁 fly, ❄️ ice, 🧲 magnet). WRONG = you stay the same. Stomp enemies, avoid pits, beat each boss by stomping its head 3 times!')}</p></div>`;
+      <p class="pk-help">✨ ${L('Hantuk Kotak Kuasa untuk kuasa (🥭 besar, 🌶️ bola api, ⭐ kebal, 🪁 terbang, ❄️ ais, 🧲 magnet). Pijak musuh, elak lubang, kalahkan bos dengan pijak kepalanya 3 kali. 🔓 Habis peringkat? Jawab soalan matematik untuk buka peringkat seterusnya.', 'Bump Power Blocks for power-ups (🥭 big, 🌶️ fireballs, ⭐ star, 🪁 fly, ❄️ ice, 🧲 magnet). Stomp enemies, avoid pits, stomp the boss 3 times. 🔓 Finished a level? Answer a maths question to unlock the next one.')}</p></div>`;
   }
   function vMap() {
-    const only = MAPF;
-    return `<div class="pk-scr pk-map">${top('menu')}<h2>${only === 'speed' ? '⚡ ' + L('Kancil Kilat', 'Kancil Kilat') : '🗺️ ' + L('Peta Dunia', 'World Map')}</h2>
-      <div class="pk-worlds">${WORLDS.map((w) => `<div class="pk-world" style="--s1:${w.sky[0]};--s2:${w.sky[1]};--gr:${w.grass}"><div class="pk-wh"><b>${w.id}. ${esc(L(w.ms, w.en))}</b></div><div class="pk-nodes">${LEVELS.filter((l) => l.w === w.id && (!only || l.kind === only)).map((l) => {
-        const ok = unlocked(l.key), rec = SAVE.lv[l.key], icon = l.kind === 'speed' ? '⚡' : l.kind === 'boss' ? '👑' : l.key.split('-')[1];
-        return `<button class="pk-node ${ok ? '' : 'lock'} ${rec && rec.done ? 'done' : ''} k-${l.kind}" ${ok ? `data-pk="play:${l.key}"` : 'disabled'}><b>${ok ? icon : '🔒'}</b><small>${rec ? '★'.repeat(rec.stars) + '☆'.repeat(3 - rec.stars) : ok ? L('Main', 'Play') : ''}</small></button>`; }).join('')}</div></div>`).join('')}</div>
-      </div>`;
+    if (!MAPF) MAPF = Math.floor((topLv() - 1) / 10) + 1;
+    return `<div class="pk-scr pk-map">${top('menu')}<h2>🗺️ ${L('Peta', 'Map')}</h2>${worldPage(MAPF, LEVELS, SAVE.lv, topLv(), 'pk')}</div>`;
   }
   function vShop() {
     const an = AN[SHOP.a] || ANIMALS[0], have = owns(an.id), sel = SAVE.sel;
@@ -911,17 +1096,17 @@
       ${rows.map((r) => shelf(r.map((a) => `<button class="pk-item ${SHOP.a === a.id ? 'on' : ''}" data-pk="shopA:${a.id}">${img(a.id, (SAVE.own[a.id] || [a.skins[0][0]])[0], 0, owns(a.id) ? '' : 'dim')}<b>${esc(L(a.ms, a.en))}</b>${owns(a.id) ? `<span class="pk-own">✅</span>` : `<span class="pk-price">🪙 ${a.cost}</span>`}</button>`))).join('')}
       <div class="pk-detail"><div class="pk-dh">${img(an.id, have ? (sel.a === an.id ? sel.k : SAVE.own[an.id][0]) : an.skins[0][0], 1, 'big')}<div><h3>${esc(L(an.ms, an.en))}</h3><p>✨ ${esc(L(an.pms, an.pen))}</p>${have ? '' : `<button class="pk-btn gold" data-pk="buyA:${an.id}">🔓 ${L('Buka', 'Unlock')} · 🪙 ${an.cost}</button>`}</div></div>
       ${have ? `<h4>🎨 ${L('Skin', 'Skins')}</h4>${skins.map((r) => shelf(r.map((s) => { const o = SAVE.own[an.id].includes(s[0]), on = sel.a === an.id && sel.k === s[0]; return `<button class="pk-item ${on ? 'on' : ''}" data-pk="${o ? `useK:${an.id}:${s[0]}` : `buyK:${an.id}:${s[0]}`}">${img(an.id, s[0], 0, o ? '' : 'dim')}<b>${esc(L(s[1], s[2]))}</b>${on ? `<span class="pk-own">⭐ ${L('Dipakai', 'Using')}</span>` : o ? `<span class="pk-own">${L('Pakai', 'Use')}</span>` : `<span class="pk-price">🪙 ${s[3]}</span>`}</button>`; }))).join('')}` : ''}</div>
-      <p class="pk-help">🪙 ${L('Dapatkan syiling dengan mengutip syiling, menjawab soalan dengan betul pada cubaan pertama dan menamatkan peringkat.', 'Earn coins by collecting coins, answering right on the first try and finishing levels.')}</p></div>`;
+      <p class="pk-help">🪙 ${L('Dapatkan syiling dengan mengutip syiling dan menamatkan peringkat — peringkat lebih tinggi beri lebih banyak.', 'Earn coins by collecting coins and finishing levels — higher levels give more.')}</p></div>`;
   }
   function vLocal() {
     const cs = combos(); while (SAVE.party.length < 4) { const c = cs[SAVE.party.length % cs.length]; SAVE.party.push({ a: c.a, k: c.k }); }
-    const lvls = LEVELS.filter((l) => unlocked(l.key)); if (!lvls.find((l) => l.key === LOCAL.lv)) LOCAL.lv = lvls[0].key;
+    const lvls = LEVELS.slice(0, topLv()).reverse(); if (!lvls.find((l) => l.key === LOCAL.lv)) LOCAL.lv = lvls[0].key;
     return `<div class="pk-scr pk-local">${top('menu')}<h2>👥 ${L('Main Bersama', 'Play Together')}</h2>
       <div class="pk-np">${[2, 3, 4].map((n) => `<button class="pk-btn ${LOCAL.n === n ? 'on' : ''}" data-pk="np:${n}">${n} ${L('pemain', 'players')}</button>`).join('')}</div>
       <div class="pk-pcards">${SAVE.party.slice(0, LOCAL.n).map((c, i) => `<div class="pk-pcard" style="--c:${PCOL[i]}"><b>P${i + 1}</b>${img(c.a, c.k, 0, 'big')}<div class="pk-cyc"><button data-pk="pc:${i}:-1">◀</button><span>${esc(L(skinOf(c.a, c.k)[1], skinOf(c.a, c.k)[2]))}</span><button data-pk="pc:${i}:1">▶</button></div><small>⌨️ ${KLABEL[i]}<br>🎮 Gamepad ${i + 1}</small></div>`).join('')}</div>
       <label class="pk-lsel">${L('Peringkat', 'Level')}: <select data-pk-change="lsel">${lvls.map((l) => `<option value="${l.key}" ${l.key === LOCAL.lv ? 'selected' : ''}>${esc(levelName(l))}</option>`).join('')}</select></label>
       <button class="pk-btn big gold" data-pk="lstart">▶ ${L('Mula!', 'Start!')}</button>
-      <p class="pk-help">🤝 ${L('Semua orang boleh menjawab bulatan soalan. Yang ketinggalan akan dibawa ke hadapan. Siapa sampai bendera dahulu menang!', 'Anyone can touch the answer bubbles. Players left behind are carried forward. First to the flag wins!')}</p></div>`;
+      <p class="pk-help">🤝 ${L('Yang ketinggalan akan dibawa ke hadapan. Siapa sampai bendera dahulu menang!', 'Players left behind are carried forward. First to the flag wins!')}</p></div>`;
   }
   // ---- online race (rooms: races/{code}, players: races/{code}/p/{uid}) ----
   const ON = { code: '', room: null, ps: {}, offs: [], err: '', busy: false, sent: '' };
@@ -949,7 +1134,7 @@
   async function onCreate() {
     if (ON.busy) return; ON.busy = true; ON.err = '';
     try { const CH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let code = ''; for (let i = 0; i < 6; i++) code += CH[(Math.random() * CH.length) | 0];
-      const lv = LEVELS.filter((l) => unlocked(l.key)).pop() || LEVELS[0];
+      const lv = LEVELS[topLv() - 1] || LEVELS[0];
       await rref(code).set({ host: myId(), seats: [myId()], state: 'lobby', level: lv.key, startAt: 0, round: 0, created: Date.now() });
       ON.code = code; await pset({ ready: false, fin: 0 }); listen(code);
     } catch (e) { ON.err = /permission/i.test(e.message) ? L('Belum boleh — admin perlu Publish peraturan Firestore terkini.', 'Not yet — the admin must Publish the latest Firestore rules.') : e.message; }
@@ -988,7 +1173,7 @@
       <div class="pk-card"><h3>🔑 ${L('Sertai bilik', 'Join a room')}</h3><input class="pk-code" id="pkCode" maxlength="6" placeholder="ABC123" autocomplete="off"><button class="pk-btn" data-pk="oj" ${ON.busy ? 'disabled' : ''}>${L('Sertai', 'Join')}</button></div>
       <p class="pk-help">👻 ${L('Semasa berlumba, kawan kamu kelihatan sebagai bayang dengan nama. Soalan matematik setiap orang berbeza!', 'While racing, your friends appear as ghosts with their names. Everyone gets their own maths questions!')}</p></div>`;
     const host = r.host === myId(), ids = r.seats || [], allReady = ids.length >= 2 && ids.every((id) => (ON.ps[id] || {}).ready || id === r.host), meReady = (ON.ps[myId()] || {}).ready;
-    const lvls = LEVELS.filter((l) => unlocked(l.key) || l.key === r.level);
+    const lvls = LEVELS.slice(0, topLv()).reverse(); if (!lvls.find((l) => l.key === r.level) && LEVELS[+r.level - 1]) lvls.unshift(LEVELS[+r.level - 1]);
     return `<div class="pk-scr pk-online">${top()}<h2>🌐 ${L('Bilik', 'Room')} <span class="pk-codebig">${esc(ON.code)}</span></h2>
       ${ON.err ? `<div class="pk-err">⚠️ ${esc(ON.err)}</div>` : ''}
       <div class="pk-card"><p>${L('Kongsi kod ini. Maksimum 4 pemain.', 'Share this code. Up to 4 players.')}</p>
@@ -1012,17 +1197,17 @@
       const k = b.dataset.t, on = (e) => { e.preventDefault(); TOUCH[k] = 1; b.classList.add('on'); }, off = (e) => { e.preventDefault(); TOUCH[k] = 0; b.classList.remove('on'); };
       b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
     });
-    music(true, G.w.id); LAST = 0; ACC = 0;
+    music(true, G.lv.world, null, G.lv.kind === 'boss' ? 'pikselBoss' : 'piksel'); LAST = 0; ACC = 0;
     G.coach = null;
-    if (G.lv.key === '1-1' && G.players.length === 1 && !G.online) {
+    if (G.lv.n === 1 && G.players.length === 1 && !G.online) {
       const p = G.players[0], x0 = p.x; let runT = 0;
       G.coach = makeCoach(ROOT, [
         { icon: '🏃', ms: 'Tekan untuk bergerak ke kanan', en: 'Press to move right', kb: ['→'], touch: ['▶'], t: ['r'], done: () => p.x > x0 + 40 },
         { icon: '⤴️', ms: 'Lompat! Tahan lebih lama = lompat lebih tinggi', en: 'Jump! Hold longer = jump higher', kb: ['↑', 'Space'], touch: ['⤒'], t: ['j'], done: () => !p.on && p.vy < -1 },
         { icon: '💨', ms: 'Tahan butang ini sambil bergerak untuk lari laju', en: 'Hold this while moving to run fast', kb: ['X', 'Shift'], touch: ['✦'], t: ['a', 'r'], done: () => (runT = p.pa && Math.abs(p.vx) > 0.5 ? runT + 1 : 0) > 25 },
         { icon: '🐌', ms: 'Lompat dan pijak musuh dari atas untuk kalahkannya', en: 'Jump and stomp enemies from above to beat them', kb: ['↑'], touch: ['⤒'], t: ['j'], done: () => G.enemies.some((e) => !e.alive && e.k !== 'api') },
-        { icon: '✨', ms: 'Kotak Kuasa bercahaya: lompat & hantuk dari bawah. Jawab soalan — BETUL dapat kuasa, SALAH kekal sama', en: 'Glowing Power Block: jump & hit it from below. Answer — RIGHT gives a power-up, WRONG stays the same', kb: ['↑'], touch: ['⤒'], t: ['j'], done: () => G.stats.qAll > 0 },
-        { icon: '🏁', ms: 'Kutip 🪙 syiling (100 = 1 nyawa) dan sampai ke bendera di hujung!', en: 'Grab 🪙 coins (100 = 1 life) and reach the flag at the end!', kb: [], touch: [], t: [], done: () => true, min: 220 },
+        { icon: '✨', ms: 'Kotak Kuasa bercahaya: lompat & hantuk dari bawah untuk dapat kuasa!', en: 'Glowing Power Block: jump & hit it from below to get a power-up!', kb: ['↑'], touch: ['⤒'], t: ['j'], done: () => G.stats.qAll > 0 },
+        { icon: '🏁', ms: 'Kutip 🪙 syiling (100 = 1 nyawa) dan sampai ke bendera! Kemudian jawab soalan untuk buka peringkat 2', en: 'Grab 🪙 coins (100 = 1 life) and reach the flag! Then answer a question to unlock level 2', kb: [], touch: [], t: [], done: () => true, min: 220 },
       ]);
     }
   }
@@ -1050,23 +1235,23 @@
     music(false); const st = G.stats, multi = G.players.length > 1;
     if (G.over) { RES = { over: 1, lv: G.lv, multi }; RUN.lives = 3; show('result'); return; }
     const stars = 1 + (G.coinsTotal ? (st.coins >= G.coinsTotal * 0.5 ? 1 : 0) : 1) + (st.deaths === 0 ? 1 : 0);
-    const reward = st.coins + st.qOk * 15 + 20 + Math.floor(G.clock / 600);
+    const reward = st.coins + 20 + Math.floor(G.clock / 600) + Math.floor(G.lv.n / 10) * 2;
     SAVE.coins += reward; const rec = SAVE.lv[G.lv.key] || {}; SAVE.lv[G.lv.key] = { done: true, stars: Math.max(rec.stars || 0, stars) }; save();
     RES = { stars, reward, st, lv: G.lv, multi, order: [...G.players].sort((a, b) => (a.fin || 1e9) - (b.fin || 1e9)), online: !!G.online };
     try { CFG.onWin && CFG.onWin({ key: G.lv.key, stars, kind: G.lv.kind }); } catch (e) { /* */ }
     show('result');
   }
   function vResult() {
-    const R = RES; if (!R) return vMenu(); const i = LEVELS.findIndex((l) => l.key === R.lv.key), next = LEVELS[i + 1];
+    const R = RES; if (!R) return vMenu(); const next = LEVELS[R.lv.n];
     if (R.over) return `<div class="pk-scr pk-result"><div class="pk-card center"><h2>💫 ${L('Tamat Permainan', 'Game Over')}</h2><p>${esc(levelName(R.lv))}</p><p>${L('Jangan putus asa! Cuba lagi — kamu semakin hebat.', "Don't give up! Try again — you're getting better.")}</p><div class="pk-row"><button class="pk-btn gold" data-pk="${R.multi ? 'lstart' : 'play:' + R.lv.key}">🔁 ${L('Cuba lagi', 'Try again')}</button><button class="pk-btn" data-pk="${R.multi ? 'local' : 'map'}">🗺️ ${L('Peta', 'Map')}</button></div></div></div>`;
     const ranking = R.online ? Object.entries(ON.ps).map(([id, v]) => ({ id, ...v })).sort((a, b) => (a.fin || 1e12) - (b.fin || 1e12)) : null;
     return `<div class="pk-scr pk-result"><div class="pk-card center"><h2>🏁 ${esc(levelName(R.lv))}</h2>
       <div class="pk-stars">${[0, 1, 2].map((k) => `<span class="${k < R.stars ? 'on' : ''}" style="--d:${k * 0.25}s">★</span>`).join('')}</div>
       ${ranking ? `<div class="pk-rank">${ranking.map((v, k) => `<div>${['🥇', '🥈', '🥉', '4️⃣'][k] || ''} ${v.a ? img(v.a, v.k, 0) : ''} <b>${esc(v.name || '')}</b> <span>${v.fin ? (v.fin / 1000).toFixed(1) + ' s' : '🏃 ' + L('masih berlari…', 'still running…')}</span></div>`).join('')}</div>` : ''}
       ${R.multi ? `<div class="pk-rank">${R.order.map((p, k) => `<div>${['🥇', '🥈', '🥉', '4️⃣'][k]} ${img(p.a, p.k, 0)} <b>P${p.i + 1}</b> <span>🪙 ${p.coins}</span></div>`).join('')}</div>` : ''}
-      <div class="pk-stats"><span>🪙 ${R.st.coins}</span><span>✨ ${R.st.qOk}/${R.st.qAll} ${L('kuasa', 'powers')}</span><span>💫 ${R.st.deaths} ${L('jatuh', 'falls')}</span></div>
+      <div class="pk-stats"><span>🪙 ${R.st.coins}</span><span>✨ ${R.st.qAll} ${L('kuasa', 'powers')}</span><span>💫 ${R.st.deaths} ${L('jatuh', 'falls')}</span></div>
       <p class="pk-gain">+🪙 <b>${R.reward}</b> ${L('syiling ke kedai', 'coins for the shop')}</p>
-      <div class="pk-row">${R.online ? (ON.room && ON.room.host === myId() ? `<button class="pk-btn gold" data-pk="olobby">↩ ${L('Kembali ke bilik', 'Back to the room')}</button>` : `<small>${L('Menunggu hos…', 'Waiting for the host…')}</small>`) : `${next && unlocked(next.key) && !R.multi ? `<button class="pk-btn gold" data-pk="play:${next.key}:keep">▶ ${L('Seterusnya', 'Next')}</button>` : ''}<button class="pk-btn" data-pk="${R.multi ? 'lstart' : 'play:' + R.lv.key}">🔁 ${L('Main lagi', 'Play again')}</button><button class="pk-btn" data-pk="${R.multi ? 'local' : 'map'}">🗺️ ${L('Peta', 'Map')}</button>`}</div></div></div>`;
+      <div class="pk-row">${R.online ? (ON.room && ON.room.host === myId() ? `<button class="pk-btn gold" data-pk="olobby">↩ ${L('Kembali ke bilik', 'Back to the room')}</button>` : `<small>${L('Menunggu hos…', 'Waiting for the host…')}</small>`) : `${next && unlocked(next.key) && !R.multi ? `<button class="pk-btn gold" data-pk="play:${next.key}:keep">▶ ${L('Seterusnya', 'Next')}</button>` : next && next.n === topLv() + 1 && !R.multi ? `<button class="pk-btn gold" data-pk="unlock:${next.key}">🔓 ${L('Buka Peringkat', 'Unlock Level')} ${next.n}</button>` : ''}<button class="pk-btn" data-pk="${R.multi ? 'lstart' : 'play:' + R.lv.key}">🔁 ${L('Main lagi', 'Play again')}</button><button class="pk-btn" data-pk="${R.multi ? 'local' : 'map'}">🗺️ ${L('Peta', 'Map')}</button>`}</div></div></div>`;
   }
 
   // ---------------- actions ----------------
@@ -1076,9 +1261,11 @@
     const b = e.target.closest('[data-pk]'); if (!b || !ROOT.contains(b)) return; ac();
     const [a, x, y] = b.dataset.pk.split(':');
     if (a === 'exit') { destroy(); location.hash = CFG.back || '#/'; return; }
-    if (a === 'music') { SAVE.music = !SAVE.music; save(); music(SCREEN === 'game' && SAVE.music, G && G.w.id); b.textContent = SAVE.music ? '🎵' : '🔇'; return; }
+    if (a === 'music') { SAVE.music = !SAVE.music; save(); music(SCREEN === 'game' && SAVE.music, G && G.lv.world, null, G && G.lv.kind === 'boss' ? 'pikselBoss' : 'piksel'); b.textContent = SAVE.music ? '🎵' : '🔇'; return; }
     if (a === 'menu') { show('menu'); return; }
-    if (a === 'map') { MAPF = ''; show('map'); return; }
+    if (a === 'map') { MAPF = 0; show('map'); return; }
+    if (a === 'wpage') { MAPF = clamp(+x, 1, NLV / 10); show('map'); return; }
+    if (a === 'unlock') { const n = +x; unlockQuiz(ROOT, n, () => { SAVE.top = Math.max(topLv(), n); save(); }, (play) => { if (play) startSolo(String(n), false); else show(SCREEN); }); return; }
     if (a === 'shop' || a === 'local' || a === 'online') { show(a); return; }
     if (a === 'play') { startSolo(x, y === 'keep'); return; }
     if (a === 'shopA') { SHOP.a = x; show('shop'); return; }
@@ -1230,6 +1417,22 @@ html.pk-open,html.pk-open body{overflow:hidden}
 .pk-qb button.ok{outline:4px solid #fff;animation:pkPop .3s}.pk-qb button.no{opacity:.5;text-decoration:line-through}.pk-qb button.dim{opacity:.35}
 .pk-chip.life{border-color:#ffd23f;padding:1px 10px}
 .pk-touch button.a{background:rgba(255,93,108,.6)}
+.wp-world{padding:12px}.wp-head{display:flex;align-items:center;gap:6px}.wp-head .wp{background:rgba(29,23,38,.35);flex:none}.wp-head .wp:disabled{opacity:.35}
+.wp-t{flex:1;text-align:center;line-height:1.1}.wp-t b{display:block;font-size:22px;font-family:"Courier New",monospace;text-shadow:0 2px 0 rgba(255,255,255,.6)}.wp-t small{font-size:13px;opacity:.7}.wp-t span{font-weight:800;opacity:.85}
+.wp-path{display:grid;grid-template-columns:repeat(5,1fr);gap:14px 8px;margin:14px 0 6px;justify-items:center}
+.wp-path .wp-n:nth-child(n+6){grid-row:2}.wp-path .wp-n:nth-child(6){grid-column:5}.wp-path .wp-n:nth-child(7){grid-column:4}.wp-path .wp-n:nth-child(8){grid-column:3}.wp-path .wp-n:nth-child(9){grid-column:2}.wp-path .wp-n:nth-child(10){grid-column:1}
+.wp-n.cur{background:#7fe7ff;animation:pkHop .6s ease-in-out infinite alternate}.wp-n.ask{background:#ff9fd6;animation:pkHop .6s ease-in-out infinite alternate}.wp-n b{font-size:22px}
+.wp-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-weight:800}.wp-foot .wp{width:auto;padding:0 12px;font-size:14px;background:rgba(29,23,38,.45)}
+.pk-unlock{position:fixed;inset:0;z-index:5;background:rgba(10,6,25,.72);display:grid;place-items:center;padding:14px;animation:pkFade .2s}
+@keyframes pkFade{from{opacity:0}}
+.pk-unlock-c{position:relative;width:min(640px,100%);max-height:94vh;overflow:auto;background:linear-gradient(#2a1f55,#1b1530);border:4px solid #ffd23f;border-radius:22px;padding:16px 18px 18px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6);animation:pkPop .35s cubic-bezier(.2,1.5,.4,1)}
+.pk-unlock-c.ok{border-color:#43b649}.pk-unlock-c h3{margin:2px 0 8px;font-family:"Courier New",monospace;font-size:24px}
+.pk-unlock-lock{font-size:46px;line-height:1}.pk-unlock-c.ok .pk-unlock-lock{animation:pkPop .5s}
+.pk-unlock-x{position:absolute;top:8px;right:8px;border:0;background:rgba(255,255,255,.15);color:#fff;border-radius:10px;width:36px;height:36px;font-size:16px;cursor:pointer}
+.pk-unlock .pk-qq{font-size:clamp(17px,3vw,24px);font-weight:900;margin:6px 0}.pk-unlock .pk-qq svg,.pk-unlock .pk-qq img{width:min(100%,380px);height:auto;max-height:210px;background:#fff;border-radius:10px}
+.pk-unlock .pk-qb{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}.pk-unlock small{display:block;opacity:.75;margin-top:8px}
+.pk-explain{background:rgba(255,255,255,.1);border-radius:14px;padding:10px 12px;margin:12px 0;text-align:left}.pk-steps{margin:8px 0 0;padding-left:22px}.pk-steps li{margin:3px 0}
+
 .c6{background:linear-gradient(135deg,#ff5d8f,#c13584)}
 .pk-coach{position:absolute;left:50%;top:8px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;width:min(94%,560px);background:rgba(255,255,255,.96);color:#2b2140;border-radius:16px;padding:8px 10px 8px 12px;box-shadow:0 6px 0 rgba(0,0,0,.25),0 12px 30px rgba(0,0,0,.35);border:3px solid #ffd23f;z-index:1;transition:opacity .2s}
 .pk-coach.in{animation:pkCoach .45s cubic-bezier(.2,1.5,.4,1)}@keyframes pkCoach{from{transform:translate(-50%,-30px);opacity:0}}
@@ -1268,7 +1471,7 @@ html.pk-open,html.pk-open body{overflow:hidden}
   }
 
   // shared with ⚡ Kancil Kilat (same animals, skins, coins, sounds and painted worlds)
-  window.PIXCORE = { makeCoach, idleFrame, animalSprite, enemySprite, itemSprite, bossSprite, backgrounds, skyFX, shafts, ambient, liquid, WORLDS, ANIMALS, AN, skinOf, SND, beep, music, newQuestion, fmt: (h) => fmt(h), css, shade, rng, hash, clamp, esc, painter, grid, toCanvas,
+  window.PIXCORE = { bgLife, makeCoach, idleFrame, voice, countUp, worldPage, unlockQuiz, lvInfo, NLV, migrateTop, animalSprite, enemySprite, itemSprite, bossSprite, backgrounds, skyFX, shafts, ambient, liquid, WORLDS, ANIMALS, AN, skinOf, SND, beep, music, newQuestion, fmt: (h) => fmt(h), css, shade, rng, hash, clamp, esc, painter, grid, toCanvas,
     useCfg: (c) => { CFG = Object.assign({}, CFG, c || {}); load(); return SAVE; }, save: () => save(), get SAVE() { return SAVE; } };
   window.PIKSEL = { view, mount, destroy, ANIMALS, WORLDS, LEVELS,
     _t: { buildLevel, animalSprite, enemySprite, bossSprite, itemSprite, answer: (i) => answer(i), givePower: (p, k) => givePower(p, k), RUN, newGame: (lv, r, o) => { load(); return newGame(lv, r, o); }, step: () => step(), render: () => render(), menQ, get G() { return G; }, set G(v) { G = v; }, KEYS, cfg: (c) => { CFG = Object.assign({}, CFG, c); load(); } } };

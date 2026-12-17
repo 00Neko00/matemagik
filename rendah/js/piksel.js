@@ -76,7 +76,9 @@
     const an = AN[aid] || ANIMALS[0], sk = skinOf(aid, kid), [, , , , main, light, dark, decoS] = sk, deco = (decoS || '').split(',');
     const has = (d) => deco.some((x) => x.split(':')[0] === d), arg = (d) => { const x = deco.find((y) => y.split(':')[0] === d); return x && x.split(':')[1]; };
     const G = grid(18, 18), { set, ell, rect } = painter(G), s = an.shape;
-    const bob = fr === 2 ? -1 : 0, air = fr === 3 || fr === 4;
+    // fr 5..10 = a 6-step run cycle with four jointed legs (fr 1/2 kept for older callers)
+    const cyc = fr >= 5 ? (fr - 5) / 6 : -1;
+    const bob = cyc >= 0 ? [-1, -2, -2, -1, -2, -2][fr - 5] : fr === 2 ? -1 : 0, air = fr === 3 || fr === 4;
     const leg = shade(main, -0.22), pink = '#ff8fb1', eye = '#1d1726';
     const points = has('points'), tail = points ? dark : main;
     // body + head geometry
@@ -84,7 +86,24 @@
     if (s === 'kancil') { hx = 12; hy = 5.8 + bob; bx = 8; by = 10.8 + bob; }
     if (s === 'bird') { hx = 11; hy = 6 + bob; bx = 8.5; by = 11 + bob; }
     // legs
-    if (s === 'kancil') {
+    const seg = (x0, y0, x1, y1, c, w) => { const n = Math.max(2, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 2)); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; set(x, y, c); if (w > 1) set(x + 0.5, y, c); } };
+    if (cyc >= 0 && s !== 'bird') {
+      // hips, leg reach and lift per body type; gallop: back pair, then front pair half a stride later
+      const K = s === 'kancil' ? { hy: 12.2, bx: [5, 11], reach: 3, lift: 2.4, w: 1, knee: 1 } : s === 'bear' ? { hy: 13.4, bx: [5, 11], reach: 2.4, lift: 1.8, w: 2, knee: 0.6 } : { hy: 13.2, bx: [4.5, 11.5], reach: 2.8, lift: 2, w: 2, knee: 0.7 };
+      const ground = 16.6, legs = [[0, 0.12, 1], [1, 0.62, 1], [0, 0, 0], [1, 0.5, 0]]; // [front?, phase offset, far side?]
+      const paw = shade(leg, -0.3);
+      legs.forEach(([front, off, far]) => {
+        const a = 2 * Math.PI * (cyc + off), hx0 = K.bx[front] + (far ? 0.6 : 0), hy0 = K.hy + bob;
+        const fx = hx0 + Math.sin(a) * K.reach, fy = ground - Math.max(0, Math.cos(a)) * K.lift;
+        const mx = (hx0 + fx) / 2 + (front ? K.knee : -K.knee) * (1 + Math.max(0, Math.cos(a))), my = (hy0 + fy) / 2;
+        const col = points ? dark : far ? shade(leg, -0.2) : leg;
+        seg(hx0, hy0, mx, my, col, K.w); seg(mx, my, fx, fy, col, s === 'kancil' ? 1 : K.w);
+        set(fx, fy, paw); if (K.w > 1) set(fx + (front ? 1 : -0.5), fy, paw);
+      });
+    } else if (cyc >= 0 && s === 'bird') {
+      [0, 0.5].forEach((off, i) => { const a = 2 * Math.PI * (cyc + off), hx0 = 8.5, hy0 = 13.5 + bob, fx = hx0 + Math.sin(a) * 2.4, fy = 16.4 - Math.max(0, Math.cos(a)) * 1.6, c = i ? '#c9821a' : '#f0a020';
+        seg(hx0, hy0, hx0 + Math.sin(a) * 1.2 + 0.6, (hy0 + fy) / 2, c, 1); seg(hx0 + Math.sin(a) * 1.2 + 0.6, (hy0 + fy) / 2, fx, fy, c, 1); set(fx + 1, fy, c); set(fx - 1, fy, c); });
+    } else if (s === 'kancil') {
       const L1 = fr === 1 ? [4, 12] : fr === 2 ? [6, 10] : air ? [4, 12] : [5, 11];
       L1.forEach((lx, i) => { rect(lx, 13 + bob, 1, air ? 3 : 4, leg); rect(lx + 1, 13 + bob, 1, air ? 3 : 4, i ? leg : shade(leg, -0.15)); });
     } else if (s === 'bird') {
@@ -94,7 +113,7 @@
       pos.forEach((lx) => rect(lx, 14 + (air ? -1 : 0), 2, air ? 2 : 3, points ? dark : leg));
     }
     // tail
-    if (s === 'cat' || s === 'tiger') { const tt = fr === 1 ? [[3, 12], [2, 11], [2, 10], [2, 9], [3, 8]] : [[3, 12], [2, 11], [1, 10], [1, 9], [2, 8]]; tt.forEach(([x, y], i) => set(x, y + bob, s === 'tiger' && i % 2 ? dark : tail)); }
+    if (s === 'cat' || s === 'tiger') { const tt = fr === 1 || (cyc >= 0 && fr % 2) ? [[3, 12], [2, 11], [2, 10], [2, 9], [3, 8]] : [[3, 12], [2, 11], [1, 10], [1, 9], [2, 8]]; tt.forEach(([x, y], i) => set(x, y + bob, s === 'tiger' && i % 2 ? dark : tail)); }
     if (s === 'rabbit') ell(3.6, 12 + bob, 1.5, 1.5, light);
     if (s === 'bear') set(3.5, 11.5 + bob, main);
     if (s === 'kancil') { set(3, 9 + bob, light); set(3, 10 + bob, main); }
@@ -777,7 +796,7 @@
     G.players.forEach((p) => {
       if (p.gone) return;
       if (p.inv > 0 && (t >> 2) % 2 && !p.fin && !p.dead) return;
-      const fr = p.dead ? 3 : p.pound || p.glide || p.flying ? 4 : !p.on ? 3 : Math.abs(p.vx) > 0.3 ? 1 + ((t >> (Math.abs(p.vx) > 3 ? 2 : 3)) % 2) : 0;
+      const fr = p.dead ? 3 : p.pound || p.glide || p.flying ? 4 : !p.on ? 3 : Math.abs(p.vx) > 0.3 ? 5 + ((t >> (Math.abs(p.vx) > 2.4 ? 1 : 2)) % 6) : 0;
       const img = powSprite(p, fr === 4 ? 3 : fr, t), sc = p.big ? 2 : 1;
       if (p.star > 0) { c.fillStyle = `hsla(${(t * 12) % 360},100%,65%,.5)`; c.beginPath(); c.arc(p.x + p.w / 2, p.y + p.h / 2, 10 * sc + 4, 0, 7); c.fill(); }
       c.save(); c.translate(Math.round(p.x + p.w / 2), Math.round(p.y + p.h));

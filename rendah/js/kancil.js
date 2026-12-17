@@ -420,7 +420,7 @@
       c.save(); c.beginPath(); c.arc(0, 0, 12, 0, 7); c.clip(); c.drawImage(X().animalSprite(p.a, p.k, 3), -16, -17, 32, 32); c.restore();
       c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 11, 0, 1.2); c.stroke(); c.beginPath(); c.arc(0, 0, 11, PI, PI + 1.2); c.stroke();
     } else {
-      const sp = Math.abs(p.on ? p.gs : p.vx), fr = !p.on ? 3 : p.skid ? 0 : sp > 0.3 ? 1 + ((t >> (sp > 5 ? 1 : sp > 2.5 ? 2 : 3)) % 2) : 0;
+      const sp = Math.abs(p.on ? p.gs : p.vx), fr = !p.on ? 3 : p.skid ? 0 : sp > 0.3 ? 5 + (Math.floor(t / (sp > 5 ? 1.5 : sp > 2.5 ? 2.5 : 4)) % 6) : 0;
       if (p.on && !p.plat && Math.abs(q.ang || 0) > 0.15) c.rotate(q.ang);
       if (p.loop) c.rotate(q.ang);
       c.scale(q.face < 0 ? -1 : 1, 1); if (p.skid) c.rotate(-0.25);
@@ -452,6 +452,7 @@
   const spr = new Map();
   const sprURL = (a, k, fr = 0) => { const key = a + k + fr; if (!spr.has(key)) spr.set(key, X().animalSprite(a, k, fr).toDataURL()); return spr.get(key); };
   const img = (a, k, fr = 0, cls = '') => `<img class="pk-spr ${cls}" src="${sprURL(a, k, fr)}" alt="">`;
+  const strip = (a, k) => { const key = 'strip' + a + k; if (!spr.has(key)) { const cv = document.createElement('canvas'), f0 = X().animalSprite(a, k, 5); cv.width = f0.width * 6; cv.height = f0.height; const c = cv.getContext('2d'); for (let i = 0; i < 6; i++) c.drawImage(X().animalSprite(a, k, 5 + i), i * f0.width, 0); spr.set(key, cv.toDataURL()); } return spr.get(key); };
   const fmtT = (f) => { const s = Math.floor(f / 60); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   function chars() { const out = [], an = X().ANIMALS; an.forEach((a) => { const own = (SAVE.own[a.id] || []).slice(); if (a.id === 'kancil' && !own.includes('coklat')) own.unshift('coklat'); own.forEach((k) => out.push({ a: a.id, k })); }); return out; }
   const top = (back) => `<div class="pk-top">${back ? `<button class="pk-ib" data-kk="${back}">◀</button>` : `<button class="pk-ib" data-kk="exit" title="${L('Keluar', 'Exit')}">✕</button>`}<span class="pk-coins">🪙 <b>${SAVE.coins}</b></span><button class="pk-ib" data-kk="music">${SAVE.music ? '🎵' : '🔇'}</button></div>`;
@@ -464,7 +465,7 @@
     const cs = chars(), sel = SAVE.ksel, an = X().AN[sel.a], sk = X().skinOf(sel.a, sel.k), pwTxt = { speed: L('Lompat ✦ lagi di udara: pecut ke depan!', 'Jump again in the air: dash forward!'), double: L('Lompat dua kali', 'Double jump'), high: L('Lompat lebih tinggi', 'Extra jump'), pound: L('Lompat lagi: hentak ke bawah!', 'Jump again: slam down!'), dash: L('Lompat lagi: terkam ke depan', 'Jump again: pounce forward'), glide: L('Tahan lompat: melayang', 'Hold jump: glide') }[an.pw];
     return `<div class="pk-scr pk-menu kk-menu">${top()}
       <h1 class="pk-title kk-title"><span>⚡ ${L('SANG', 'SANG')}</span><b>KANCIL KILAT</b></h1>
-      <div class="kk-runway"><div class="kk-run">${img(sel.a, sel.k, 1, 'big a')}${img(sel.a, sel.k, 2, 'big b')}</div><div class="kk-lines"></div></div>
+      <div class="kk-runway"><div class="kk-run" style="background-image:url(${strip(sel.a, sel.k)})"></div><div class="kk-lines"></div></div>
       <div class="pk-hero"><div><b>${esc(L(sk[1], sk[2]))}</b><small>${esc(L(an.ms, an.en))} · ${pwTxt}</small></div></div>
       <div class="kk-chars">${cs.map((o) => `<button class="kk-ch ${o.a === sel.a && o.k === sel.k ? 'on' : ''}" data-kk="ch:${o.a}:${o.k}" title="${esc(L(X().skinOf(o.a, o.k)[1], X().skinOf(o.a, o.k)[2]))}">${img(o.a, o.k, 0)}</button>`).join('')}</div>
       <div class="pk-menubtns"><button class="pk-big c4" data-kk="map">▶ ${L('Mula Berlari', 'Start Running')}<small>${L('5 zon Malaysia · 2 babak + bos setiap zon', '5 Malaysian zones · 2 acts + a boss each')}</small></button>
@@ -567,9 +568,8 @@
 .kk-root{background:radial-gradient(ellipse at top,#0f4c81,#0b1e3f 65%)}
 .kk-title span{color:#ffd23f}.kk-title b{color:#7fe7ff;text-shadow:4px 4px 0 #2f6fd6,8px 8px 0 #0b1e3f;font-style:italic}
 .kk-runway{position:relative;height:120px;overflow:hidden;margin:4px auto;max-width:520px;border-radius:18px;background:linear-gradient(#7fd3ff,#e0f4ff 70%,#5cc04e 70%,#5cc04e 78%,#a86a3c 78%)}
-.kk-run{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:108px;height:108px;animation:kkBob .18s steps(2) infinite alternate}
-.kk-run .pk-spr{position:absolute;left:0;top:0}.kk-run .b{animation:kkFlip .24s steps(1) infinite}
-@keyframes kkFlip{50%{opacity:0}}@keyframes kkBob{to{transform:translate(-50%,-4px)}}
+.kk-run{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:108px;height:108px;background-size:600% 100%;background-repeat:no-repeat;image-rendering:pixelated;image-rendering:crisp-edges;animation:kkCyc .42s steps(6) infinite}
+@keyframes kkCyc{from{background-position:0 0}to{background-position:120% 0}}
 .kk-lines{position:absolute;inset:0;background:repeating-linear-gradient(90deg,transparent 0 60px,rgba(255,255,255,.55) 60px 100px,transparent 100px 180px);background-size:180px 6px;background-repeat:repeat-x;background-position:0 64px;animation:kkLines .4s linear infinite}
 @keyframes kkLines{to{background-position:-180px 64px}}
 .kk-chars{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:6px 0 14px}
@@ -580,7 +580,7 @@
 .kk-tally div:nth-child(2){animation-delay:.15s}.kk-tally div:nth-child(3){animation-delay:.3s}.kk-tally div:nth-child(4){animation-delay:.45s}
 .kk-tally b{font-family:"Courier New",monospace;font-size:18px}.kk-tally em{font-style:normal;color:#ffd23f;font-weight:900;text-align:right}
 @keyframes kkIn{from{opacity:0;transform:translateX(-20px)}}
-@media (prefers-reduced-motion:reduce){.kk-run,.kk-lines,.kk-run .b{animation:none}}`;
+@media (prefers-reduced-motion:reduce){.kk-run,.kk-lines{animation:none}}`;
     document.head.appendChild(s);
   }
   let bound = false;

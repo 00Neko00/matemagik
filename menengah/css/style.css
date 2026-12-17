@@ -1239,3 +1239,13 @@ html.lite .fx,html.lite .fx *,html.lite .fx *::before{animation:none!important}
 .avgrid.season button{background:rgba(255,255,255,.75)}
 .avgrid.season button.lock{font-size:22px;padding-bottom:12px;opacity:.6}
 .avgrid.season button.lock small{position:absolute;left:0;right:0;bottom:2px;text-align:center;font-size:10px;font-weight:800}
+/* 🐾 Geng Haiwan Piksel banner */
+.pk-banner-m{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;align-items:center;text-decoration:none;color:#fff;margin:6px 0 16px;padding:14px 18px;border-radius:20px;background:linear-gradient(135deg,#3b2a7a,#7c5cff 55%,#ff7a2e);box-shadow:0 14px 30px -12px rgba(124,92,255,.7),inset 0 -6px 0 rgba(0,0,0,.18)}
+.pk-banner-m>span{grid-row:span 2;font-size:40px;animation:pkBan .5s steps(2) infinite alternate}
+.pk-banner-m b{font-size:20px;font-family:"Courier New",monospace;letter-spacing:1px;text-shadow:2px 2px 0 rgba(0,0,0,.35)}
+.pk-banner-m em{font-style:normal;font-size:11px;background:#ffd23f;color:#4a3000;border-radius:999px;padding:2px 8px;margin-left:6px;vertical-align:middle;text-shadow:none;font-family:inherit}
+.pk-banner-m small{opacity:.95;font-size:13px}
+.pk-banner-m:hover{filter:brightness(1.06)}
+@keyframes pkBan{to{transform:translateY(-4px)}}
+@media (prefers-reduced-motion:reduce){.pk-banner-m>span{animation:none}}
+.pk-banner-m.kk-banner-m{background:linear-gradient(135deg,#0b3d91,#2f80ed 50%,#00c2d1);box-shadow:0 14px 30px -12px rgba(47,128,237,.7),inset 0 -6px 0 rgba(0,0,0,.18)}

@@ -108,6 +108,36 @@ service cloud.firestore {
       }
     }
 
+    // ---------- 🐾 Geng Haiwan Piksel: online race rooms (2–4 logged-in players, each on their own device) ----------
+    match /races/{code} {
+      function race() { return get(/databases/$(db)/documents/races/$(code)).data; }
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && code.matches('^[A-Z0-9]{6}$')
+        && request.resource.data.host == me() && request.resource.data.seats == [me()]
+        && request.resource.data.state == 'lobby';
+      allow update: if signedIn() && (
+          // the host runs the room (level, start, back to lobby, remove a player) and stays host
+          (resource.data.host == me() && request.resource.data.host == me() && request.resource.data.seats.size() <= 4)
+          // a player takes a free seat in the lobby (only their own seat)
+          || (resource.data.state == 'lobby' && !(me() in resource.data.seats)
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seats'])
+            && request.resource.data.seats.size() == resource.data.seats.size() + 1
+            && request.resource.data.seats.hasAll(resource.data.seats) && me() in request.resource.data.seats
+            && request.resource.data.seats.size() <= 4)
+          // a player leaves (only removes their own seat)
+          || (me() in resource.data.seats && resource.data.host != me()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['seats'])
+            && !(me() in request.resource.data.seats) && request.resource.data.seats.size() == resource.data.seats.size() - 1
+            && resource.data.seats.hasAll(request.resource.data.seats)));
+      allow delete: if signedIn() && resource.data.host == me();
+      match /p/{uid} {
+        allow read: if signedIn() && me() in race().seats;
+        allow create, update: if signedIn() && me() == uid && me() in race().seats;
+        allow delete: if signedIn() && (me() == uid || race().host == me());
+      }
+    }
+
     match /meta/pilot {
       allow get: if true;
       allow create: if isAdmin() || (signedIn() && request.resource.data.count == 1 && request.resource.data.max == 10

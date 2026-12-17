@@ -1248,3 +1248,4 @@ html.lite .fx,html.lite .fx *,html.lite .fx *::before{animation:none!important}
 .pk-banner-m:hover{filter:brightness(1.06)}
 @keyframes pkBan{to{transform:translateY(-4px)}}
 @media (prefers-reduced-motion:reduce){.pk-banner-m>span{animation:none}}
+.pk-banner-m.kk-banner-m{background:linear-gradient(135deg,#0b3d91,#2f80ed 50%,#00c2d1);box-shadow:0 14px 30px -12px rgba(47,128,237,.7),inset 0 -6px 0 rgba(0,0,0,.18)}

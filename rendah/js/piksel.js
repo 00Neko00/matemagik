@@ -1,8 +1,9 @@
-/* MateMagik — 🐾 Geng Haiwan Piksel: a 2D pixel platformer (adventure + "Kancil Kilat" speed levels) with maths built in.
+/* MateMagik — 🐾 Geng Haiwan Piksel: a 2D pixel platformer in the classic stomp-and-power-up style, with maths built in.
    All art is drawn in code (no image files), every character is our own.
    - 6 animals, each with its own power, and 7 skins each; unlocked with coins earned in the game.
-   - 5 Malaysian worlds (Kampung, Hutan Hujan, Gua Batu Kapur, Pantai, Bandar), each: 2 levels, a speed level and a boss.
-   - Maths: "?" blocks, number gates, answer rings and the boss are beaten by touching the bubble with the right answer.
+   - 5 Malaysian worlds (Kampung, Hutan Hujan, Gua Batu Kapur, Pantai, Bandar), each: 3 levels and a boss (stomp it 3 times).
+   - Maths only in the ✨ power blocks: right answer = power-up, wrong = you stay the same. Lives, timer, shells, flagpole.
+   - The sister speed game ⚡ Kancil Kilat lives in kancil.js and reuses the art/sounds/save through window.PIXCORE.
    - 1 player, 2–4 players on one screen (keyboard / gamepads), or an online race by room code (each on their own device).
    Used by Tahun 1–6 (questions from the curriculum) and Menengah (built-in Form 1–5 generator). */
 (function () {
@@ -428,19 +429,19 @@
     cp: () => [659, 880].forEach((f, i) => beep(f, f, 0.1, 'triangle', 0.06, i * 0.08)),
   };
   // background loop: bass + melody, a different key per world
-  function music(on, wid = 1) {
+  function music(on, wid = 1, gate, ms = 170) {
     if (MUS) { clearInterval(MUS.t); MUS = null; }
     if (!on || !SAVE.music) return; const a = ac(); if (!a) return;
     const root = [60, 57, 55, 62, 59][(wid - 1) % 5], scale = [0, 2, 4, 7, 9, 12, 14, 16];
     const mel = [0, 2, 4, 2, 5, 4, 2, 0, 3, 4, 5, 7, 5, 4, 2, 1], bass = [0, 0, 5, 5, 3, 3, 4, 4];
     const hz = (n) => 440 * Math.pow(2, (n - 69) / 12); let step = 0;
-    MUS = { t: setInterval(() => {
-      if (!G || G.paused || document.hidden) return;
+    MUS = { gate, t: setInterval(() => {
+      if (!(MUS.gate ? MUS.gate() : G && !G.paused) || document.hidden) return;
       const m = mel[step % 16], b = bass[(step >> 1) % 8];
       if (step % 2 === 0) beep(hz(root - 12 + scale[b]), hz(root - 12 + scale[b]), 0.18, 'triangle', 0.05);
       if (m >= 0 && (step % 4 !== 3)) beep(hz(root + scale[m]), hz(root + scale[m]), 0.12, 'square', 0.018);
       step++;
-    }, 170) };
+    }, ms) };
   }
 
   // ---------------- game state ----------------
@@ -1186,6 +1187,9 @@ html.pk-open,html.pk-open body{overflow:hidden}
     document.head.appendChild(s);
   }
 
+  // shared with ⚡ Kancil Kilat (same animals, skins, coins, sounds and painted worlds)
+  window.PIXCORE = { animalSprite, enemySprite, itemSprite, bossSprite, backgrounds, skyFX, shafts, ambient, liquid, WORLDS, ANIMALS, AN, skinOf, SND, beep, music, newQuestion, fmt: (h) => fmt(h), css, shade, rng, hash, clamp, esc, painter, grid, toCanvas,
+    useCfg: (c) => { CFG = Object.assign({}, CFG, c || {}); load(); return SAVE; }, save: () => save(), get SAVE() { return SAVE; } };
   window.PIKSEL = { view, mount, destroy, ANIMALS, WORLDS, LEVELS,
     _t: { buildLevel, animalSprite, enemySprite, bossSprite, itemSprite, answer: (i) => answer(i), givePower: (p, k) => givePower(p, k), RUN, newGame: (lv, r, o) => { load(); return newGame(lv, r, o); }, step: () => step(), render: () => render(), menQ, get G() { return G; }, set G(v) { G = v; }, KEYS, cfg: (c) => { CFG = Object.assign({}, CFG, c); load(); } } };
 })();

@@ -77,8 +77,10 @@
     const has = (d) => deco.some((x) => x.split(':')[0] === d), arg = (d) => { const x = deco.find((y) => y.split(':')[0] === d); return x && x.split(':')[1]; };
     const G = grid(18, 18), { set, ell, rect } = painter(G), s = an.shape;
     // fr 5..10 = a 6-step run cycle with four jointed legs (fr 1/2 kept for older callers)
-    const cyc = fr >= 5 ? (fr - 5) / 6 : -1;
-    const bob = cyc >= 0 ? [-1, -2, -2, -1, -2, -2][fr - 5] : fr === 2 ? -1 : 0, air = fr === 3 || fr === 4;
+    const cyc = fr >= 5 && fr <= 10 ? (fr - 5) / 6 : -1;
+    const bob = cyc >= 0 ? [0, -1, -1, 0, -1, -1][fr - 5] : fr === 2 || fr === 13 ? -1 : 0, air = fr === 3 || fr === 4;
+    // idle extras: 11 blink, 12 tail/ear twitch, 13 breathe in
+    const blink = fr === 11, twitch = fr === 12;
     const leg = shade(main, -0.22), pink = '#ff8fb1', eye = '#1d1726';
     const points = has('points'), tail = points ? dark : main;
     // body + head geometry
@@ -89,15 +91,16 @@
     const seg = (x0, y0, x1, y1, c, w) => { const n = Math.max(2, Math.ceil(Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)) * 2)); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, y = y0 + (y1 - y0) * i / n; set(x, y, c); if (w > 1) set(x + 0.5, y, c); } };
     if (cyc >= 0 && s !== 'bird') {
       // hips, leg reach and lift per body type; gallop: back pair, then front pair half a stride later
-      const K = s === 'kancil' ? { hy: 12.2, bx: [5, 11], reach: 3, lift: 2.4, w: 1, knee: 1 } : s === 'bear' ? { hy: 13.4, bx: [5, 11], reach: 2.4, lift: 1.8, w: 2, knee: 0.6 } : { hy: 13.2, bx: [4.5, 11.5], reach: 2.8, lift: 2, w: 2, knee: 0.7 };
-      const ground = 16.6, legs = [[0, 0.12, 1], [1, 0.62, 1], [0, 0, 0], [1, 0.5, 0]]; // [front?, phase offset, far side?]
+      // short, quick little steps (cute chibi style)
+      const K = s === 'kancil' ? { hy: 13, bx: [5.5, 10.5], reach: 1.9, lift: 1.5, w: 2, knee: 0.4 } : s === 'bear' ? { hy: 14, bx: [5.5, 10.5], reach: 1.6, lift: 1.2, w: 2, knee: 0.3 } : { hy: 14, bx: [5, 11], reach: 1.8, lift: 1.3, w: 2, knee: 0.35 };
+      const ground = 16.4, legs = [[0, 0.12, 1], [1, 0.62, 1], [0, 0, 0], [1, 0.5, 0]]; // [front?, phase offset, far side?]
       const paw = shade(leg, -0.3);
       legs.forEach(([front, off, far]) => {
         const a = 2 * Math.PI * (cyc + off), hx0 = K.bx[front] + (far ? 0.6 : 0), hy0 = K.hy + bob;
         const fx = hx0 + Math.sin(a) * K.reach, fy = ground - Math.max(0, Math.cos(a)) * K.lift;
         const mx = (hx0 + fx) / 2 + (front ? K.knee : -K.knee) * (1 + Math.max(0, Math.cos(a))), my = (hy0 + fy) / 2;
         const col = points ? dark : far ? shade(leg, -0.2) : leg;
-        seg(hx0, hy0, mx, my, col, K.w); seg(mx, my, fx, fy, col, s === 'kancil' ? 1 : K.w);
+        seg(hx0, hy0, mx, my, col, K.w); seg(mx, my, fx, fy, col, K.w);
         set(fx, fy, paw); if (K.w > 1) set(fx + (front ? 1 : -0.5), fy, paw);
       });
     } else if (cyc >= 0 && s === 'bird') {
@@ -105,7 +108,7 @@
         seg(hx0, hy0, hx0 + Math.sin(a) * 1.2 + 0.6, (hy0 + fy) / 2, c, 1); seg(hx0 + Math.sin(a) * 1.2 + 0.6, (hy0 + fy) / 2, fx, fy, c, 1); set(fx + 1, fy, c); set(fx - 1, fy, c); });
     } else if (s === 'kancil') {
       const L1 = fr === 1 ? [4, 12] : fr === 2 ? [6, 10] : air ? [4, 12] : [5, 11];
-      L1.forEach((lx, i) => { rect(lx, 13 + bob, 1, air ? 3 : 4, leg); rect(lx + 1, 13 + bob, 1, air ? 3 : 4, i ? leg : shade(leg, -0.15)); });
+      L1.forEach((lx, i) => { rect(lx, 13 + bob, 1, (air ? 3 : 4) - bob, leg); rect(lx + 1, 13 + bob, 1, (air ? 3 : 4) - bob, i ? leg : shade(leg, -0.15)); });
     } else if (s === 'bird') {
       const fy = air ? 15 : 16; rect(7, 14 + bob, 1, fy - 14, '#f0a020'); rect(10, 14 + bob, 1, fy - 14, '#f0a020'); set(6, fy, '#f0a020'); set(11, fy, '#f0a020');
     } else {
@@ -113,7 +116,7 @@
       pos.forEach((lx) => rect(lx, 14 + (air ? -1 : 0), 2, air ? 2 : 3, points ? dark : leg));
     }
     // tail
-    if (s === 'cat' || s === 'tiger') { const tt = fr === 1 || (cyc >= 0 && fr % 2) ? [[3, 12], [2, 11], [2, 10], [2, 9], [3, 8]] : [[3, 12], [2, 11], [1, 10], [1, 9], [2, 8]]; tt.forEach(([x, y], i) => set(x, y + bob, s === 'tiger' && i % 2 ? dark : tail)); }
+    if (s === 'cat' || s === 'tiger') { const tt = fr === 1 || twitch || (cyc >= 0 && fr % 2) ? [[3, 12], [2, 11], [2, 10], [2, 9], [3, 8]] : [[3, 12], [2, 11], [1, 10], [1, 9], [2, 8]]; tt.forEach(([x, y], i) => set(x, y + bob, s === 'tiger' && i % 2 ? dark : tail)); }
     if (s === 'rabbit') ell(3.6, 12 + bob, 1.5, 1.5, light);
     if (s === 'bear') set(3.5, 11.5 + bob, main);
     if (s === 'kancil') { set(3, 9 + bob, light); set(3, 10 + bob, main); }
@@ -126,7 +129,7 @@
     // neck for kancil
     if (s === 'kancil') rect(10, 7 + bob, 3, 3, main);
     // ears (behind head first for some)
-    if (s === 'rabbit') { const fl = air ? 1 : 0; rect(hx - 3, hy - 8 + fl, 2, 5, main); rect(hx + 1, hy - 8 + fl, 2, 5, main); set(hx - 2, hy - 6 + fl, pink); set(hx - 2, hy - 5 + fl, pink); set(hx + 2, hy - 6 + fl, pink); set(hx + 2, hy - 5 + fl, pink); }
+    if (s === 'rabbit') { const fl = air || twitch ? 1 : 0; rect(hx - 3, hy - 8 + fl, 2, 5, main); rect(hx + 1, hy - 8 + fl, 2, 5, main); set(hx - 2, hy - 6 + fl, pink); set(hx - 2, hy - 5 + fl, pink); set(hx + 2, hy - 6 + fl, pink); set(hx + 2, hy - 5 + fl, pink); }
     // head
     const hr = s === 'kancil' ? [3.4, 2.9] : s === 'bird' ? [3.6, 3.4] : [4.9, 4.1];
     ell(hx, hy, hr[0], hr[1], main);
@@ -138,15 +141,15 @@
     if (s === 'bird') {
       rect(hx - 1, hy - 5, 5, 2, '#f5c518'); rect(hx, hy - 6, 3, 1, '#ff8a1e'); // casque
       rect(hx + 3, hy, 4, 2, '#f5c518'); set(hx + 6, hy + 2, '#f5c518'); set(hx + 3, hy - 1, '#f5c518');
-      rect(hx + 1, hy - 1, 1, 2, eye); set(hx + 2, hy - 1, '#ffffff');
+      rect(hx + 1, hy - (blink ? 0 : 1), 1, blink ? 1 : 2, eye); if (!blink) set(hx + 2, hy - 1, '#ffffff');
     } else if (s === 'kancil') {
-      ell(hx + 2.6, hy + 0.9, 1.9, 1.2, light); set(hx + 4, hy + 0.5, eye); rect(hx + 0, hy - 1, 1, 2, eye);
+      ell(hx + 2.6, hy + 0.9, 1.9, 1.2, light); set(hx + 4, hy + 0.5, eye); rect(hx + 0, hy - (blink ? 0 : 1), blink ? 2 : 1, blink ? 1 : 2, eye);
       rect(9, 9 + bob, 1, 2, light); rect(11, 9 + bob, 1, 2, light); // white throat stripes
     } else {
       const muz = points ? dark : light;
       ell(hx + 1.3, hy + 1.6, 2.3, 1.4, muz);
       set(hx + 1, hy + 1, s === 'bear' ? eye : pink);
-      rect(hx - 1, hy - 1, 1, 2, eye); rect(hx + 3, hy - 1, 1, 2, eye);
+      if (blink) { rect(hx - 2, hy, 2, 1, eye); rect(hx + 3, hy, 2, 1, eye); } else { rect(hx - 1, hy - 1, 1, 2, eye); rect(hx + 3, hy - 1, 1, 2, eye); set(hx - 1, hy - 1, '#ffffff'); set(hx + 3, hy - 1, '#ffffff'); }
       if (s !== 'bear') { set(hx - 3, hy + 1, '#ffb3c7'); set(hx + 5, hy + 1, '#ffb3c7'); }
     }
     // patterns
@@ -796,7 +799,7 @@
     G.players.forEach((p) => {
       if (p.gone) return;
       if (p.inv > 0 && (t >> 2) % 2 && !p.fin && !p.dead) return;
-      const fr = p.dead ? 3 : p.pound || p.glide || p.flying ? 4 : !p.on ? 3 : Math.abs(p.vx) > 0.3 ? 5 + ((t >> (Math.abs(p.vx) > 2.4 ? 1 : 2)) % 6) : 0;
+      const fr = p.dead ? 3 : p.pound || p.glide || p.flying ? 4 : !p.on ? 3 : Math.abs(p.vx) > 0.3 ? 5 + ((t >> (Math.abs(p.vx) > 2.4 ? 1 : 2)) % 6) : idleFrame(t + p.i * 37);
       const img = powSprite(p, fr === 4 ? 3 : fr, t), sc = p.big ? 2 : 1;
       if (p.star > 0) { c.fillStyle = `hsla(${(t * 12) % 360},100%,65%,.5)`; c.beginPath(); c.arc(p.x + p.w / 2, p.y + p.h / 2, 10 * sc + 4, 0, 7); c.fill(); }
       c.save(); c.translate(Math.round(p.x + p.w / 2), Math.round(p.y + p.h));
@@ -827,6 +830,35 @@
   }
   function tag(c, txt, x, y, col) { c.font = 'bold 8px "Courier New", monospace'; const wd = c.measureText(txt).width + 6; c.fillStyle = col; c.fillRect(Math.round(x - wd / 2), Math.round(y - 5), Math.round(wd), 9); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(txt, Math.round(x), Math.round(y)); }
 
+
+  // idle: breathe slowly, blink now and then, twitch the tail/ears
+  const idleFrame = (t) => { const k = t % 220; return k < 7 ? 11 : k > 130 && k < 150 ? 12 : (t >> 5) % 2 ? 13 : 0; };
+  // ---------------- "Cara Main" coach: step-by-step hints in the first level (shared with Kancil Kilat) ----------------
+  // steps: [{ icon, ms, en, kb: [keys], touch: [labels], t: [touch button ids], done: (t) => bool, min }]
+  function makeCoach(root, steps, onEnd) {
+    const stage = root && root.querySelector('.pk-stage'); if (!stage) return null;
+    const el = document.createElement('div'); el.className = 'pk-coach'; stage.appendChild(el);
+    const coarse = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+    let i = 0, t = 0, shown = -1, over = false, wait = 0;
+    const hint = (ids) => root.querySelectorAll('.pk-touch [data-t]').forEach((b) => b.classList.toggle('hint', (ids || []).includes(b.dataset.t)));
+    const end = (msg) => { over = true; hint([]); el.className = 'pk-coach yay'; el.innerHTML = `<span class="pk-coach-i">🎉</span><div class="pk-coach-b"><b>${msg}</b></div>`; setTimeout(() => el.remove(), 2600); onEnd && onEnd(); };
+    function draw() {
+      const s = steps[i], keys = coarse ? s.touch : s.kb;
+      el.className = 'pk-coach'; void el.offsetWidth; el.classList.add('in');
+      el.innerHTML = `<span class="pk-coach-i">${s.icon}</span><div class="pk-coach-b"><small>${L('Cara main', 'How to play')} ${i + 1}/${steps.length}</small><b>${L(s.ms, s.en)}</b>${keys && keys.length ? `<div class="pk-keys">${keys.map((k) => `<kbd>${k}</kbd>`).join('')}</div>` : ''}</div><button class="pk-coach-x" type="button">${L('Langkau', 'Skip')} ✕</button>`;
+      el.querySelector('.pk-coach-x').addEventListener('click', (e) => { e.stopPropagation(); end(L('Selamat bermain!', 'Have fun!')); });
+      hint(coarse ? s.t : []);
+    }
+    return {
+      tick() {
+        if (over) return; if (shown !== i) { draw(); shown = i; t = 0; }
+        t++; steps.forEach((s, k) => { if (k >= i && !s.hit) { try { s.hit = !!s.done(k === i ? t : 0); } catch (e) { /* */ } } });
+        const s = steps[i];
+        if (s.hit && t > (s.min || 45)) { if (!wait) { wait = 1; el.classList.add('ok'); SND.cp(); } else if (++wait > 40) { wait = 0; i++; if (i >= steps.length) end(L('Hebat! Kamu sudah tahu cara bermain!', "Great! Now you know how to play!")); } }
+      },
+      skip() { if (!over) end(L('Selamat bermain!', 'Have fun!')); },
+    };
+  }
   // ---------------- screens ----------------
   let ROOT = null, SCREEN = 'menu', RAF = 0, LAST = 0, ACC = 0, SHOP = { a: 'kucing' }, LOCAL = { n: 2, lv: '1-1' }, RES = null, MAPF = '';
   const URLS = new Map();
@@ -856,6 +888,7 @@
         <button class="pk-big c2" data-pk="kancil">⚡ ${L('Kancil Kilat', 'Kancil Kilat')} ↗<small>${L('Permainan laju gaya lain: lereng, gelung & cincin!', 'Our other game: speed, slopes, loops & rings!')}</small></button>
         <button class="pk-big c3" data-pk="local">👥 ${L('Main Bersama', 'Play Together')}<small>${L('2–4 pemain, satu skrin (papan kekunci / gamepad)', '2–4 players, one screen (keyboard / gamepads)')}</small></button>
         <button class="pk-big c4" data-pk="online">🌐 ${L('Lumba Dalam Talian', 'Online Race')}<small>${L('Setiap orang di peranti sendiri, guna kod bilik', 'Everyone on their own device, with a room code')}</small></button>
+        <button class="pk-big c6" data-pk="play:1-1">❓ ${L('Cara Main', 'How to Play')}<small>${L('Belajar langkah demi langkah di Peringkat 1', 'Learn step by step in Level 1')}</small></button>
         <button class="pk-big c5" data-pk="shop">🛒 ${L('Kedai Haiwan', 'Animal Shop')}<small>${L('Buka haiwan baharu & skin dengan syiling', 'Unlock animals & skins with coins')}</small></button>
       </div>
       <p class="pk-help">⌨️ ${L('← →: gerak · ↑ / Space: lompat · X / Shift: lari & tembak · ↓: hentak (beruang)', '← →: move · ↑ / Space: jump · X / Shift: run & shoot · ↓: pound (bear)')} · 🎮 ${L('Gamepad disokong', 'Gamepads supported')}</p>
@@ -980,6 +1013,18 @@
       b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
     });
     music(true, G.w.id); LAST = 0; ACC = 0;
+    G.coach = null;
+    if (G.lv.key === '1-1' && G.players.length === 1 && !G.online) {
+      const p = G.players[0], x0 = p.x; let runT = 0;
+      G.coach = makeCoach(ROOT, [
+        { icon: '🏃', ms: 'Tekan untuk bergerak ke kanan', en: 'Press to move right', kb: ['→'], touch: ['▶'], t: ['r'], done: () => p.x > x0 + 40 },
+        { icon: '⤴️', ms: 'Lompat! Tahan lebih lama = lompat lebih tinggi', en: 'Jump! Hold longer = jump higher', kb: ['↑', 'Space'], touch: ['⤒'], t: ['j'], done: () => !p.on && p.vy < -1 },
+        { icon: '💨', ms: 'Tahan butang ini sambil bergerak untuk lari laju', en: 'Hold this while moving to run fast', kb: ['X', 'Shift'], touch: ['✦'], t: ['a', 'r'], done: () => (runT = p.pa && Math.abs(p.vx) > 0.5 ? runT + 1 : 0) > 25 },
+        { icon: '🐌', ms: 'Lompat dan pijak musuh dari atas untuk kalahkannya', en: 'Jump and stomp enemies from above to beat them', kb: ['↑'], touch: ['⤒'], t: ['j'], done: () => G.enemies.some((e) => !e.alive && e.k !== 'api') },
+        { icon: '✨', ms: 'Kotak Kuasa bercahaya: lompat & hantuk dari bawah. Jawab soalan — BETUL dapat kuasa, SALAH kekal sama', en: 'Glowing Power Block: jump & hit it from below. Answer — RIGHT gives a power-up, WRONG stays the same', kb: ['↑'], touch: ['⤒'], t: ['j'], done: () => G.stats.qAll > 0 },
+        { icon: '🏁', ms: 'Kutip 🪙 syiling (100 = 1 nyawa) dan sampai ke bendera di hujung!', en: 'Grab 🪙 coins (100 = 1 life) and reach the flag at the end!', kb: [], touch: [], t: [], done: () => true, min: 220 },
+      ]);
+    }
   }
   function fit() {
     if (!G || !G.cv) return; const st = ROOT.querySelector('.pk-stage'); if (!st) return;
@@ -1074,7 +1119,7 @@
     if (!ROOT || !document.body.contains(ROOT)) { destroy(); return; }
     if (!G || SCREEN !== 'game' || !G.ctx) return;
     const dt = Math.min(100, ts - (LAST || ts)); LAST = ts;
-    if (!G.paused && !G.modal) { ACC += dt; let n = 0; while (ACC >= 1000 / 60 && n < 4) { step(); ACC -= 1000 / 60; n++; if (!G) return; } if (n === 4) ACC = 0; }
+    if (!G.paused && !G.modal) { ACC += dt; let n = 0; while (ACC >= 1000 / 60 && n < 4) { step(); ACC -= 1000 / 60; n++; if (!G) return; } if (n === 4) ACC = 0; if (G.coach) G.coach.tick(); }
     render(); if (G.time % 6 === 0) hud();
   }
   let bound = false;
@@ -1185,6 +1230,22 @@ html.pk-open,html.pk-open body{overflow:hidden}
 .pk-qb button.ok{outline:4px solid #fff;animation:pkPop .3s}.pk-qb button.no{opacity:.5;text-decoration:line-through}.pk-qb button.dim{opacity:.35}
 .pk-chip.life{border-color:#ffd23f;padding:1px 10px}
 .pk-touch button.a{background:rgba(255,93,108,.6)}
+.c6{background:linear-gradient(135deg,#ff5d8f,#c13584)}
+.pk-coach{position:absolute;left:50%;top:8px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;width:min(94%,560px);background:rgba(255,255,255,.96);color:#2b2140;border-radius:16px;padding:8px 10px 8px 12px;box-shadow:0 6px 0 rgba(0,0,0,.25),0 12px 30px rgba(0,0,0,.35);border:3px solid #ffd23f;z-index:1;transition:opacity .2s}
+.pk-coach.in{animation:pkCoach .45s cubic-bezier(.2,1.5,.4,1)}@keyframes pkCoach{from{transform:translate(-50%,-30px);opacity:0}}
+.pk-coach.ok{border-color:#43b649;background:#e9fbe9}.pk-coach.ok .pk-coach-i{animation:pkPop .4s}
+.pk-coach.ok .pk-coach-b b::after{content:" ✅"}
+.pk-coach.yay{justify-content:center;border-color:#43b649;background:#e9fbe9}
+.pk-coach-i{font-size:30px;line-height:1;animation:pkHop .5s steps(2) infinite alternate}
+.pk-coach-b{flex:1;min-width:0}.pk-coach-b small{display:block;font-weight:800;color:#7c5cff;font-size:11px;text-transform:uppercase;letter-spacing:.5px}
+.pk-coach-b b{display:block;font-size:clamp(13px,2.1vw,16px);line-height:1.25}
+.pk-keys{display:flex;gap:6px;margin-top:4px;flex-wrap:wrap}
+.pk-keys kbd{font-family:"Courier New",monospace;font-weight:900;font-size:14px;background:#2b2140;color:#ffd23f;border-radius:8px;padding:2px 9px;box-shadow:0 3px 0 #000;min-width:26px;text-align:center}
+.pk-coach-x{border:0;background:rgba(0,0,0,.08);color:#2b2140;border-radius:10px;padding:6px 8px;font-weight:800;font-size:12px;cursor:pointer;align-self:flex-start}
+.pk-stage:has(.pk-q:not([hidden])) .pk-coach,.pk-stage:has(.pk-pause:not([hidden])) .pk-coach{opacity:0;pointer-events:none}
+.pk-touch button.hint{box-shadow:0 0 0 4px #ffd23f,0 0 22px 6px rgba(255,210,63,.7);animation:pkHint .8s ease-in-out infinite alternate;background:rgba(255,210,63,.45)}
+@keyframes pkHint{to{transform:scale(1.1)}}
+@media (prefers-reduced-motion:reduce){.pk-coach-i,.pk-touch button.hint{animation:none}}
 .pk-msg{position:absolute;bottom:12px;left:50%;transform:translateX(-50%) scale(.8);background:#ffd23f;color:#4a3000;font-weight:900;padding:6px 16px;border-radius:999px;opacity:0;transition:.2s;pointer-events:none;white-space:nowrap}
 .pk-msg.on{opacity:1;transform:translateX(-50%) scale(1)}
 .pk-pause{position:absolute;inset:0;background:rgba(10,6,24,.72);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:10px;z-index:3}.pk-pause[hidden]{display:none}
@@ -1207,7 +1268,7 @@ html.pk-open,html.pk-open body{overflow:hidden}
   }
 
   // shared with ⚡ Kancil Kilat (same animals, skins, coins, sounds and painted worlds)
-  window.PIXCORE = { animalSprite, enemySprite, itemSprite, bossSprite, backgrounds, skyFX, shafts, ambient, liquid, WORLDS, ANIMALS, AN, skinOf, SND, beep, music, newQuestion, fmt: (h) => fmt(h), css, shade, rng, hash, clamp, esc, painter, grid, toCanvas,
+  window.PIXCORE = { makeCoach, idleFrame, animalSprite, enemySprite, itemSprite, bossSprite, backgrounds, skyFX, shafts, ambient, liquid, WORLDS, ANIMALS, AN, skinOf, SND, beep, music, newQuestion, fmt: (h) => fmt(h), css, shade, rng, hash, clamp, esc, painter, grid, toCanvas,
     useCfg: (c) => { CFG = Object.assign({}, CFG, c || {}); load(); return SAVE; }, save: () => save(), get SAVE() { return SAVE; } };
   window.PIKSEL = { view, mount, destroy, ANIMALS, WORLDS, LEVELS,
     _t: { buildLevel, animalSprite, enemySprite, bossSprite, itemSprite, answer: (i) => answer(i), givePower: (p, k) => givePower(p, k), RUN, newGame: (lv, r, o) => { load(); return newGame(lv, r, o); }, step: () => step(), render: () => render(), menQ, get G() { return G; }, set G(v) { G = v; }, KEYS, cfg: (c) => { CFG = Object.assign({}, CFG, c); load(); } } };

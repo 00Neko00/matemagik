@@ -420,7 +420,7 @@
       c.save(); c.beginPath(); c.arc(0, 0, 12, 0, 7); c.clip(); c.drawImage(X().animalSprite(p.a, p.k, 3), -16, -17, 32, 32); c.restore();
       c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 11, 0, 1.2); c.stroke(); c.beginPath(); c.arc(0, 0, 11, PI, PI + 1.2); c.stroke();
     } else {
-      const sp = Math.abs(p.on ? p.gs : p.vx), fr = !p.on ? 3 : p.skid ? 0 : sp > 0.3 ? 5 + (Math.floor(t / (sp > 5 ? 1.5 : sp > 2.5 ? 2.5 : 4)) % 6) : 0;
+      const sp = Math.abs(p.on ? p.gs : p.vx), fr = !p.on ? 3 : p.skid ? 0 : sp > 0.3 ? 5 + (Math.floor(t / (sp > 5 ? 1.5 : sp > 2.5 ? 2.5 : 4)) % 6) : p.fin ? (t >> 3) % 2 ? 3 : 0 : X().idleFrame(t);
       if (p.on && !p.plat && Math.abs(q.ang || 0) > 0.15) c.rotate(q.ang);
       if (p.loop) c.rotate(q.ang);
       c.scale(q.face < 0 ? -1 : 1, 1); if (p.skid) c.rotate(-0.25);
@@ -469,6 +469,7 @@
       <div class="pk-hero"><div><b>${esc(L(sk[1], sk[2]))}</b><small>${esc(L(an.ms, an.en))} · ${pwTxt}</small></div></div>
       <div class="kk-chars">${cs.map((o) => `<button class="kk-ch ${o.a === sel.a && o.k === sel.k ? 'on' : ''}" data-kk="ch:${o.a}:${o.k}" title="${esc(L(X().skinOf(o.a, o.k)[1], X().skinOf(o.a, o.k)[2]))}">${img(o.a, o.k, 0)}</button>`).join('')}</div>
       <div class="pk-menubtns"><button class="pk-big c4" data-kk="map">▶ ${L('Mula Berlari', 'Start Running')}<small>${L('5 zon Malaysia · 2 babak + bos setiap zon', '5 Malaysian zones · 2 acts + a boss each')}</small></button>
+      <button class="pk-big c6" data-kk="play:1-1">❓ ${L('Cara Main', 'How to Play')}<small>${L('Belajar langkah demi langkah di Babak 1', 'Learn step by step in Act 1')}</small></button>
       <button class="pk-big c5" data-kk="shop">🛒 ${L('Kedai Haiwan & Skin', 'Animal & Skin Shop')}<small>${L('Syiling dikongsi dengan Geng Haiwan Piksel', 'Coins are shared with Pixel Animal Crew')}</small></button></div>
       <p class="pk-help">⌨️ ${L('← →: lari · ↑ / Space: lompat berpusing · ↓: berguling · ↓ + lompat berulang, lepas ↓: pecut pusing!', '← →: run · ↑ / Space: spin jump · ↓: roll · hold ↓ + tap jump, release ↓: spin dash!')}<br>💍 ${L('Kumpul cincin — bila dilanggar, cincin bertabur (kutip semula!). Tiada cincin = hilang nyawa.', 'Collect rings — when hit, they scatter (grab them back!). No rings = lose a life.')}<br>❓ ${L('Kotak soalan: jawab betul untuk kuasa. Salah = kekal sama.', 'Question boxes: answer right for a power-up. Wrong = stay the same.')}</p></div>`;
   }
@@ -486,6 +487,20 @@
     const cv = ROOT.querySelector('#kkCv'); G.cv = cv; G.ctx = cv.getContext('2d'); fit(); modalHud(); hud();
     ROOT.querySelectorAll('.pk-touch [data-t]').forEach((b) => { const k = b.dataset.t, on = (e) => { e.preventDefault(); TOUCH[k] = 1; b.classList.add('on'); }, off = (e) => { e.preventDefault(); TOUCH[k] = 0; b.classList.remove('on'); }; b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off); });
     music(true, G.w.id); LAST = 0; ACC = 0;
+    G.coach = null;
+    if (G.lv.key === '1-1') {
+      const p = G.p; let charged = false;
+      G.coach = X().makeCoach(ROOT, [
+        { icon: '🏃', ms: 'Tahan untuk berlari — makin lama makin laju!', en: 'Hold to run — the longer, the faster!', kb: ['→'], touch: ['▶'], t: ['r'], done: () => p.x > 260 },
+        { icon: '🌀', ms: 'Lompat berpusing! Bila berpusing, kamu boleh langgar musuh', en: 'Spin jump! While spinning you can smash enemies', kb: ['↑', 'Space'], touch: ['⤒'], t: ['j'], done: () => !p.on && p.spin && p.vy < 0 },
+        { icon: '🐸', ms: 'Lompat ke atas musuh untuk kalahkannya', en: 'Jump onto an enemy to beat it', kb: ['↑'], touch: ['⤒'], t: ['j'], done: () => G.stats.enemies > 0 },
+        { icon: '💍', ms: 'Kumpul cincin! Kena musuh? Cincin bertabur — kutip semula. Tiada cincin = hilang nyawa', en: 'Collect rings! Hit? They scatter — grab them back. No rings = lose a life', kb: [], touch: [], t: [], done: () => p.rings >= 10 },
+        { icon: '❓', ms: 'Langgar Kotak Soalan dan jawab — BETUL dapat kuasa, SALAH kekal sama', en: 'Smash a Question Box and answer — RIGHT gives a power-up, WRONG stays the same', kb: [], touch: [], t: [], done: () => G.stats.qAll > 0 },
+        { icon: '⚪', ms: 'Tekan ke bawah semasa berlari laju untuk berguling', en: 'Press down while running fast to roll', kb: ['↓'], touch: ['⬇'], t: ['d'], done: () => p.on && p.spin && Math.abs(p.gs) > 1 },
+        { icon: '💥', ms: 'Pecut Pusing: berhenti, tahan bawah, tekan lompat banyak kali, kemudian lepas bawah!', en: 'Spin Dash: stop, hold down, tap jump a few times, then let go of down!', kb: ['↓', '↑ ↑ ↑'], touch: ['⬇', '⤒ ⤒ ⤒'], t: ['d', 'j'], done: (t) => (charged = charged || p.charge > 0) || t > 600 },
+        { icon: '⚡', ms: 'Sampai ke papan penamat di hujung!', en: 'Reach the goal sign at the end!', kb: [], touch: [], t: [], done: () => true, min: 220 },
+      ]);
+    }
   }
   function music(on, wid, ms = 135) { X().music(on && SCREEN === 'game', wid || 1, () => G && !G.paused && !G.modal, ms); }
   function fit() {
@@ -558,7 +573,7 @@
     if (!ROOT || !document.body.contains(ROOT)) { destroy(); return; }
     if (!G || SCREEN !== 'game' || !G.ctx) return;
     const dt = Math.min(100, ts - (LAST || ts)); LAST = ts;
-    if (!G.paused && !G.modal) { ACC += dt; let n = 0; while (ACC >= 1000 / 60 && n < 4) { step(); ACC -= 1000 / 60; n++; if (!G) return; } if (n === 4) ACC = 0; }
+    if (!G.paused && !G.modal) { ACC += dt; let n = 0; while (ACC >= 1000 / 60 && n < 4) { step(); ACC -= 1000 / 60; n++; if (!G) return; } if (n === 4) ACC = 0; if (G.coach) G.coach.tick(); }
     render(); if (G.time % 6 === 0) hud();
   }
   function css() {

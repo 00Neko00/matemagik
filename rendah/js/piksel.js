@@ -1109,7 +1109,8 @@
       <p class="pk-help">🤝 ${L('Yang ketinggalan akan dibawa ke hadapan. Siapa sampai bendera dahulu menang!', 'Players left behind are carried forward. First to the flag wins!')}</p></div>`;
   }
   // ---- online race (rooms: races/{code}, players: races/{code}/p/{uid}) ----
-  const ON = { code: '', room: null, ps: {}, offs: [], err: '', busy: false, sent: '' };
+  const ON = { code: '', room: null, ps: {}, offs: [], err: '', busy: false, sent: '', pending: '' };
+  const roomLink = (code) => location.origin + location.pathname + '#/piksel?room=' + code;
   const sy = () => window.Sync, myId = () => sy() && sy().user && sy().user.uid;
   const rref = (c) => sy().db.collection('races').doc(c);
   const FV = () => window.firebase.firestore.FieldValue;
@@ -1165,17 +1166,21 @@
   }
   function vOnline() {
     const S = sy();
-    if (!S || !S.user || !S.db) return `<div class="pk-scr pk-online">${top('menu')}<h2>🌐 ${L('Lumba Dalam Talian', 'Online Race')}</h2><div class="pk-card"><p>🔑 ${L('Log masuk dahulu (akaun murid atau ibu bapa) untuk berlumba dengan kawan di peranti masing-masing.', 'Log in first (student or parent account) to race friends on their own devices.')}</p></div></div>`;
+    if (!S || !S.user || !S.db) return `<div class="pk-scr pk-online">${top('menu')}<h2>🌐 ${L('Lumba Dalam Talian', 'Online Race')}</h2><div class="pk-card"><p>🔑 ${L('Log masuk dahulu (akaun murid atau ibu bapa) untuk berlumba dengan kawan di peranti masing-masing.', 'Log in first (student or parent account) to race friends on their own devices.')}</p>${ON.pending ? `<p>🔗 ${L('Kod bilik dari pautan disimpan:', 'Room code from the link is saved:')} <span class="pk-codebig">${esc(ON.pending)}</span><br>${L('Selepas log masuk, buka semula pautan ini atau tekan Lumba Dalam Talian.', 'After logging in, open the link again or tap Online Race.')}</p>` : ''}</div></div>`;
     const r = ON.room;
     if (!r) return `<div class="pk-scr pk-online">${top('menu')}<h2>🌐 ${L('Lumba Dalam Talian', 'Online Race')}</h2>
       ${ON.err ? `<div class="pk-err">⚠️ ${esc(ON.err)}</div>` : ''}
       <div class="pk-card"><h3>➕ ${L('Cipta bilik', 'Create a room')}</h3><p>${L('Dapatkan kod 6 huruf dan kongsi dengan 1–3 kawan.', 'Get a 6-letter code and share it with 1–3 friends.')}</p><button class="pk-btn gold" data-pk="oc" ${ON.busy ? 'disabled' : ''}>${L('Cipta bilik', 'Create room')}</button></div>
-      <div class="pk-card"><h3>🔑 ${L('Sertai bilik', 'Join a room')}</h3><input class="pk-code" id="pkCode" maxlength="6" placeholder="ABC123" autocomplete="off"><button class="pk-btn" data-pk="oj" ${ON.busy ? 'disabled' : ''}>${L('Sertai', 'Join')}</button></div>
-      <p class="pk-help">👻 ${L('Semasa berlumba, kawan kamu kelihatan sebagai bayang dengan nama. Soalan matematik setiap orang berbeza!', 'While racing, your friends appear as ghosts with their names. Everyone gets their own maths questions!')}</p></div>`;
+      <div class="pk-card"><h3>🔑 ${L('Sertai bilik', 'Join a room')}</h3><input class="pk-code" id="pkCode" maxlength="6" placeholder="ABC123" autocomplete="off" value="${esc(ON.pending)}"><button class="pk-btn" data-pk="oj" ${ON.busy ? 'disabled' : ''}>${L('Sertai', 'Join')}</button></div>
+      <p class="pk-help">👻 ${L('Semasa berlumba, kawan kamu kelihatan sebagai bayang dengan nama. Kawan juga boleh sertai terus dengan pautan bilik!', 'While racing, your friends appear as ghosts with their names. Friends can also join straight from a room link!')}</p></div>`;
     const host = r.host === myId(), ids = r.seats || [], allReady = ids.length >= 2 && ids.every((id) => (ON.ps[id] || {}).ready || id === r.host), meReady = (ON.ps[myId()] || {}).ready;
     const lvls = LEVELS.slice(0, topLv()).reverse(); if (!lvls.find((l) => l.key === r.level) && LEVELS[+r.level - 1]) lvls.unshift(LEVELS[+r.level - 1]);
+    const link = roomLink(ON.code), msg = L('Jom lumba Geng Haiwan Piksel dengan saya! Kod bilik: ', 'Race me in Pixel Animal Crew! Room code: ') + ON.code + ' — ' + link;
     return `<div class="pk-scr pk-online">${top()}<h2>🌐 ${L('Bilik', 'Room')} <span class="pk-codebig">${esc(ON.code)}</span></h2>
       ${ON.err ? `<div class="pk-err">⚠️ ${esc(ON.err)}</div>` : ''}
+      ${r.state === 'lobby' && (r.seats || []).length < 4 ? `<div class="pk-card pk-share"><b>🔗 ${L('Jemput kawan dengan pautan', 'Invite friends with a link')}</b><input class="pk-link" readonly value="${esc(link)}" onclick="this.select()">
+        <div class="pk-row"><button class="pk-btn gold" data-pk="ocopy">📋 ${L('Salin pautan', 'Copy link')}</button><a class="pk-btn wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">💬 WhatsApp</a>${navigator.share ? `<button class="pk-btn" data-pk="oshare">📤 ${L('Kongsi', 'Share')}</button>` : ''}</div>
+        <small>${L('Kawan buka pautan, log masuk, dan terus masuk bilik ini.', 'Friends open the link, log in, and land straight in this room.')}</small></div>` : ''}
       <div class="pk-card"><p>${L('Kongsi kod ini. Maksimum 4 pemain.', 'Share this code. Up to 4 players.')}</p>
       <div class="pk-plist">${ids.map((id, i) => { const v = ON.ps[id] || {}; return `<div class="pk-pl" style="--c:${PCOL[i % 4]}">${v.a ? img(v.a, v.k, 0) : '⏳'}<b>${esc(v.name || '…')}${id === r.host ? ' 👑' : ''}${id === myId() ? ' (' + L('kamu', 'you') + ')' : ''}</b><span>${id === r.host ? L('Hos', 'Host') : v.ready ? '✅ ' + L('Sedia', 'Ready') : '⏳ ' + L('Belum sedia', 'Not ready')}</span>${host && id !== myId() ? `<button class="pk-x" data-pk="ok:${id}" title="${L('Keluarkan', 'Remove')}">✕</button>` : ''}</div>`; }).join('')}</div>
       ${host ? `<label class="pk-lsel">${L('Peringkat', 'Level')}: <select data-pk-change="olv">${lvls.map((l) => `<option value="${l.key}" ${l.key === r.level ? 'selected' : ''}>${esc(levelName(l))}</option>`).join('')}</select></label>
@@ -1280,6 +1285,8 @@
     if (a === 'oready') { pset({ ready: !(ON.ps[myId()] || {}).ready }).catch((er) => { ON.err = er.message; show('online'); }); return; }
     if (a === 'ostart') { const r = ON.room; rref(ON.code).update({ state: 'play', startAt: Date.now() + 4500, round: (r.round || 0) + 1, level: r.level }).catch((er) => { ON.err = er.message; show('online'); }); return; }
     if (a === 'ok') { rref(ON.code).update({ seats: FV().arrayRemove(x) }).then(() => rref(ON.code).collection('p').doc(x).delete()).catch((er) => { ON.err = er.message; show('online'); }); return; }
+    if (a === 'ocopy') { const link = roomLink(ON.code); (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(() => toast('📋 ' + L('Pautan disalin!', 'Link copied!'))).catch(() => { const i = ROOT.querySelector('.pk-link'); if (i) { i.select(); try { document.execCommand('copy'); toast('📋 ' + L('Pautan disalin!', 'Link copied!')); } catch (e) { /* */ } } }); SND.notify(); return; }
+    if (a === 'oshare') { navigator.share({ title: 'Geng Haiwan Piksel', text: L('Jom lumba dengan saya! Kod bilik: ', 'Race me! Room code: ') + ON.code, url: roomLink(ON.code) }).catch(() => {}); return; }
     if (a === 'oleave') { onLeave().then(() => show('online')); return; }
     if (a === 'olobby') { rref(ON.code).update({ state: 'lobby' }).catch(() => {}); return; }
     if (a === 'ans') { answer(+x); return; }
@@ -1322,7 +1329,13 @@
     cancelAnimationFrame(RAF); music(false); if (ON.code) onLeave(); G = null; KEYS.clear();
     if (ROOT) { ROOT.remove(); ROOT = null; } document.documentElement.classList.remove('pk-open');
   }
-  function view(params, cfg) { setTimeout(() => mount(cfg), 0); return `<div class="pk-holder">🐾 ${L('Memuatkan Geng Haiwan Piksel…', 'Loading Pixel Animal Crew…')}</div>`; }
+  function joinFromLink(code) {
+    code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); if (code.length !== 6) return;
+    ON.pending = code; if (ON.code === code) { show('online'); return; }
+    const go = () => { if (myId()) { ON.pending = ''; if (ON.code) onLeave().then(() => onJoin(code)); else onJoin(code); } else show('online'); };
+    go();
+  }
+  function view(params, cfg) { const room = params && params.get && params.get('room'); setTimeout(() => { mount(cfg); if (room) joinFromLink(room); }, 0); if (room && ROOT && document.body.contains(ROOT)) return ''; return `<div class="pk-holder">🐾 ${L('Memuatkan Geng Haiwan Piksel…', 'Loading Pixel Animal Crew…')}</div>`; }
 
   function css() {
     if (document.getElementById('pkCss')) return;
@@ -1417,6 +1430,10 @@ html.pk-open,html.pk-open body{overflow:hidden}
 .pk-qb button.ok{outline:4px solid #fff;animation:pkPop .3s}.pk-qb button.no{opacity:.5;text-decoration:line-through}.pk-qb button.dim{opacity:.35}
 .pk-chip.life{border-color:#ffd23f;padding:1px 10px}
 .pk-touch button.a{background:rgba(255,93,108,.6)}
+.pk-share{text-align:center;border:3px dashed #ffd23f}.pk-share b{display:block;margin-bottom:6px}
+.pk-link{width:100%;font-family:"Courier New",monospace;font-size:13px;padding:8px 10px;border-radius:10px;border:0;margin:4px 0;text-align:center}
+.pk-btn.wa{background:#25d366;color:#fff;text-decoration:none;display:inline-block;box-shadow:0 5px 0 #128c4a}
+.pk-share small{display:block;opacity:.8;margin-top:4px}
 .wp-world{padding:12px}.wp-head{display:flex;align-items:center;gap:6px}.wp-head .wp{background:rgba(29,23,38,.35);flex:none}.wp-head .wp:disabled{opacity:.35}
 .wp-t{flex:1;text-align:center;line-height:1.1}.wp-t b{display:block;font-size:22px;font-family:"Courier New",monospace;text-shadow:0 2px 0 rgba(255,255,255,.6)}.wp-t small{font-size:13px;opacity:.7}.wp-t span{font-weight:800;opacity:.85}
 .wp-path{display:grid;grid-template-columns:repeat(5,1fr);gap:14px 8px;margin:14px 0 6px;justify-items:center}

@@ -343,7 +343,7 @@
     if (G.done > 0 && --G.done === 0) { results(); return; }
     stepBoss();
     G.critters = G.critters.filter((c) => { c.vy += 0.15; c.x += c.vx; c.y += c.vy; const g = hAt(c.x); if (g === g && c.y > g) { c.y = g; c.vy = -3; } return --c.t > 0; });
-    G.parts = G.parts.filter((q) => { q.x += q.vx; q.y += q.vy; q.vy += 0.15; return --q.t > 0; });
+    G.parts = G.parts.filter((q) => { q.x += q.vx; q.y += q.vy; q.vy += 0.15; return --q.t > 0; }); if (G.parts.length > 160) G.parts.splice(0, G.parts.length - 160);
   }
 
   function stepBoss() {
@@ -700,13 +700,14 @@
     [[1, 1], [1, 2], [2, 1], [2, 2], [3, 1], [1, 3], [4, 1], [1, 4]].forEach(([cols, rows]) => { if (cols * rows < n || (n === 1 && cols * rows > 1) || cols * rows - n > 1) return; const asp = (r.width / cols) / Math.max(1, r.height / rows), sc = -Math.abs(Math.log(asp / 1.6)) - (cols * rows - n) * 0.3; if (sc > bs) { bs = sc; best = { cols, rows }; } });
     G.layout = best;
     const asp = Math.max(0.9, (r.width / best.cols) / Math.max(1, r.height / best.rows));
-    G.vw = clamp(Math.round(VH * asp), n > 1 ? 240 : 300, document.documentElement.classList.contains('mm-land') ? 640 : 480); G.cv.width = G.vw * best.cols; G.cv.height = VH * best.rows; G.pat = null; G.vpat = null; G.vc = null;
+    G.vw = clamp(Math.round(VH * asp), n > 1 ? 240 : 300, document.documentElement.classList.contains('mm-land') ? 640 : 480); if (G.cv.width !== G.vw * best.cols || G.cv.height !== VH * best.rows) { G.cv.width = G.vw * best.cols; G.cv.height = VH * best.rows; G.pat = null; G.vpat = null; G.vc = null; }
     const sc = Math.min(r.width / G.cv.width, r.height / G.cv.height); G.cv.style.width = Math.floor(G.cv.width * sc) + 'px'; G.cv.style.height = Math.floor(G.cv.height * sc) + 'px'; G.ctx.imageSmoothingEnabled = false;
   }
   function hud() {
     if (!ROOT || !G) return; const ps = ROOT.querySelector('.pk-ps'); if (!ps) return;
     const chip = (p) => `<span class="pk-chip life kk-ring ${p.rings === 0 && (G.time >> 4) % 2 ? 'zero' : ''}" ${G.ps.length > 1 ? `style="--c:${PCOL[p.i]}"` : ''}>${G.ps.length > 1 ? `<b>P${p.i + 1}</b>` : ''}💍 ${p.rings}${p.shield ? (p.shield === 'magnet' ? ' 🧲' : ' 🫧') : ''}${p.shoes > 0 ? ' 👟' : ''}${p.star > 0 ? ' ⭐' : ''}</span>`;
-    ps.innerHTML = G.ps.map(chip).join('') + `<span class="pk-chip life">⏱ ${fmtT(G.frames)}</span><span class="pk-chip life">${img(G.p.a, G.p.k, 0, 'tiny')}×${G.online ? '∞' : Math.max(0, RUN.lives)}</span>`;
+    const hh = G.ps.map(chip).join('') + `<span class="pk-chip life">⏱ ${fmtT(G.frames)}</span><span class="pk-chip life">${img(G.p.a, G.p.k, 0, 'tiny')}×${G.online ? '∞' : Math.max(0, RUN.lives)}</span>`;
+    if (ps._h !== hh) { ps._h = hh; ps.innerHTML = hh; } // only when something shown changed
     const m = ROOT.querySelector('.pk-msg'); if (m) { m.textContent = G.msgT > 0 ? G.msg : ''; m.classList.toggle('on', G.msgT > 0); }
   }
   function results() {

@@ -88,7 +88,7 @@ html.mm-land .pk-map .wp-foot{font-size:13px}html.mm-land .pk-map .wp-foot .wp{h
       de.classList.toggle('mm-rot', rot);
       de.classList.toggle('mm-land', rot || W > H);
     }
-    if (on || de.className !== was) refit();
+    const sz = window.innerWidth + 'x' + window.innerHeight; if (de.className !== was || (on && sz !== update.sz)) refit(); update.sz = sz; // only when the layout really changed
   }
 
   function lockWeb() {

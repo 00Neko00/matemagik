@@ -396,29 +396,17 @@
     });
     for (let i = G.ps.length; i < L2.cols * L2.rows; i++) { const dx = (i % L2.cols) * G.vw, dy = Math.floor(i / L2.cols) * VH; c.fillStyle = '#0b1e3f'; c.fillRect(dx, dy, G.vw, VH); }
   }
-  function render(c, p, VW) {
-    const w = G.w, t = G.time;
-    const cam = Math.round(p.cam), camY = Math.round(p.camY);
-    const sx = G.shake ? (Math.random() - 0.5) * G.shake : 0, sy = G.shake ? (Math.random() - 0.5) * G.shake : 0;
-    const gr = c.createLinearGradient(0, 0, 0, VH); gr.addColorStop(0, w.sky[0]); gr.addColorStop(1, w.sky[1]); c.fillStyle = gr; c.fillRect(0, 0, VW, VH);
-    const bgY = Math.round(-camY * 0.15) + 30, sc = 1;
-    const layer = (img, f, drift = 0, dy = 0) => { const W = 512 * sc, off = -(((cam * f + drift) % W) + W) % W; for (let x = off; x < VW; x += W) c.drawImage(img, Math.round(x), bgY + dy, W, 240 * sc); };
-    const look = G.bg.look;
-    c.save(); c.translate(0, bgY - 30); X().skyFX(c, VW, 240, t, w, look); c.restore();
-    layer(G.bg.mtn, 0.06); layer(G.bg.clouds, 0.04, t * 0.12); layer(G.bg.far, 0.2);
-    c.save(); c.translate(0, bgY); X().bgLife(c, VW, t, w, cam * 0.72); c.restore();
-    if (look.shafts) X().shafts(c, VW, VH, t);
-    layer(G.bg.near, 0.4, 0, 6);
-    // fill below the painted layers so the bottom never shows empty sky
-    c.fillStyle = X().shade(w.near, -0.25); c.fillRect(0, bgY + 6 + 240, VW, VH);
-    c.save(); c.translate(Math.round(-cam + sx), Math.round(-camY + sy));
-    const x0 = Math.max(0, cam - 4), x1 = Math.min(G.Hm.length - 1, cam + VW + 4), bot = camY + VH + 8;
-    // water/lava in pits
-    const liq = look.liquid === 'lava' ? ['#ffe066', '#ff6a00', '#c01d00'] : look.liquid === 'swamp' ? ['#8fd3a8', '#3e8a5e', '#25553a'] : look.liquid === 'sky' ? ['#ffffff', 'rgba(255,255,255,.4)', '#ffffff'] : ['#a8ecff', '#3fb6e8', '#1565c0'];
-    { let run = -1; for (let x = x0; x <= x1 + 1; x++) { const pit = x <= x1 && G.Hm[x] !== G.Hm[x]; if (pit && run < 0) run = x; if (!pit && run >= 0) { const top = GY + 30; const g = c.createLinearGradient(0, top, 0, bot); g.addColorStop(0, liq[1]); g.addColorStop(1, liq[2]); c.fillStyle = g; c.fillRect(run, top, x - run, bot - top); c.fillStyle = liq[0]; for (let k = run; k < x; k += 3) c.fillRect(k, top - 1 + Math.sin((k + t * 1.5) / 9) * 1.5, 3, 2); run = -1; } } }
-    // ground: songket pattern + glossy grass band following the slope
-    if (!G.pat) G.pat = c.createPattern(songket(w), 'repeat');
-    const runs = []; { let s = -1; for (let x = x0; x <= x1 + 2; x += 2) { const v = x <= x1 ? G.Hm[x] : NaN; if (v === v && s < 0) s = x; if ((v !== v || x > x1) && s >= 0) { runs.push([s, Math.min(x, x1)]); s = -1; } } }
+  // ---- ground pieces (cached pictures of the static ground) ----
+  const GCW = 256;
+  function groundChunk(ci) {
+    G.gch = G.gch || new Map(); const hit = G.gch.get(ci); if (hit) { G.gch.delete(ci); G.gch.set(ci, hit); return hit; }
+    const xa = ci * GCW, xb = Math.min(G.Hm.length - 1, xa + GCW); if (xa > G.Hm.length - 1) return null;
+    let lo = Infinity, hi = -Infinity; for (let x = Math.max(0, xa - 14); x <= Math.min(G.Hm.length - 1, xb + 14); x++) { const v = G.Hm[x]; if (v === v) { if (v < lo) lo = v; if (v > hi) hi = v; } }
+    if (lo === Infinity) { G.gch.set(ci, null); return null; }
+    const y0 = Math.floor(lo - 24), y1 = Math.ceil(hi + VH * 1.6), cv = document.createElement('canvas'); cv.width = GCW; cv.height = y1 - y0;
+    const c = cv.getContext('2d'), w = G.w, bot = y1 + 4; c.translate(-xa, -y0); G.pat = c.createPattern(songket(w), 'repeat');
+    const x0 = Math.max(0, xa - 14), x1 = Math.min(G.Hm.length - 1, xb + 14);
+    const runs = []; { let s = -1; for (let x = x0 - (x0 % 2); x <= x1 + 2; x += 2) { const v = x <= x1 ? G.Hm[x] : NaN; if (v === v && s < 0) s = x; if ((v !== v || x > x1) && s >= 0) { runs.push([s, Math.min(x, x1)]); s = -1; } } }
     runs.forEach(([a, b]) => {
       c.beginPath(); c.moveTo(a, bot); for (let x = a; x <= b; x += 2) c.lineTo(x, G.Hm[x]); c.lineTo(b, G.Hm[b]); c.lineTo(b, bot); c.closePath();
       c.fillStyle = G.pat; c.fill();
@@ -432,12 +420,39 @@
       line(6, X().shade(w.grass, -0.35), 3); line(3, w.grass, 7); line(0.5, X().shade(w.grass, 0.35), 2);
       c.fillStyle = X().shade(w.grass, -0.2); for (let x = a - (a % 8) + 8; x < b; x += 8) { const y = G.Hm[x]; if (y === y) c.fillRect(x, y + 6, 2, 3 + ((x / 8) % 3)); }
     });
+    const out = { cv, y0 }; G.gch.set(ci, out); while (G.gch.size > 10) G.gch.delete(G.gch.keys().next().value);
+    return out;
+  }
+  function render(c, p, VW) {
+    const w = G.w, t = G.time;
+    const cam = Math.round(p.cam), camY = Math.round(p.camY);
+    const sx = G.shake ? (Math.random() - 0.5) * G.shake : 0, sy = G.shake ? (Math.random() - 0.5) * G.shake : 0;
+    if (!G.skyGr) { G.skyGr = c.createLinearGradient(0, 0, 0, VH); G.skyGr.addColorStop(0, w.sky[0]); G.skyGr.addColorStop(1, w.sky[1]); } c.fillStyle = G.skyGr; c.fillRect(0, 0, VW, VH);
+    const lite = document.documentElement.classList.contains('lite'); // slower phones: skip the light shafts and floating ambient bits
+    const bgY = Math.round(-camY * 0.15) + 30, sc = 1;
+    const layer = (img, f, drift = 0, dy = 0) => { const W = 512 * sc, off = -(((cam * f + drift) % W) + W) % W; for (let x = off; x < VW; x += W) c.drawImage(img, Math.round(x), bgY + dy, W, 240 * sc); };
+    const look = G.bg.look;
+    c.save(); c.translate(0, bgY - 30); X().skyFX(c, VW, 240, t, w, look); c.restore();
+    layer(G.bg.mtn, 0.06); layer(G.bg.clouds, 0.04, t * 0.12); layer(G.bg.far, 0.2);
+    c.save(); c.translate(0, bgY); X().bgLife(c, VW, t, w, cam * 0.72); c.restore();
+    if (look.shafts && !lite) X().shafts(c, VW, VH, t);
+    layer(G.bg.near, 0.4, 0, 6);
+    // fill below the painted layers so the bottom never shows empty sky
+    c.fillStyle = X().shade(w.near, -0.25); c.fillRect(0, bgY + 6 + 240, VW, VH);
+    c.save(); c.translate(Math.round(-cam + sx), Math.round(-camY + sy));
+    const x0 = Math.max(0, cam - 4), x1 = Math.min(G.Hm.length - 1, cam + VW + 4), bot = camY + VH + 8;
+    // water/lava in pits
+    const liq = look.liquid === 'lava' ? ['#ffe066', '#ff6a00', '#c01d00'] : look.liquid === 'swamp' ? ['#8fd3a8', '#3e8a5e', '#25553a'] : look.liquid === 'sky' ? ['#ffffff', 'rgba(255,255,255,.4)', '#ffffff'] : ['#a8ecff', '#3fb6e8', '#1565c0'];
+    { let run = -1; for (let x = x0; x <= x1 + 1; x++) { const pit = x <= x1 && G.Hm[x] !== G.Hm[x]; if (pit && run < 0) run = x; if (!pit && run >= 0) { const top = GY + 30; const g = c.createLinearGradient(0, top, 0, bot); g.addColorStop(0, liq[1]); g.addColorStop(1, liq[2]); c.fillStyle = g; c.fillRect(run, top, x - run, bot - top); c.fillStyle = liq[0]; for (let k = run; k < x; k += 3) c.fillRect(k, top - 1 + Math.sin((k + t * 1.5) / 9) * 1.5, 3, 2); run = -1; } } }
+    // ground: drawn once per 256-px piece into a picture and then just copied each frame (drawing the patterned,
+    // outlined ground every frame was the heaviest part of Kancil on slower phones)
+    for (let ci = Math.floor(x0 / GCW); ci <= Math.floor(x1 / GCW); ci++) { const ch = groundChunk(ci); if (ch) c.drawImage(ch.cv, ci * GCW, ch.y0); }
     // decorations on the ground
     G.E.deco.forEach((d) => { if (d.x < x0 - 30 || d.x > x1 + 30) return; const g = G.Hm[Math.round(d.x)]; if (g !== g) return; decoDraw(c, d, g, w, t); });
     // loops (behind the runner)
     G.E.loops.forEach((Lp) => { if (Lp.cx + Lp.r + 20 < x0 || Lp.cx - Lp.r - 20 > x1) return; const cy = Lp.gy - Lp.r; c.save(); c.lineWidth = 16; c.strokeStyle = G.pat; c.beginPath(); c.arc(Lp.cx, cy, Lp.r + 8, 0, 7); c.stroke(); c.lineWidth = 4; c.strokeStyle = w.grass; c.beginPath(); c.arc(Lp.cx, cy, Lp.r + 1, 0, 7); c.stroke(); c.lineWidth = 1.5; c.strokeStyle = X().shade(w.grass, 0.4); c.beginPath(); c.arc(Lp.cx, cy, Lp.r - 1, 0, 7); c.stroke(); c.lineWidth = 2; c.strokeStyle = 'rgba(0,0,0,.25)'; c.beginPath(); c.arc(Lp.cx, cy, Lp.r + 16, 0, 7); c.stroke(); c.restore(); });
     // platforms
-    G.E.plats.forEach((pl) => { if (pl.x + pl.w < x0 || pl.x > x1) return; c.fillStyle = G.pat; c.fillRect(pl.x, pl.y, pl.w, 14); c.fillStyle = w.grass; c.fillRect(pl.x, pl.y, pl.w, 5); c.fillStyle = X().shade(w.grass, 0.35); c.fillRect(pl.x, pl.y, pl.w, 1); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(pl.x, pl.y + 12, pl.w, 2); c.fillStyle = X().shade(w.dirt, -0.2); c.beginPath(); c.moveTo(pl.x + 8, pl.y + 14); c.lineTo(pl.x + pl.w / 2, pl.y + 30); c.lineTo(pl.x + pl.w - 8, pl.y + 14); c.fill(); });
+    if (!G.ppat) G.ppat = c.createPattern(songket(w), 'repeat'); G.E.plats.forEach((pl) => { if (pl.x + pl.w < x0 || pl.x > x1) return; c.fillStyle = G.ppat; c.fillRect(pl.x, pl.y, pl.w, 14); c.fillStyle = w.grass; c.fillRect(pl.x, pl.y, pl.w, 5); c.fillStyle = X().shade(w.grass, 0.35); c.fillRect(pl.x, pl.y, pl.w, 1); c.fillStyle = 'rgba(0,0,0,.3)'; c.fillRect(pl.x, pl.y + 12, pl.w, 2); c.fillStyle = X().shade(w.dirt, -0.2); c.beginPath(); c.moveTo(pl.x + 8, pl.y + 14); c.lineTo(pl.x + pl.w / 2, pl.y + 30); c.lineTo(pl.x + pl.w - 8, pl.y + 14); c.fill(); });
     // spikes, springs, speed pads
     G.E.spikes.forEach((s) => { const g = hAt(s.x); for (let k = 0; k < s.w; k += 8) { c.fillStyle = '#9aa0ab'; c.beginPath(); c.moveTo(s.x + k, g); c.lineTo(s.x + k + 4, g - 14); c.lineTo(s.x + k + 8, g); c.fill(); c.fillStyle = '#ffffff'; c.fillRect(s.x + k + 3, g - 12, 1, 6); } c.fillStyle = '#5b616e'; c.fillRect(s.x, g - 2, s.w, 3); });
     G.E.springs.forEach((s) => { const g = hAt(s.x), pr = s.t && t - s.t < 10, top = pr ? g - 22 : g - 12; c.fillStyle = '#5b616e'; c.fillRect(s.x - 10, g - 4, 20, 4); c.strokeStyle = '#c8ccd6'; c.lineWidth = 2; c.beginPath(); for (let y = g - 4; y > top + 3; y -= 3) c.lineTo(s.x + (((g - y) / 3) % 2 ? -5 : 5), y); c.stroke(); c.fillStyle = '#ffd23f'; c.fillRect(s.x - 11, top - 2, 22, 6); c.fillStyle = '#fff2b0'; c.fillRect(s.x - 11, top - 2, 22, 2); c.fillStyle = '#e5484d'; c.fillRect(s.x - 11, top + 3, 22, 1); });
@@ -467,7 +482,7 @@
     });
     G.parts.forEach((q) => { c.fillStyle = q.col; c.fillRect(Math.round(q.x), Math.round(q.y), q.s, q.s); });
     c.restore();
-    X().ambient(c, VW, VH, t, look.amb, cam);
+    if (!lite) X().ambient(c, VW, VH, t, look.amb, cam);
     if (G.online) {
       // friends as ghosts
       c.save(); c.translate(-cam, -camY);
@@ -769,6 +784,7 @@
     if (!ROOT || !document.body.contains(ROOT)) { destroy(); return; }
     if (!G || SCREEN !== 'game' || !G.ctx) return;
     const dt = Math.min(100, ts - (LAST || ts)); LAST = ts;
+    if (!G.paused && dt > 0) { G.slow = dt > 25 ? (G.slow || 0) + 1 : Math.max(0, (G.slow || 0) - 2); if (G.slow > 90) { G.slow = -1e9; document.documentElement.classList.add('lite'); } } // phone can't keep up for ~2 s → lighter drawing
     if (!G.paused) { ACC += dt; let n = 0; while (ACC >= 1000 / 60 && n < 4) { step(); ACC -= 1000 / 60; n++; if (!G) return; } if (n === 4) ACC = 0; if (G.coach) G.coach.tick(); }
     renderAll(); if (G.time % 6 === 0) hud();
   }

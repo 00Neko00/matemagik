@@ -88,7 +88,7 @@ jobs:
           retention-days: 30
 
       - name: Put the signed APK in download/ (only when asked)
-        if: (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-apk]'))
+        if: github.ref_name != 'main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-apk]')))
         run: |
           test -f "$RUNNER_TEMP/out/MateMagik.apk" || { echo "::error::The release APK is not signed, so nothing was published."; exit 1; }
           if [ "$GITHUB_REF_NAME" = "main" ]; then echo "::error::Publish on a branch, then merge it to main."; exit 1; fi

@@ -34,5 +34,6 @@ jobs:
           base64 -w0 "$KS" | gh secret set MM_KEYSTORE_B64 -R "$REPO"
           printf '%s' "$PASS" | gh secret set MM_KEY_PASS -R "$REPO"
           echo "Saved. Certificate fingerprint (public):"
-          keytool -list -v -keystore "$KS" -storepass "$PASS" | grep -m1 'SHA256:'
+          keytool -list -v -keystore "$KS" -storepass "$PASS" > "$RUNNER_TEMP/cert.txt"
+          grep -m1 'SHA256:' "$RUNNER_TEMP/cert.txt" || true
           shred -u "$KS"

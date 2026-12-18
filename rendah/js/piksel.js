@@ -910,8 +910,11 @@
     b.vy = Math.min(b.vy + 0.35, 8); b.y += b.vy; const floor = b.g * TS - b.h;
     if (b.y >= floor) { if (b.vy > 4) { G.shake = 8; puff(b.x + 24, floor + b.h, '#e8dcc8', 10, 2); } b.y = floor; b.vy = 0; b.on = 1; } else b.on = 0;
     G.players.forEach((p) => {
-      if (p.fin || p.dead || !touch(p, { x: b.x + 4, y: b.y + 6, w: b.w - 8, h: b.h - 6 })) return;
-      const fromTop = p.vy > 0 && p.y + p.h - p.vy <= b.y + 14;
+      if (p.fin || p.dead || !touch(p, { x: b.x + 2, y: b.y, w: b.w - 4, h: b.h })) return;
+      // Kinder stomp check: landing anywhere on the top half counts (also when the boss jumps up into you),
+      // the boss's sides are a little smaller, and it can't hurt you for a moment after you hit it.
+      const feetBefore = p.y + p.h - p.vy + Math.min(0, b.vy || 0), fromTop = p.vy > -1 && feetBefore <= b.y + b.h * 0.5;
+      if (!fromTop && (b.hurt > 25 || !touch(p, { x: b.x + 8, y: b.y + 12, w: b.w - 16, h: b.h - 12 }))) return;
       if (fromTop && b.hurt <= 0) {
         b.hp--; b.hurt = 70; p.vy = -9; G.shake = 12; SND.boss(); addCoins(p, 5); say(b.hp ? `💥 ${L('Kena! Lagi', 'Hit! Just')} ${b.hp} ${L('kali!', 'more!')}` : '', 90);
         if (b.hp <= 0) { b.gone = 1; for (let k = 0; k < 40; k++) puff(b.x + 24, b.y + 20, [b.tint, '#ffd23f', '#ffffff'][k % 3], 1, 4); addCoins(p, 30); G.flagX = 33 * TS; for (let y = b.g - 8; y < b.g; y++) G.T[y][33] = 'F'; say('🏆 ' + L('Bos tewas! Lari ke bendera!', 'Boss beaten! Run to the flag!'), 220); SND.flag(); }

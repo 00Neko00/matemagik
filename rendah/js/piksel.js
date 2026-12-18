@@ -177,6 +177,7 @@
     if (type === 'landak') { ell(8, 11.5, 5.5, 3.2, '#8a5a3b'); for (let x = 3; x <= 13; x += 2) { set(x, 7 + (x % 4 ? 0 : 1), '#cfd3dc'); set(x, 8, '#cfd3dc'); set(x, 9, '#9aa0ab'); } ell(12.5, 12, 1.8, 1.4, '#e8c9a8'); set(13, 11, eye); set(14, 12, '#ff8fb1'); rect(5, 14, 2, 1, '#5e3b25'); rect(10, 14, 2, 1, '#5e3b25'); }
     if (type === 'kelawar') { ell(8, 8, 2.6, 2.6, '#6a4c93'); set(7, 7, '#fff'); set(9, 7, '#fff'); set(6, 5, '#6a4c93'); set(10, 5, '#6a4c93'); const w = fr ? 5 : 8; rect(1, w, 5, 2, '#4a2f73'); rect(11, w, 5, 2, '#4a2f73'); }
     if (type === 'kura') { const up = fr ? -1 : 0; ell(7, 9 + up, 5.5, 4.2, '#2f9e44'); ell(7, 8 + up, 3.5, 2.6, '#5cc04e'); set(5, 8 + up, '#2a7a2e'); set(8, 7 + up, '#2a7a2e'); ell(13, 9 + up, 2.2, 2, '#f5d76e'); set(14, 8 + up, '#1d1726'); rect(3, 13, 2, 2, '#f5d76e'); rect(9, 13, 2, 2, '#f5d76e'); }
+    if (type === 'sshell') { ell(8, 10.5, 5.5, 4.6, '#c56bd6'); ell(8, 10.5, 3.4, 2.8, '#e9a3f2'); ell(8, 10.5, 1.6, 1.3, '#c56bd6'); set(8, 10, '#8e3fa1'); set(6 + fr, 8, '#ffffff'); rect(3, 14, 10, 1, '#f5d76e'); if (fr === 2) { set(13, 12, '#f5d76e'); set(14, 11, eye); } }
     if (type === 'shell') { ell(8, 11, 6, 4.4, '#2f9e44'); ell(8, 10, 4, 2.8, '#5cc04e'); rect(3, 13, 10, 1, '#f5d76e'); set(6, 9 + fr, '#2a7a2e'); set(9, 10 - fr, '#2a7a2e'); }
     if (type === 'ketam') { const t = tint || '#e5484d'; ell(8, 11, 5.5, 3.5, t); set(6, 7, t); set(10, 7, t); set(6, 6, '#ffffff'); set(10, 6, '#ffffff'); set(6, 5, eye); set(10, 5, eye); set(7, 12, shade(t, -0.35)); set(8, 12, shade(t, -0.35)); set(9, 12, shade(t, -0.35)); ell(2.5, 9 + fr, 1.8, 1.6, t); ell(13.5, 9 + fr, 1.8, 1.6, t); [4, 6, 10, 12].forEach((x) => set(x, 15, shade(t, -0.3))); }
     const cv = toCanvas(G); SPR.set(key, cv); return cv;
@@ -631,7 +632,7 @@
     SND.power(); puff(p.x + 5, p.y + 6, '#fff6a8', 14, 2.2);
     if (k === 'mango') { if (!p.big) { p.big = true; p.y -= 12; p.h = 26; p.w = 12; } else addCoins(p, 5); }
     else if (k === 'star') p.star = 600;
-    else { if (!p.big) { p.big = true; p.y -= 12; p.h = 26; p.w = 12; } p.pow = k; p.fly = 90; }
+    else { if (!p.big) { p.big = true; p.y -= 12; p.h = 26; p.w = 12; } if ((k === 'cili' || k === 'ais') && p.pow === k) { p.lvl = Math.min(3, (p.lvl || 1) + 1); say(`${POW[k].i.repeat(p.lvl)} ${L('Kuasa naik! Tahap ', 'Power up! Level ')}${p.lvl}${p.lvl === 3 ? ' — MAX!' : ''}`, 160); SND.unlock(); return; } p.pow = k; p.lvl = 1; p.fly = 90; }
     const seen = SAVE.seen || (SAVE.seen = {}); if (!seen[k]) { seen[k] = 1; save(); say(`🆕 ${POW[k].i} ${L(POW[k].ms, POW[k].en)}`, 300); } else say(`${POW[k].i} ${L(POW[k].ms.split(' — ')[0], POW[k].en.split(' — ')[0])}!`, 100);
   }
 
@@ -646,7 +647,8 @@
   function kill(e, how) { e.alive = 0; e.dead = 40; e.how = how || ''; SND.stomp(); puff(e.x + 7, e.y + 6, how === 'ice' ? '#bdf4ff' : '#ffffff', 6, 1.4); }
   function hurt(p) {
     if (p.inv > 0 || p.star > 0 || p.fin || p.dead) return;
-    if (p.pow) { p.pow = ''; p.inv = 100; SND.hurt(); say('💥 ' + L('Kuasa hilang!', 'Lost your power!'), 80); return; }
+    if (p.pow && (p.lvl || 1) > 1) { p.lvl--; p.inv = 100; SND.hurt(); say(`${POW[p.pow].i.repeat(p.lvl)} ${L('Tahap kuasa turun', 'Power level down')}`, 80); return; }
+    if (p.pow) { p.pow = ''; p.lvl = 1; p.inv = 100; SND.hurt(); say('💥 ' + L('Kuasa hilang!', 'Lost your power!'), 80); return; }
     if (p.big) { p.big = false; p.h = 14; p.w = 10; p.y += 12; p.inv = 100; SND.hurt(); return; }
     die(p);
   }
@@ -695,8 +697,10 @@
       p.glide = !p.on && inp.j && p.vy > 0.6 && (an.pw === 'glide' || (p.pow === 'wau' && p.fly <= 0));
       p.flying = 0; if (p.pow === 'wau' && inp.j && !p.on && p.fly > 0 && p.vy > -2.5 && !p.buf) { p.vy = Math.max(p.vy - 0.8, -3.2); p.fly--; p.flying = 1; if (G.time % 6 === 0) G.parts.push({ x: p.x + 2, y: p.y + p.h, vx: -0.5, vy: 0.5, life: 16, col: '#ff8fd0', s: 2 }); }
       if (an.pw === 'pound' && dE && !p.on && !p.pound) { p.pound = 1; p.vy = 8.5; p.vx = 0; SND.boost(); }
-      if (aE && (p.pow === 'cili' || p.pow === 'ais') && p.cool <= 0 && G.shots.filter((s) => s.p === p).length < 2) {
-        const ice = p.pow === 'ais'; G.shots.push({ p, k: ice ? 'ice' : 'fire', x: p.x + (p.face > 0 ? p.w : -6), y: p.y + 6, vx: (ice ? 4.2 : 3.8) * p.face, vy: ice ? 0 : 1, life: ice ? 70 : 170 });
+      const lv = p.lvl || 1;
+      if (aE && (p.pow === 'cili' || p.pow === 'ais') && p.cool <= 0 && G.shots.filter((s) => s.p === p).length < 2 * lv) {
+        const ice = p.pow === 'ais', fan = [[0, ice ? 0 : 1], [-0.3, ice ? -1.1 : -2.6], [-0.6, ice ? 1.1 : -4.6]].slice(0, lv);
+        fan.forEach(([dx, vy]) => G.shots.push({ p, k: ice ? 'ice' : 'fire', x: p.x + (p.face > 0 ? p.w : -6), y: p.y + 6, vx: (ice ? 4.2 : 3.8 + dx) * p.face, vy, life: ice ? 70 : 170 }));
         p.cool = 12; beep(ice ? 1200 : 700, ice ? 600 : 300, 0.12, 'square', 0.04);
       }
     }
@@ -767,6 +771,7 @@
         e.y += e.vy; e.on = 0; const by = Math.floor((e.y + e.h) / TS), xa = Math.floor((e.x + 2) / TS), xb = Math.floor((e.x + e.w - 2) / TS);
         if (e.vy >= 0 && (solid(xa, by) || solid(xb, by) || tAt(xa, by) === '=' || tAt(xb, by) === '=')) { e.y = by * TS - e.h; e.vy = 0; e.on = 1; }
         if (e.y > VH * TS) e.alive = 0;
+        if (e.shell && Math.abs(e.vx) < 0.1 && ++e.shellT > 360) { e.shell = 0; e.h = 12; e.y -= 2; e.vx = (e.dir || -1) * 0.4 * (G.espd || 1); } // pops back out
         if (e.shell && Math.abs(e.vx) > 2) G.enemies.forEach((o) => { if (o !== e && o.alive && o.k !== 'api' && touch(e, o)) { kill(o); addCoins(null, 1); } });
       }
       G.players.forEach((p) => {
@@ -775,10 +780,10 @@
         if (p.star > 0 && e.k !== 'api') { kill(e); addCoins(p, 1); return; }
         if (p.pound && e.k !== 'landak' && e.k !== 'api') { kill(e); return; }
         const fromTop = p.vy > 0 && p.y + p.h - p.vy <= e.y + 6;
-        if (e.k === 'kura' && e.shell && Math.abs(e.vx) < 0.1) { e.vx = (p.x + p.w / 2 < e.x + e.w / 2 ? 1 : -1) * 5; SND.stomp(); p.inv = Math.max(p.inv, 12); if (fromTop) p.vy = -5; return; }
+        if (e.shell && Math.abs(e.vx) < 0.1) { e.vx = (p.x + p.w / 2 < e.x + e.w / 2 ? 1 : -1) * 5; SND.stomp(); p.inv = Math.max(p.inv, 12); if (fromTop) p.vy = -5; return; }
         if (fromTop && e.k !== 'landak' && e.k !== 'api') {
-          if (e.k === 'kura' && !e.shell) { e.shell = 1; e.vx = 0; e.h = 10; e.y += 2; SND.stomp(); }
-          else if (e.k === 'kura') { e.vx = 0; SND.stomp(); }
+          if ((e.k === 'kura' || e.k === 'siput') && !e.shell) { e.shell = 1; e.shellT = 0; e.vx = 0; e.h = 10; e.y += 2; SND.stomp(); } // hides in its shell
+          else if (e.shell) { e.vx = 0; e.shellT = 0; SND.stomp(); }
           else kill(e);
           p.vy = p.an.pw === 'dash' ? -8.2 : -6.2; p.jumps = 1; addCoins(p, 1);
         } else if (p.inv <= 0) hurt(p);
@@ -787,7 +792,7 @@
   }
   function stepShots() {
     G.shots = G.shots.filter((s) => {
-      s.life--; s.x += s.vx;
+      s.life--; s.x += s.vx; if (s.k === 'ice' && s.vy) s.y += s.vy;
       if (solid(Math.floor((s.x + 3) / TS), Math.floor((s.y + 3) / TS))) { puff(s.x, s.y, s.k === 'ice' ? '#bdf4ff' : '#ffb02e', 4, 1); return false; }
       if (s.k === 'fire') { s.vy += 0.35; s.y += s.vy; if (solid(Math.floor((s.x + 3) / TS), Math.floor((s.y + 6) / TS)) || tAt(Math.floor((s.x + 3) / TS), Math.floor((s.y + 6) / TS)) === '=') { s.y = Math.floor((s.y + 6) / TS) * TS - 6; s.vy = -3.4; } }
       for (const e of G.enemies) if (e.alive && e.k !== 'api' && !e.frozen && s.x < e.x + e.w && s.x + 6 > e.x && s.y < e.y + e.h && s.y + 6 > e.y) {
@@ -887,7 +892,7 @@
     G.enemies.forEach((e) => {
       if (!e.alive && !e.dead) return;
       if (e.k === 'api') { if (e.y < VH * TS) { const gl = c.createRadialGradient(e.x + 6, e.y + 6, 1, e.x + 6, e.y + 6, 14); gl.addColorStop(0, 'rgba(255,200,80,.8)'); gl.addColorStop(1, 'rgba(255,90,0,0)'); c.fillStyle = gl; c.fillRect(e.x - 8, e.y - 8, 28, 28); c.fillStyle = '#ff6a00'; c.beginPath(); c.arc(e.x + 6, e.y + 6, 6, 0, 7); c.fill(); c.fillStyle = '#ffe066'; c.beginPath(); c.arc(e.x + 5, e.y + 5, 3, 0, 7); c.fill(); c.fillStyle = '#1d1726'; c.fillRect(e.x + 3, e.y + 4, 1, 2); c.fillRect(e.x + 8, e.y + 4, 1, 2); } return; }
-      const img = enemySprite(e.shell ? 'shell' : e.k, e.shell ? (Math.abs(e.vx) > 1 ? (t >> 2) % 2 : 0) : (t >> 4) % 2, e.k === 'ketam' ? '#e5484d' : '');
+      const img = enemySprite(e.shell ? (e.k === 'siput' ? 'sshell' : 'shell') : e.k, e.shell ? (Math.abs(e.vx) > 1 ? (t >> 2) % 2 : e.shellT > 280 && (t >> 3) % 2 ? 2 : 0) : (t >> 4) % 2, e.k === 'ketam' ? '#e5484d' : '');
       c.save(); c.translate(Math.round(e.x + 7), Math.round(e.y + e.h)); if (e.dir > 0) c.scale(-1, 1); if (!e.alive) { if (e.how === 'ice') c.globalAlpha = e.dead / 40; else { c.scale(1, 0.35); c.globalAlpha = e.dead / 40; } } c.drawImage(img, -8, -16);
       if (e.frozen) { c.fillStyle = 'rgba(160,235,255,.6)'; c.fillRect(-9, -15, 18, 16); c.strokeStyle = '#ffffff'; c.strokeRect(-9, -15, 18, 16); } c.restore();
     });
@@ -1048,6 +1053,7 @@
     };
   }
   // ---------------- screens ----------------
+  let SHOPONLY = false;
   let ROOT = null, SCREEN = 'menu', RAF = 0, LAST = 0, ACC = 0, SHOP = { a: 'kucing' }, LOCAL = { n: 2, lv: '1' }, RES = null, MAPF = '';
   const URLS = new Map();
   const spr = (a, k, fr = 0) => { const key = a + k + fr; if (!URLS.has(key)) URLS.set(key, animalSprite(a, k, fr).toDataURL()); return URLS.get(key); };
@@ -1074,10 +1080,8 @@
       <div class="pk-hero">${img(sel.a, sel.k, 0, 'big')}<div><b>${esc(L(skinOf(sel.a, sel.k)[1], skinOf(sel.a, sel.k)[2]))}</b><small>✨ ${esc(L(AN[sel.a].pms, AN[sel.a].pen))}</small></div></div>
       <div class="pk-menubtns">
         <button class="pk-big c1" data-pk="map">▶ ${L('Pengembaraan', 'Adventure')}<small>${L('1000 peringkat · 8 tema Malaysia · bos setiap 10', '1000 levels · 8 Malaysian themes · a boss every 10')} · 🏆 ${topLv()}</small></button>
-        <button class="pk-big c2" data-pk="kancil">⚡ ${L('Kancil Kilat', 'Kancil Kilat')} ↗<small>${L('Permainan laju gaya lain: lereng, gelung & cincin!', 'Our other game: speed, slopes, loops & rings!')}</small></button>
         <button class="pk-big c4" data-pk="online">👥 ${L('Main Bersama Dalam Talian', 'Play Together Online')}<small>${L('2–4 pemain, setiap orang di telefon sendiri — jemput dengan pautan', '2–4 players, each on their own phone — invite with a link')}</small></button>
         <button class="pk-big c6" data-pk="play:1">❓ ${L('Cara Main', 'How to Play')}<small>${L('Belajar langkah demi langkah di Peringkat 1', 'Learn step by step in Level 1')}</small></button>
-        <button class="pk-big c5" data-pk="shop">🛒 ${L('Kedai Haiwan', 'Animal Shop')}<small>${L('Buka haiwan baharu & skin dengan syiling', 'Unlock animals & skins with coins')}</small></button>
       </div>
       <p class="pk-help">⌨️ ${L('← →: gerak · ↑ / Space: lompat · X / Shift: lari & tembak · ↓: hentak (beruang)', '← →: move · ↑ / Space: jump · X / Shift: run & shoot · ↓: pound (bear)')} · 🎮 ${L('Gamepad disokong', 'Gamepads supported')}</p>
       <p class="pk-help">✨ ${L('Hantuk Kotak Kuasa untuk kuasa (🥭 besar, 🌶️ bola api, ⭐ kebal, 🪁 terbang, ❄️ ais, 🧲 magnet). Pijak musuh, elak lubang, kalahkan bos dengan pijak kepalanya 3 kali. 🔓 Habis peringkat? Jawab soalan matematik untuk buka peringkat seterusnya.', 'Bump Power Blocks for power-ups (🥭 big, 🌶️ fireballs, ⭐ star, 🪁 fly, ❄️ ice, 🧲 magnet). Stomp enemies, avoid pits, stomp the boss 3 times. 🔓 Finished a level? Answer a maths question to unlock the next one.')}</p></div>`;
@@ -1233,7 +1237,7 @@
   }
   function hud() {
     if (!ROOT || !G) return; const ps = ROOT.querySelector('.pk-ps'); if (!ps) return;
-    ps.innerHTML = `<span class="pk-chip life">🐾×${G.online ? '∞' : Math.max(0, RUN.lives)}</span><span class="pk-chip life">⏱ ${G.online ? '' : Math.ceil(G.clock / 60)}</span>` + G.players.map((p) => `<span class="pk-chip" style="--c:${PCOL[p.i]}">${img(p.a, p.k, 0, 'tiny')}${G.players.length > 1 ? `<b>P${p.i + 1}</b>` : ''}<em>🪙${p.coins}</em>${p.big ? '<i>⬆</i>' : ''}${p.pow ? POW[p.pow].i : ''}${p.star > 0 ? '⭐' : ''}${p.fin ? ` 🏁${p.rank}` : ''}${p.dead ? ' 💫' : ''}</span>`).join('');
+    ps.innerHTML = `<span class="pk-chip life">🐾×${G.online ? '∞' : Math.max(0, RUN.lives)}</span><span class="pk-chip life">⏱ ${G.online ? '' : Math.ceil(G.clock / 60)}</span>` + G.players.map((p) => `<span class="pk-chip" style="--c:${PCOL[p.i]}">${img(p.a, p.k, 0, 'tiny')}${G.players.length > 1 ? `<b>P${p.i + 1}</b>` : ''}<em>🪙${p.coins}</em>${p.big ? '<i>⬆</i>' : ''}${p.pow ? POW[p.pow].i.repeat(p.pow === 'cili' || p.pow === 'ais' ? p.lvl || 1 : 1) : ''}${p.star > 0 ? '⭐' : ''}${p.fin ? ` 🏁${p.rank}` : ''}${p.dead ? ' 💫' : ''}</span>`).join('');
     const m = ROOT.querySelector('.pk-msg'); if (m) { m.textContent = G.msgT > 0 ? G.msg : ''; m.classList.toggle('on', G.msgT > 0); }
   }
   function modalHud() {
@@ -1275,7 +1279,7 @@
     const [a, x, y] = b.dataset.pk.split(':');
     if (a === 'exit') { destroy(); location.hash = CFG.back || '#/'; return; }
     if (a === 'music') { SAVE.music = !SAVE.music; save(); music(SCREEN === 'game' && SAVE.music, G && G.lv.world, null, G && G.lv.kind === 'boss' ? 'pikselBoss' : 'piksel'); b.textContent = SAVE.music ? '🎵' : '🔇'; return; }
-    if (a === 'menu') { show('menu'); return; }
+    if (a === 'menu') { if (SHOPONLY) { destroy(); location.hash = CFG.back || '#/'; return; } show('menu'); return; }
     if (a === 'map') { MAPF = 0; show('map'); return; }
     if (a === 'wpage') { MAPF = clamp(+x, 1, NLV / 10); show('map'); return; }
     if (a === 'unlock') { const n = +x; unlockQuiz(ROOT, n, () => { SAVE.top = Math.max(topLv(), n); save(); }, (play) => { if (play) startSolo(String(n), false); else show(SCREEN); }); return; }
@@ -1346,7 +1350,7 @@
     else if (canGuest()) { ON.busy = true; show('online'); asGuest().then(() => { ON.busy = false; go(); }).catch((e) => { ON.busy = false; ON.pending = code; ON.err = e.message; show('online'); }); } // invited by link: join as a guest straight away
     else show('online');
   }
-  function view(params, cfg) { const room = params && params.get && params.get('room'); setTimeout(() => { mount(cfg); if (room) joinFromLink(room); }, 0); if (room && ROOT && document.body.contains(ROOT)) return ''; return `<div class="pk-holder">🐾 ${L('Memuatkan Geng Haiwan Piksel…', 'Loading Pixel Animal Crew…')}</div>`; }
+  function view(params, cfg) { const room = params && params.get && params.get('room'), shopOnly = !!(params && params.get && params.get('shop')); setTimeout(() => { SHOPONLY = shopOnly; mount(cfg); if (room) joinFromLink(room); else if (shopOnly) show('shop'); }, 0); if (room && ROOT && document.body.contains(ROOT)) return ''; return `<div class="pk-holder">🐾 ${L('Memuatkan Geng Haiwan Piksel…', 'Loading Pixel Animal Crew…')}</div>`; }
 
   function css() {
     if (document.getElementById('pkCss')) return;

@@ -269,7 +269,7 @@
   }
 
   function interact(p) {
-    if (p.gone) return;
+    if (p.gone) return; if (p.kickT > 0) p.kickT--;
     const pr = (p.spin || p.crouch) ? 12 : 16, pcx = p.x, pcy = p.y - pr;
     const touch = (x, y, rx, ry) => Math.abs(pcx - x) < rx && Math.abs(pcy - y) < ry;
     const attacking = p.spin || p.star > 0 || p.pound || p.loop;
@@ -279,7 +279,11 @@
     if (!p.dead) for (const e of G.E.enemies) {
       if (!e.alive || Math.abs(e.x - p.x) > 60) continue;
       if (touch(e.x, e.y - 10, 18, 20)) {
-        if (attacking || (p.vy > 1 && !p.on && pcy < e.y - 8)) { kill(e, p); if (!p.on && !p.loop) p.vy = readInput(p).j ? -6.5 : -4.5; }
+        const stomp = p.vy > 1 && !p.on && pcy < e.y - 8, bounce = () => { if (!p.on && !p.loop) p.vy = readInput(p).j ? -6.5 : -4.5; };
+        if (e.k === 'siput' && !e.shell && (attacking || stomp)) { e.shell = 1; e.shellT = 0; e.vx = 0; X().SND.stomp(); burst(e.x, e.y - 8, '#e9a3f2', 6, 2); bounce(); p.kickT = 12; } // snail hides in its shell
+        else if (e.shell && Math.abs(e.vx) < 0.1) { if (p.kickT > 0) continue; e.vx = (p.x < e.x ? 1 : -1) * 7.5; e.kx = e.x; e.by = p; e.shellT = 0; X().SND.stomp(); p.kickT = 16; if (stomp) bounce(); } // kick it!
+        else if (e.shell) { if (p.kickT > 0) continue; if (stomp) { e.vx = 0; e.shellT = 0; X().SND.stomp(); bounce(); p.kickT = 12; } else if (p.star > 0) kill(e, p); else hurt(p); } // a sliding shell hurts — jump on it to stop it
+        else if (attacking || stomp) { kill(e, p); bounce(); }
         else hurt(p);
       }
     }
@@ -314,6 +318,11 @@
       e.ph += 0.05; const f = G.espd;
       if (e.k === 'kelawar') { e.x += e.vx * f; if (e.x < e.x0 || e.x > e.x1) e.vx = -e.vx; e.y = e.base + Math.sin(e.ph * 1.5 * f) * 16 + 12; }
       else if (e.k === 'katak') { if (e.jy === undefined) e.jy = 0; e.jv = (e.jv || 0) + 0.25; e.jy = Math.min(0, e.jy + e.jv); if (e.jy === 0 && Math.sin(e.ph * 2 * f) > 0.95) e.jv = -4.5; e.x += e.vx * 0.8 * f; if (e.x < e.x0 || e.x > e.x1) e.vx = -e.vx; const g = hAt(e.x); if (g === g) e.y = g + e.jy; }
+      else if (e.shell) { // a kicked shell slides along the ground and knocks out other enemies; falls into pits
+        if (Math.abs(e.vx) < 0.1) { if (++e.shellT > 360) { e.shell = 0; e.vx = (Math.random() < 0.5 ? -1 : 1) * 0.6; e.x0 = e.x - 60; e.x1 = e.x + 60; } }
+        else { const nx = e.x + e.vx, g = hAt(nx); if (g !== g) { e.alive = false; e.dead = 0; continue; } if (g < e.y - 12) { e.vx = -e.vx; X().SND.brick(); } else { e.x = nx; e.y = g; } if (Math.abs(e.x - (e.kx || e.x)) > 900) { e.alive = false; e.dead = 0; continue; }
+          for (const o of G.E.enemies) if (o !== e && o.alive && Math.abs(o.x - e.x) < 16 && Math.abs(o.y - e.y) < 24) kill(o, e.by); }
+      }
       else { const nx = e.x + e.vx * f, g = hAt(nx); if (g !== g || nx < e.x0 || nx > e.x1) e.vx = -e.vx; else { e.x = nx; e.y = g; } }
     }
     G.loose = G.loose.filter((r) => { r.vy += 0.12; r.x += r.vx; r.y += r.vy; const g = hAt(r.x); if (g === g && r.y > g - 6 && r.vy > 0) { r.y = g - 6; r.vy *= -0.75; } if (r.grab > 0) r.grab--; return --r.t > 0; });
@@ -435,7 +444,7 @@
     const rf = (t >> 3) % 4; G.E.rings.forEach((r) => { if (r.got || r.x < x0 - 10 || r.x > x1 + 10) return; c.drawImage(ringImg(rf), Math.round(r.x - 8), Math.round(r.y - 8)); });
     G.loose.forEach((r) => { if (r.t < 60 && (t >> 2) % 2) return; c.drawImage(ringImg((t >> 2) % 4), Math.round(r.x - 8), Math.round(r.y - 8)); });
     // enemies
-    G.E.enemies.forEach((e) => { if ((!e.alive && !e.dead) || e.x < x0 - 30 || e.x > x1 + 30) return; const img = X().enemySprite(e.k, (t >> 4) % 2, e.k === 'ketam' ? '#e5484d' : ''); c.save(); c.translate(Math.round(e.x), Math.round(e.y)); if (e.vx > 0) c.scale(-1, 1); if (!e.alive) { c.globalAlpha = e.dead / 30; c.scale(1, 0.4); } c.drawImage(img, -16, -30, 32, 32); c.restore(); });
+    G.E.enemies.forEach((e) => { if ((!e.alive && !e.dead) || e.x < x0 - 30 || e.x > x1 + 30) return; const img = X().enemySprite(e.shell ? 'sshell' : e.k, e.shell ? (Math.abs(e.vx) > 1 ? (t >> 2) % 2 : e.shellT > 280 && (t >> 3) % 2 ? 2 : 0) : (t >> 4) % 2, e.k === 'ketam' ? '#e5484d' : ''); c.save(); c.translate(Math.round(e.x), Math.round(e.y)); if (e.vx > 0) c.scale(-1, 1); if (!e.alive) { c.globalAlpha = e.dead / 30; c.scale(1, 0.4); } c.drawImage(img, -16, -30, 32, 32); c.restore(); });
     G.critters.forEach((q) => c.drawImage(critterImg((t >> 3) % 2), Math.round(q.x - 5), Math.round(q.y - 9)));
     // boss
     const b = G.boss; if (b && !b.gone && b.st !== 'wait') { const img = X().bossSprite((t >> 4) % 2, G.w.boss, b.hurt > 0 && (t >> 2) % 2); c.save(); c.translate(Math.round(b.x), Math.round(b.y)); if (b.vx > 0) c.scale(-1, 1); if (b.st === 'hover' || b.st === 'enter' || b.st === 'rise') { c.fillStyle = 'rgba(127,231,255,.6)'; for (let k = 0; k < 3; k++) c.fillRect(-20 + k * 16, 2 + ((t + k * 3) % 6), 8, 4); } c.drawImage(img, -42, -64, 84, 72); c.restore();
@@ -640,7 +649,7 @@
       <div class="pk-menubtns"><button class="pk-big c4" data-kk="map">▶ ${L('Mula Berlari', 'Start Running')}<small>${L('1000 peringkat · 8 tema Malaysia · bos setiap 10', '1000 levels · 8 Malaysian themes · a boss every 10')} · 🏆 ${topLv()}</small></button>
       <button class="pk-big c3" data-kk="online">👥 ${L('Main Bersama Dalam Talian', 'Play Together Online')}<small>${L('2–4 pemain, setiap orang di telefon sendiri — jemput dengan pautan', '2–4 players, each on their own phone — invite with a link')}</small></button>
       <button class="pk-big c6" data-kk="play:1">❓ ${L('Cara Main', 'How to Play')}<small>${L('Belajar langkah demi langkah di Peringkat 1', 'Learn step by step in Level 1')}</small></button>
-      <button class="pk-big c5" data-kk="shop">🛒 ${L('Kedai Haiwan & Skin', 'Animal & Skin Shop')}<small>${L('Syiling dikongsi dengan Geng Haiwan Piksel', 'Coins are shared with Pixel Animal Crew')}</small></button></div>
+</div>
       <p class="pk-help">⌨️ ${L('← →: lari · ↑ / Space: lompat berpusing · ↓: berguling · ↓ + lompat berulang, lepas ↓: pecut pusing!', '← →: run · ↑ / Space: spin jump · ↓: roll · hold ↓ + tap jump, release ↓: spin dash!')}<br>💍 ${L('Kumpul cincin — bila dilanggar, cincin bertabur (kutip semula!). Tiada cincin = hilang nyawa.', 'Collect rings — when hit, they scatter (grab them back!). No rings = lose a life.')}<br>🔓 ${L('Habis peringkat? Jawab soalan matematik untuk buka peringkat seterusnya.', 'Finished a level? Answer a maths question to unlock the next one.')}</p></div>`;
   }
   function vMap() { if (!MAPW) MAPW = Math.floor((topLv() - 1) / 10) + 1; return `<div class="pk-scr pk-map">${top('menu')}<h2>⚡ ${L('Peta Larian', 'Run Map')}</h2>${X().worldPage(MAPW, LEVELS, rec(), topLv(), 'kk')}</div>`; }

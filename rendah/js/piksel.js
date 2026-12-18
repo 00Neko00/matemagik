@@ -1075,8 +1075,7 @@
       <div class="pk-menubtns">
         <button class="pk-big c1" data-pk="map">▶ ${L('Pengembaraan', 'Adventure')}<small>${L('1000 peringkat · 8 tema Malaysia · bos setiap 10', '1000 levels · 8 Malaysian themes · a boss every 10')} · 🏆 ${topLv()}</small></button>
         <button class="pk-big c2" data-pk="kancil">⚡ ${L('Kancil Kilat', 'Kancil Kilat')} ↗<small>${L('Permainan laju gaya lain: lereng, gelung & cincin!', 'Our other game: speed, slopes, loops & rings!')}</small></button>
-        <button class="pk-big c3" data-pk="local">👥 ${L('Main Bersama', 'Play Together')}<small>${L('2–4 pemain, satu skrin (papan kekunci / gamepad)', '2–4 players, one screen (keyboard / gamepads)')}</small></button>
-        <button class="pk-big c4" data-pk="online">🌐 ${L('Lumba Dalam Talian', 'Online Race')}<small>${L('Setiap orang di peranti sendiri, guna kod bilik', 'Everyone on their own device, with a room code')}</small></button>
+        <button class="pk-big c4" data-pk="online">👥 ${L('Main Bersama Dalam Talian', 'Play Together Online')}<small>${L('2–4 pemain, setiap orang di telefon sendiri — jemput dengan pautan', '2–4 players, each on their own phone — invite with a link')}</small></button>
         <button class="pk-big c6" data-pk="play:1">❓ ${L('Cara Main', 'How to Play')}<small>${L('Belajar langkah demi langkah di Peringkat 1', 'Learn step by step in Level 1')}</small></button>
         <button class="pk-big c5" data-pk="shop">🛒 ${L('Kedai Haiwan', 'Animal Shop')}<small>${L('Buka haiwan baharu & skin dengan syiling', 'Unlock animals & skins with coins')}</small></button>
       </div>
@@ -1140,7 +1139,7 @@
     if (ON.busy) return; ON.busy = true; ON.err = '';
     try { const CH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let code = ''; for (let i = 0; i < 6; i++) code += CH[(Math.random() * CH.length) | 0];
       const lv = LEVELS[topLv() - 1] || LEVELS[0];
-      await rref(code).set({ host: myId(), seats: [myId()], state: 'lobby', level: lv.key, startAt: 0, round: 0, created: Date.now() });
+      await rref(code).set({ host: myId(), seats: [myId()], state: 'lobby', level: lv.key, startAt: 0, round: 0, created: Date.now(), game: 'piksel' });
       ON.code = code; await pset({ ready: false, fin: 0 }); listen(code);
     } catch (e) { ON.err = /permission/i.test(e.message) ? L('Belum boleh — admin perlu Publish peraturan Firestore terkini.', 'Not yet — the admin must Publish the latest Firestore rules.') : e.message; }
     ON.busy = false; show('online');
@@ -1149,6 +1148,7 @@
     code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 6) { ON.err = L('Kod bilik ada 6 huruf/nombor.', 'Room codes have 6 letters/numbers.'); show('online'); return; }
     if (ON.busy) return; ON.busy = true; ON.err = '';
     try { const s = await rref(code).get(); if (!s.exists) throw new Error(L('Bilik tidak dijumpai.', 'Room not found.')); const d = s.data();
+      if (d.game && d.game !== 'piksel') { ON.busy = false; destroy(); location.hash = '#/' + d.game + '?room=' + code; return; } // a Kancil Kilat room: open that game
       if (d.state !== 'lobby') throw new Error(L('Perlumbaan sudah bermula. Tunggu pusingan seterusnya.', 'The race has started. Wait for the next round.'));
       if (!(d.seats || []).includes(myId())) { if ((d.seats || []).length >= 4) throw new Error(L('Bilik penuh (4 pemain).', 'Room is full (4 players).')); await rref(code).update({ seats: FV().arrayUnion(myId()) }); }
       ON.code = code; await pset({ ready: false, fin: 0 }); listen(code);
@@ -1170,13 +1170,13 @@
   }
   function vOnline() {
     const S = sy();
-    if (!myId()) return `<div class="pk-scr pk-online">${top('menu')}<h2>🌐 ${L('Lumba Dalam Talian', 'Online Race')}</h2>
+    if (!myId()) return `<div class="pk-scr pk-online">${top('menu')}<h2>👥 ${L('Main Bersama Dalam Talian', 'Play Together Online')}</h2>
       ${ON.err ? `<div class="pk-err">⚠️ ${esc(ON.err)}</div>` : ''}
       <div class="pk-card center">${ON.pending ? `<p>🔗 ${L('Kamu dijemput ke bilik', 'You are invited to room')} <span class="pk-codebig">${esc(ON.pending)}</span></p>` : ''}
         ${canGuest() ? `<button class="pk-btn big gold" data-pk="oguest" ${ON.busy ? 'disabled' : ''}>🎮 ${L('Main sebagai tetamu', 'Play as a guest')}</button><p class="pk-help">${L('Tidak perlu akaun — nama dari profil peranti ini digunakan.', 'No account needed — the name from this device\'s profile is used.')}</p>` : ''}
         <p>🔑 ${L('Atau log masuk (akaun murid / ibu bapa) untuk guna akaun sendiri.', 'Or log in (student / parent account) to use your own account.')}</p></div></div>`;
     const r = ON.room;
-    if (!r) return `<div class="pk-scr pk-online">${top('menu')}<h2>🌐 ${L('Lumba Dalam Talian', 'Online Race')}</h2>
+    if (!r) return `<div class="pk-scr pk-online">${top('menu')}<h2>👥 ${L('Main Bersama Dalam Talian', 'Play Together Online')}</h2>
       ${ON.err ? `<div class="pk-err">⚠️ ${esc(ON.err)}</div>` : ''}
       <div class="pk-card"><h3>➕ ${L('Cipta bilik', 'Create a room')}</h3><p>${L('Dapatkan kod 6 huruf dan kongsi dengan 1–3 kawan.', 'Get a 6-letter code and share it with 1–3 friends.')}</p><button class="pk-btn gold" data-pk="oc" ${ON.busy ? 'disabled' : ''}>${L('Cipta bilik', 'Create room')}</button></div>
       <div class="pk-card"><h3>🔑 ${L('Sertai bilik', 'Join a room')}</h3><input class="pk-code" id="pkCode" maxlength="6" placeholder="ABC123" autocomplete="off" value="${esc(ON.pending)}"><button class="pk-btn" data-pk="oj" ${ON.busy ? 'disabled' : ''}>${L('Sertai', 'Join')}</button></div>

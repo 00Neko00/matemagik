@@ -1278,3 +1278,11 @@ html.lite .fx,html.lite .fx *,html.lite .fx *::before{animation:none!important}
 .lv-hpme { margin: 10px 0; padding: 8px 12px; border-radius: 12px; background: rgba(80, 200, 120, .15); }
 .lv-hpov { max-width: 520px; margin: 0 auto; }
 .lv-hpov .lv-phone { min-height: auto; }
+/* Blackgate on phones: keep the card flip and a gentle float, drop the heavy full-screen effects that made it stutter */
+@media (pointer:coarse){
+  .lv-phone.bg.mature::after,.lv-phone.bg .bg-mfx .fog,.lv-phone.bg .bg-mfx .beam,.lv-phone.bg .bg-dust,.lv-phone.bg .bg-spark,.lv-phone.bg .bg-scanl,.lv-phone.bg .bg-fog{display:none!important}
+  .lv-phone.bg .bg-mfx .vig,.lv-phone.bg .bg-holo,.lv-phone.bg .bg-foil,.lv-phone.bg .wow::before,.lv-phone.bg .bg-bborder,.lv-phone.bg .bg-orbit,.lv-phone.bg .bg-ring i,.lv-phone.bg .bg-stars-bg,.lv-phone.bg .bg-back.legend{animation:none!important}
+  .lv-phone.bg .bg-card-in{will-change:transform}
+  .lv-phone.bg .bg-gal{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(5,3,3,.92)}
+}
+html.lite .lv-phone.bg .bg-card-in{animation:none}

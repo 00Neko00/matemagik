@@ -362,7 +362,8 @@
   function card(p) {
     const Rr = p.role; if (!Rr || !R[Rr.role]) return '';
     const d = R[Rr.role], fac = FACT[Rr.team || d.f], hunt = (Rr.team === 's' && Rr.role !== 'trick');
-    return `<div class="bg-card ${p.flip ? 'flip' : ''}" data-lv="flip" data-tilt><i class="bg-flash" ${p.flip && Date.now() - (p.flashAt || 0) < 900 ? '' : 'hidden'}></i><div class="bg-card-in">
+    const key = esc([Rr.role, Rr.team || '', (Rr.mates || []).join(','), (Rr.notes || []).length, MAT ? 1 : 0, window.LANG ? window.LANG() : ''].join('|'));
+    return `<div class="bg-card ${p.flip ? 'flip' : ''}" data-lv="flip" data-tilt data-k="${key}"><i class="bg-flash" ${p.flip && Date.now() - (p.flashAt || 0) < 900 ? '' : 'hidden'}></i><div class="bg-card-in">
       ${MAT ? `<div class="bg-face bg-back legend mat"><i class="bg-holo"></i><i class="bg-bborder"></i><i class="bg-dust"></i><i class="bg-dust"></i><i class="bg-dust"></i><i class="bg-dust"></i><i class="bg-dust"></i><i class="bg-dust"></i><i class="bg-dust"></i><i class="bg-dust"></i><div class="bg-frame"><small class="bg-rar">BLACKGATE PENITENTIARY</small><div class="bg-emb"><i class="bg-orbit"></i><div class="bg-seal">B</div></div><b>${L('DOSIER', 'DOSSIER')} Ω</b><small class="bg-sub">${L('SULIT · HANYA UNTUK MATA KAMU', 'CLASSIFIED · FOR YOUR EYES ONLY')}</small><small class="bg-tap">👆 ${L('Tekan untuk buka fail (tutup skrin!)', 'Tap to open the file (hide your screen!)')}</small></div></div>` : `<div class="bg-face bg-back legend"><i class="bg-holo"></i><i class="bg-bborder"></i><i class="bg-dust"></i><i class="bg-dust"></i><i class="bg-dust"></i><i class="bg-dust"></i><i class="bg-dust"></i><i class="bg-dust"></i><i class="bg-dust"></i><i class="bg-dust"></i><div class="bg-frame"><small class="bg-rar">★ ${L('LEGENDA', 'LEGENDARY')} ★</small><div class="bg-emb"><i class="bg-orbit"></i>${moon()}</div><b>BLACKGATE</b><small class="bg-sub">${L('Perintah Berkurung Sumpahan', 'Curfew of the Cursed')}</small><small class="bg-tap">👆 ${L('Tekan untuk lihat (tutup skrin!)', 'Tap to see (hide your screen!)')}</small></div></div>`}
       <div class="bg-face bg-front wow ${fac.cls} rar-${(PET[Rr.role] || [])[1] || 'common'}"><i class="bg-foil"></i>${sparks}${caseHead(Rr.role)}<span class="bg-badge ${fac.cls}">${L(fac.ms, fac.en)}</span>${petHtml(Rr.role)}<div class="bg-rname">${L(d.ms, d.en)}</div>
         <div class="bg-ability">${L(...d.d)}</div><div class="bg-quote">${L(...d.q)}</div>
@@ -511,7 +512,8 @@
 
   let tiltEl = null;
   const tilt = (e) => {
-    const el = e.target.closest && e.target.closest('[data-tilt]');
+    // phones: no tilt — a finger drag tilted the card mid-flip and left it stuck at an angle (looked glitchy)
+    const el = e.pointerType === 'touch' ? null : e.target.closest && e.target.closest('[data-tilt]');
     if (tiltEl && tiltEl !== el) { tiltEl.style.removeProperty('--rx'); tiltEl.style.removeProperty('--ry'); tiltEl.style.removeProperty('--mx'); tiltEl.classList.remove('tilting'); }
     tiltEl = el; if (!el) return;
     const b = el.getBoundingClientRect(), x = (e.clientX - b.left) / b.width, y = (e.clientY - b.top) / b.height;

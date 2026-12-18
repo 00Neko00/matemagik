@@ -1267,3 +1267,8 @@ html.lite .fx,html.lite .fx *,html.lite .fx *::before{animation:none!important}
 .bg-hosts{flex:1 1 100%;margin-top:4px;text-align:left}.bg-hosts summary{cursor:pointer;font-weight:600;padding:6px 0}
 .bg-hrow{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid var(--line)}
 .bg-hrow span{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bg-hrow .btn{flex:0 0 auto;width:auto}
+.gmsg.prev { opacity: .55; font-size: .9em; transition: opacity .2s; }
+.gmsg.prev small { font-weight: 900; margin-right: 4px; text-transform: uppercase; letter-spacing: .3px; }
+.gopt.reveal { animation: gReveal .7s ease-in-out 3; box-shadow: 0 0 0 4px #43b649; }
+@keyframes gReveal { 50% { transform: scale(1.06); } }
+.gmsg .bigname { font-size: 1.25em; color: #1f7a2e; }

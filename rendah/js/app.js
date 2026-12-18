@@ -1754,7 +1754,11 @@
     if (rec || !(k in S.p.games)) S.p.games[k] = Math.max(best, score);
     S.p.xp += score * 3; touchStreak(); Store.put(S.p);
     if (rec && score > 0) confetti();
-    if ((rec && score > 0) || score >= 10) award(0, rec ? L(`Rekod baharu dalam permainan: ${score}`, `New game record: ${score}`) : L(`Skor hebat dalam permainan: ${score}`, `Great game score: ${score}`));
+    // Game stickers: a record has to beat the old best by a real margin (a first play needs 5+),
+    // and at most 3 game stickers a day — so the album fills over weeks, not in one sitting.
+    const gs = S.p.gameStk && S.p.gameStk.d === today() ? S.p.gameStk : (S.p.gameStk = { d: today(), n: 0 });
+    const bigRec = rec && (best > 0 ? score >= best + 2 : score >= 5);
+    if ((bigRec || score >= 15) && gs.n < 3) { gs.n++; Store.put(S.p); award(0, bigRec ? L(`Rekod baharu dalam permainan: ${score}`, `New game record: ${score}`) : L(`Skor hebat dalam permainan: ${score}`, `Great game score: ${score}`)); }
     const area = $('#gameArea'); if (!area) return;
     area.insertAdjacentHTML('beforeend', `<div class="gover"><div class="gover-c">
       <div class="big-score great">${score}</div><h2>${rec && score ? L('🏆 Rekod baharu!', '🏆 New record!') : L('Tamat! 👏', 'Finished! 👏')}</h2><p>${esc(detail)} · +${score * 3} ⭐</p>

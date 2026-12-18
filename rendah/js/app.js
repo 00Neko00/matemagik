@@ -166,11 +166,18 @@
         const t = await (await fetch('config.js?v=' + Date.now(), { cache: 'no-store' })).text(), m = t.match(/webVersion:\s*'([^']+)'/);
         if (!m || m[1] === cur) return;
         const busy = /^#\/(latihan|ujian|kbat|main\/|live|sertai|kanak|piksel|kancil)/.test(location.hash) || !!document.querySelector('.gover.modal') || document.documentElement.classList.contains('pk-open');
-        const go2 = () => { S.reloading = true; try { window.Sync && Sync.flush && Sync.flush(); } catch (e) { /* */ } const clear = window.caches ? caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))).catch(() => {}) : Promise.resolve(); clear.then(() => setTimeout(() => location.reload(), 200)); };
+        const go2 = () => { S.reloading = true; try { window.Sync && Sync.flush && Sync.flush(); } catch (e) { /* */ } const clear = window.caches ? caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))).catch(() => {}) : Promise.resolve();
+          // the Android app keeps files for up to 10 min (no service worker): fetch every file fresh first, so the reload really gets the new version
+          const urls = [location.href.split('#')[0], ...[...document.scripts].map((x) => x.src), ...[...document.querySelectorAll('link[rel=stylesheet]')].map((x) => x.href)].filter((u) => u && u.startsWith(location.origin));
+          try { sessionStorage.setItem('mm_vr', m[1]); } catch (e) { /* */ }
+          clear.then(() => Promise.all(urls.map((u) => fetch(u, { cache: 'reload' }).catch(() => {})))).then(() => setTimeout(() => location.reload(), 150)); };
+        let tried = ''; try { tried = sessionStorage.getItem('mm_vr') || ''; } catch (e) { /* */ }
+        if (tried === m[1]) { shown = true; return; } // already reloaded once for this version — never loop
         if (!busy) { go2(); return; }
         shown = true; banner('webBanner', `🆕 ${L('Versi baharu MateMagik sudah sedia!', 'A new version of MateMagik is ready!')}`, `🔄 ${L('Muat semula', 'Refresh')}`, go2);
       } catch (e) { /* offline */ }
     };
+    S.checkSite = () => { shown = false; return check(); }; // also run by the 'Check for updates' button
     setTimeout(check, 2500); setInterval(check, 4 * 60e3);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
   }
@@ -2430,7 +2437,7 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
     if (a === 'print-sifir') { printSifir(); return; }
     if (a === 'jump') { e.preventDefault(); const el = document.getElementById(b.dataset.to); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'start' }); $$('#utabs a').forEach((x) => x.classList.toggle('on', x === b)); } return; }
     if (a === 'newex') { const key = `${b.dataset.t}-${b.dataset.id}|${window.LANG()}`; S.examples[key] = makeExamples(+b.dataset.t, b.dataset.id); const y = window.scrollY; render(); const el = document.getElementById('exTop'); if (el) { window.scrollTo(0, y); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); el.classList.add('ex-new'); } return; }
-    if (a === 'chkupd') { checkUpdate(true); return; }
+    if (a === 'chkupd') { checkUpdate(true); if (S.checkSite) { try { sessionStorage.removeItem('mm_vr'); } catch (e) { /* */ } S.checkSite(); } return; }
   });
 
   document.addEventListener('change', (e) => {

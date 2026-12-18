@@ -308,11 +308,18 @@
         const t = await (await fetch('config.js?v=' + Date.now(), { cache: 'no-store' })).text(), m = t.match(/webVersion:\s*'([^']+)'/);
         if (!m || m[1] === cur) return;
         const busy = /^#\/(latihan|kbat|ujian\/jalan|spm\/k[12]|main\/|live|piksel|kancil)/.test(location.hash) || !!(S.session || S.test || (S.paper && S.paper.begun)) || document.documentElement.classList.contains('pk-open');
-        const go2 = () => { S.reloading = true; try { if (S.p && window.Sync && Sync.flush) Sync.flush(S.p.id, S.p); } catch (e) { /* */ } const clear = window.caches ? caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))).catch(() => {}) : Promise.resolve(); clear.then(() => setTimeout(() => location.reload(), 200)); };
+        const go2 = () => { S.reloading = true; try { if (S.p && window.Sync && Sync.flush) Sync.flush(S.p.id, S.p); } catch (e) { /* */ } const clear = window.caches ? caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))).catch(() => {}) : Promise.resolve();
+          // the Android app keeps files for up to 10 min (no service worker): fetch every file fresh first, so the reload really gets the new version
+          const urls = [location.href.split('#')[0], ...[...document.scripts].map((x) => x.src), ...[...document.querySelectorAll('link[rel=stylesheet]')].map((x) => x.href)].filter((u) => u && u.startsWith(location.origin));
+          try { sessionStorage.setItem('mm_vr', m[1]); } catch (e) { /* */ }
+          clear.then(() => Promise.all(urls.map((u) => fetch(u, { cache: 'reload' }).catch(() => {})))).then(() => setTimeout(() => location.reload(), 150)); };
+        let tried = ''; try { tried = sessionStorage.getItem('mm_vr') || ''; } catch (e) { /* */ }
+        if (tried === m[1]) { shown = true; return; } // already reloaded once for this version — never loop
         if (!busy) { go2(); return; }
         shown = true; banner('webBanner', `🆕 ${L('Versi baharu sudah sedia!', 'A new version is ready!')}`, `🔄 ${L('Muat semula', 'Refresh')}`, go2);
       } catch (e) { /* offline */ }
     };
+    S.checkSite = () => { shown = false; return check(); }; // also run by the 'Check for updates' button
     setTimeout(check, 2500); setInterval(check, 4 * 60e3);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
   }
@@ -1429,7 +1436,7 @@
     if (a === 'link-now') { const p = S.linking; p.owner = Sync.user.uid; try { await Sync.saveNow(p); } catch (err) { toast('⚠️ ' + esc(err.message)); return; } S.p = p; S.linking = null; Store.put(p); toast('☁️ ' + L('Disambung ke akaun!', 'Linked to your account!')); go('#/profil'); render(); return; }
     if (a === 'relogin') { Store.clearCurrent(); S.p = null; S.authTab = 'in'; go('#/'); render(); return; }
     if (a === 'sync-now') { Sync.flush(S.p.id, S.p); await pullLatest(); toast('☁️ ' + L('Disegerakkan', 'Synced')); return; }
-    if (a === 'check-update') { checkUpdate(true); return; }
+    if (a === 'check-update') { checkUpdate(true); if (S.checkSite) { try { sessionStorage.removeItem('mm_vr'); } catch (e) { /* */ } S.checkSite(); } return; }
     if (a === 'apk') { // download starts from the link itself; explain what happens next (desktop Chrome only shows a small icon)
       const url = b.href;
       setTimeout(() => modal(`<p class="mt">⬇ ${L('Muat turun app Android bermula', 'Android app download started')}</p>

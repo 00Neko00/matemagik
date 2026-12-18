@@ -177,6 +177,7 @@
     if (type === 'landak') { ell(8, 11.5, 5.5, 3.2, '#8a5a3b'); for (let x = 3; x <= 13; x += 2) { set(x, 7 + (x % 4 ? 0 : 1), '#cfd3dc'); set(x, 8, '#cfd3dc'); set(x, 9, '#9aa0ab'); } ell(12.5, 12, 1.8, 1.4, '#e8c9a8'); set(13, 11, eye); set(14, 12, '#ff8fb1'); rect(5, 14, 2, 1, '#5e3b25'); rect(10, 14, 2, 1, '#5e3b25'); }
     if (type === 'kelawar') { ell(8, 8, 2.6, 2.6, '#6a4c93'); set(7, 7, '#fff'); set(9, 7, '#fff'); set(6, 5, '#6a4c93'); set(10, 5, '#6a4c93'); const w = fr ? 5 : 8; rect(1, w, 5, 2, '#4a2f73'); rect(11, w, 5, 2, '#4a2f73'); }
     if (type === 'kura') { const up = fr ? -1 : 0; ell(7, 9 + up, 5.5, 4.2, '#2f9e44'); ell(7, 8 + up, 3.5, 2.6, '#5cc04e'); set(5, 8 + up, '#2a7a2e'); set(8, 7 + up, '#2a7a2e'); ell(13, 9 + up, 2.2, 2, '#f5d76e'); set(14, 8 + up, '#1d1726'); rect(3, 13, 2, 2, '#f5d76e'); rect(9, 13, 2, 2, '#f5d76e'); }
+    if (type === 'sshell') { ell(8, 10.5, 5.5, 4.6, '#c56bd6'); ell(8, 10.5, 3.4, 2.8, '#e9a3f2'); ell(8, 10.5, 1.6, 1.3, '#c56bd6'); set(8, 10, '#8e3fa1'); set(6 + fr, 8, '#ffffff'); rect(3, 14, 10, 1, '#f5d76e'); if (fr === 2) { set(13, 12, '#f5d76e'); set(14, 11, eye); } }
     if (type === 'shell') { ell(8, 11, 6, 4.4, '#2f9e44'); ell(8, 10, 4, 2.8, '#5cc04e'); rect(3, 13, 10, 1, '#f5d76e'); set(6, 9 + fr, '#2a7a2e'); set(9, 10 - fr, '#2a7a2e'); }
     if (type === 'ketam') { const t = tint || '#e5484d'; ell(8, 11, 5.5, 3.5, t); set(6, 7, t); set(10, 7, t); set(6, 6, '#ffffff'); set(10, 6, '#ffffff'); set(6, 5, eye); set(10, 5, eye); set(7, 12, shade(t, -0.35)); set(8, 12, shade(t, -0.35)); set(9, 12, shade(t, -0.35)); ell(2.5, 9 + fr, 1.8, 1.6, t); ell(13.5, 9 + fr, 1.8, 1.6, t); [4, 6, 10, 12].forEach((x) => set(x, 15, shade(t, -0.3))); }
     const cv = toCanvas(G); SPR.set(key, cv); return cv;
@@ -767,6 +768,7 @@
         e.y += e.vy; e.on = 0; const by = Math.floor((e.y + e.h) / TS), xa = Math.floor((e.x + 2) / TS), xb = Math.floor((e.x + e.w - 2) / TS);
         if (e.vy >= 0 && (solid(xa, by) || solid(xb, by) || tAt(xa, by) === '=' || tAt(xb, by) === '=')) { e.y = by * TS - e.h; e.vy = 0; e.on = 1; }
         if (e.y > VH * TS) e.alive = 0;
+        if (e.shell && Math.abs(e.vx) < 0.1 && ++e.shellT > 360) { e.shell = 0; e.h = 12; e.y -= 2; e.vx = (e.dir || -1) * 0.4 * (G.espd || 1); } // pops back out
         if (e.shell && Math.abs(e.vx) > 2) G.enemies.forEach((o) => { if (o !== e && o.alive && o.k !== 'api' && touch(e, o)) { kill(o); addCoins(null, 1); } });
       }
       G.players.forEach((p) => {
@@ -775,10 +777,10 @@
         if (p.star > 0 && e.k !== 'api') { kill(e); addCoins(p, 1); return; }
         if (p.pound && e.k !== 'landak' && e.k !== 'api') { kill(e); return; }
         const fromTop = p.vy > 0 && p.y + p.h - p.vy <= e.y + 6;
-        if (e.k === 'kura' && e.shell && Math.abs(e.vx) < 0.1) { e.vx = (p.x + p.w / 2 < e.x + e.w / 2 ? 1 : -1) * 5; SND.stomp(); p.inv = Math.max(p.inv, 12); if (fromTop) p.vy = -5; return; }
+        if (e.shell && Math.abs(e.vx) < 0.1) { e.vx = (p.x + p.w / 2 < e.x + e.w / 2 ? 1 : -1) * 5; SND.stomp(); p.inv = Math.max(p.inv, 12); if (fromTop) p.vy = -5; return; }
         if (fromTop && e.k !== 'landak' && e.k !== 'api') {
-          if (e.k === 'kura' && !e.shell) { e.shell = 1; e.vx = 0; e.h = 10; e.y += 2; SND.stomp(); }
-          else if (e.k === 'kura') { e.vx = 0; SND.stomp(); }
+          if ((e.k === 'kura' || e.k === 'siput') && !e.shell) { e.shell = 1; e.shellT = 0; e.vx = 0; e.h = 10; e.y += 2; SND.stomp(); } // hides in its shell
+          else if (e.shell) { e.vx = 0; e.shellT = 0; SND.stomp(); }
           else kill(e);
           p.vy = p.an.pw === 'dash' ? -8.2 : -6.2; p.jumps = 1; addCoins(p, 1);
         } else if (p.inv <= 0) hurt(p);
@@ -887,7 +889,7 @@
     G.enemies.forEach((e) => {
       if (!e.alive && !e.dead) return;
       if (e.k === 'api') { if (e.y < VH * TS) { const gl = c.createRadialGradient(e.x + 6, e.y + 6, 1, e.x + 6, e.y + 6, 14); gl.addColorStop(0, 'rgba(255,200,80,.8)'); gl.addColorStop(1, 'rgba(255,90,0,0)'); c.fillStyle = gl; c.fillRect(e.x - 8, e.y - 8, 28, 28); c.fillStyle = '#ff6a00'; c.beginPath(); c.arc(e.x + 6, e.y + 6, 6, 0, 7); c.fill(); c.fillStyle = '#ffe066'; c.beginPath(); c.arc(e.x + 5, e.y + 5, 3, 0, 7); c.fill(); c.fillStyle = '#1d1726'; c.fillRect(e.x + 3, e.y + 4, 1, 2); c.fillRect(e.x + 8, e.y + 4, 1, 2); } return; }
-      const img = enemySprite(e.shell ? 'shell' : e.k, e.shell ? (Math.abs(e.vx) > 1 ? (t >> 2) % 2 : 0) : (t >> 4) % 2, e.k === 'ketam' ? '#e5484d' : '');
+      const img = enemySprite(e.shell ? (e.k === 'siput' ? 'sshell' : 'shell') : e.k, e.shell ? (Math.abs(e.vx) > 1 ? (t >> 2) % 2 : e.shellT > 280 && (t >> 3) % 2 ? 2 : 0) : (t >> 4) % 2, e.k === 'ketam' ? '#e5484d' : '');
       c.save(); c.translate(Math.round(e.x + 7), Math.round(e.y + e.h)); if (e.dir > 0) c.scale(-1, 1); if (!e.alive) { if (e.how === 'ice') c.globalAlpha = e.dead / 40; else { c.scale(1, 0.35); c.globalAlpha = e.dead / 40; } } c.drawImage(img, -8, -16);
       if (e.frozen) { c.fillStyle = 'rgba(160,235,255,.6)'; c.fillRect(-9, -15, 18, 16); c.strokeStyle = '#ffffff'; c.strokeRect(-9, -15, 18, 16); } c.restore();
     });

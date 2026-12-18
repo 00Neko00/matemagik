@@ -485,6 +485,8 @@
     document.body.classList.add('printing'); setTimeout(() => { try { window.print(); } catch (e) { /* */ } setTimeout(() => document.body.classList.remove('printing'), 400); }, 300);
   }
 
+  // the host is also a player and is looking at their own card (live.js shows one combined screen)
+  const hostPlaying = () => { const V = K().LV; return !!(V.p && V.h && V.p.pin === V.h.pin && V.p.me && V.h.g && !['lobby', 'end'].includes(V.h.g.state)); };
   // ---------- clicks ----------
   async function click(a, b, e) {
     const h = H(), p = K().LV.p;
@@ -493,8 +495,8 @@
     if (a === 'bgrevote') { const v = h.g.verdict || {}; return phase('vote', (v.tie || []).map((x) => x.id)); }
     if (a === 'bgnext') { await base().update({ round: h.g.round + 1 }); h.g.round++; return phase('night'); }
     if (a === 'bgprint') return printDeck();
-    if (a === 'bggal') { const v = b.dataset.all === '1' ? 2 : 1; if (h && !(p && K().LV.hpOn)) { h.bgGal = v; h.bgShow = null; } else if (p) p.gal = v; K().draw(); return; }
-    if (a === 'bggalx') { if (e && e.target.closest('.bg-galc') && !e.target.closest('[data-lv="bggalx"].btn')) return; if (h && !(p && K().LV.hpOn)) { h.bgGal = 0; h.bgShow = null; } else if (p) p.gal = 0; K().draw(); return; }
+    if (a === 'bggal') { const v = b.dataset.all === '1' ? 2 : 1; if (h && !(p && hostPlaying())) { h.bgGal = v; h.bgShow = null; } else if (p) p.gal = v; K().draw(); return; }
+    if (a === 'bggalx') { if (e && e.target.closest('.bg-galc') && !e.target.closest('[data-lv="bggalx"].btn')) return; if (h && !(p && hostPlaying())) { h.bgGal = 0; h.bgShow = null; } else if (p) p.gal = 0; K().draw(); return; }
     if (a === 'bgshow') { if (h) { h.bgShow = b.dataset.r; h.bgGal = 0; K().draw(); } return; }
     if (a === 'bgread') { const Rr = p && p.role, d = Rr && R[Rr.role]; if (d) speak(`${L(d.ms, d.en)}. ${L(...d.d)}${Rr.mates && Rr.mates.length ? '. ' + (Rr.role === 'tether' ? L('Pasangan jiwa', 'Soul partner') : L('Rakan Pemburu', 'Fellow Stalkers')) + ': ' + Rr.mates.join(', ') : ''}`); return; }
     if (a === 'bgamb') { try { localStorage.setItem('mm_bg_amb', ambOn() ? '0' : '1'); } catch (x) { /* */ } ambUnlock(); if (ambOn()) { AMB.mode = ''; ambSet(p && p.g ? p.g.state : 'role'); } else ambStop(); K().draw(); return; }
@@ -524,11 +526,11 @@
   // ---------- auto-run (the host is playing too, so nobody has to press the big buttons) ----------
   function autoRun(g, h) {
     const key = g.state + ':' + g.round + ':' + (g.only ? 'r' : ''); if (h.autoKey === key) return; h.autoKey = key; clearTimeout(h.autoT);
-    const n = alive().length, wait = g.state === 'day' ? dayMins(n) * 60000 : g.state === 'verdict' ? ((g.verdict || {}).tie ? 15000 : 12000) : 0;
+    const n = alive().length, wait = g.state === 'role' ? 30000 : g.state === 'day' ? dayMins(n) * 60000 : g.state === 'verdict' ? ((g.verdict || {}).tie ? 15000 : 12000) : 0;
     if (!wait) return;
     if (g.state === 'day') setTimeout(() => { if (!h.clock) click('bgclock'); }, 400); // start the visible discussion clock
     h.autoT = setTimeout(() => { const G = H() && H().g; if (!G || G.state !== g.state || G.round !== g.round) return;
-      click(g.state === 'day' ? 'bgvote' : (G.verdict || {}).tie ? 'bgrevote' : 'bgnext').catch(() => {}); }, wait);
+      click(g.state === 'role' ? 'bgnight' : g.state === 'day' ? 'bgvote' : (G.verdict || {}).tie ? 'bgrevote' : 'bgnext').catch(() => {}); }, wait);
   }
   window.BG = { autoRun, _amb: { unlock: ambUnlock, set: ambSet, state: AMB }, R, PET, deck, start, cue, gallery, bots, resolve, hostBody, playerBody, click, printDeck, isBg: (g) => g && g.kind === 'blackgate' };
 })();

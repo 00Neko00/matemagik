@@ -1286,5 +1286,5 @@ html.lite .fx,html.lite .fx *,html.lite .fx *::before{animation:none!important}
   .lv-phone.bg .bg-gal{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(5,3,3,.92)}
 }
 html.lite .lv-phone.bg .bg-card-in{animation:none}
-.lv-hpbtn.hpturn{background:#ffd23f;color:#3a2400;border-color:#ffd23f;animation:hpPulse 1s ease-in-out infinite alternate}
-@keyframes hpPulse{to{box-shadow:0 0 0 6px rgba(255,210,63,.35);transform:scale(1.06)}}
+.lv-hpctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:14px auto 6px;padding:8px 10px;border-radius:14px;background:rgba(255,255,255,.06);border:1px dashed rgba(255,255,255,.25);max-width:520px}
+.lv-hpctl small{opacity:.75;font-weight:800}.lv-hpctl .btn{margin:0}.lv-hpclk{font-weight:800}

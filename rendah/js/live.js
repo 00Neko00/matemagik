@@ -363,13 +363,7 @@
     const h = LV.h, g = h.g, g0 = g && !g.gone ? g : null;
     const teachH = window.Sync.isAdmin() || (window.Sync.acct && window.Sync.acct.role) === 'teacher', BG0 = g && g.kind === 'blackgate';
     const meP = LV.p && LV.p.pin === pin && LV.p.me ? LV.p : null; // the host is also playing on this device
-    // Host is playing too: open their card by itself when it's time to act (night / vote), and go back to the board for the news
-    if (meP && g && g.kind === 'blackgate') {
-      const k = g.state + ':' + g.round + ':' + (g.i || '') + ':' + (g.only ? 'r' : '');
-      if (LV.hpKey !== k) { LV.hpKey = k; const alive = (meP.me.status || 'awake') !== 'out'; if (['night', 'vote'].includes(g.state) && alive) LV.hpOn = true; else if (['day', 'verdict', 'end'].includes(g.state)) LV.hpOn = false; }
-    }
-    const hpTurn = meP && g && g.kind === 'blackgate' && ['night', 'vote'].includes(g.state) && (meP.me.status || 'awake') !== 'out' && !(meP.sent && meP.sent[g.i]);
-    const top = `<div class="lv-bar"><a class="btn ghost sm" href="${teachH ? '#/live' : '#/'}" data-lv="leave">✕ ${L('Tutup', 'Close')}</a>${BG0 && meP ? `<button class="btn sm ${LV.hpOn ? 'primary' : ''} lv-hpbtn ${hpTurn && !LV.hpOn ? 'hpturn' : ''}" data-lv="hpcard">${LV.hpOn ? '📺 ' + L('Papan', 'Board') : hpTurn ? (g.state === 'vote' ? '🗳️ ' + L('Undi sekarang!', 'Vote now!') : '🌙 ' + L('Giliran kamu!', 'Your turn!')) : '🃏 ' + L('Kad saya', 'My card')}</button>` : ''}<span class="lv-pinsm">PIN <b>${pin}</b></span><button class="btn ghost sm" data-lv="mute">${LV.mute ? '🔇' : '🔊'}</button><button class="btn ghost sm" data-lv="fs">⛶</button>${g0 && g0.state !== 'lobby' ? `<button class="btn ghost sm" data-lv="plist">👥 ${Object.keys(LV.h.players).length}</button>` : ''}</div>${g0 && g0.state !== 'lobby' && LV.h.showP ? `<div class="lv-plist"><b>👥 ${L('Pemain — tekan ✕ untuk keluarkan', 'Players — tap ✕ to remove')}</b><div id="lvPlist" class="lv-chips">${playerChips(LV.h.players, true)}</div></div>` : ''}`;
+    const top = `<div class="lv-bar"><a class="btn ghost sm" href="${teachH ? '#/live' : '#/'}" data-lv="leave">✕ ${L('Tutup', 'Close')}</a><span class="lv-pinsm">PIN <b>${pin}</b></span><button class="btn ghost sm" data-lv="mute">${LV.mute ? '🔇' : '🔊'}</button><button class="btn ghost sm" data-lv="fs">⛶</button>${g0 && g0.state !== 'lobby' ? `<button class="btn ghost sm" data-lv="plist">👥 ${Object.keys(LV.h.players).length}</button>` : ''}</div>${g0 && g0.state !== 'lobby' && LV.h.showP ? `<div class="lv-plist"><b>👥 ${L('Pemain — tekan ✕ untuk keluarkan', 'Players — tap ✕ to remove')}</b><div id="lvPlist" class="lv-chips">${playerChips(LV.h.players, true)}</div></div>` : ''}`;
     if (h.err) return `<div class="lv-stage">${top}<div class="notice">⚠️ ${esc(h.err)}</div></div>`;
     if (!g || !h.key) return `<div class="lv-stage">${top}<p class="fine center">${L('Memuatkan…', 'Loading…')}</p></div>`;
     if (g.gone) return `<div class="lv-stage">${top}<p class="center">${L('Permainan ini sudah tiada.', 'This game no longer exists.')}</p></div>`;
@@ -378,7 +372,7 @@
     if (g.state === 'lobby') {
       body = `<div class="lv-lobby"><div class="lv-join"><small>${L('Sertai di', 'Join at')}</small><b>${esc(joinUrl().replace(/^https?:\/\//, ''))}</b><small>${L('PIN permainan', 'Game PIN')}</small><div class="lv-pin">${pin.slice(0, 3)} ${pin.slice(3)}</div><div id="lvQr" class="lv-qr"></div></div>
         <div class="lv-who"><h3>${BGk ? '🌑 Blackgate' : W ? '🐺 Serigala Nombor · ' + lvl(g) : '⚡ ' + L('Kuiz Langsung', 'Live Quiz') + ' · ' + lvl(g)}${W || BGk ? '' : ` · ${g.n} ${L('soalan', 'questions')}`}</h3><p><b id="lvPc">${np}</b> ${L('pemain', 'players')}</p><div id="lvPlayers" class="lv-chips">${playerChips(h.players, true)}</div>
-        ${BGk ? (meP ? `<p class="lv-hpme">🎮 ${L('Kamu juga bermain sebagai', 'You are playing too as')} <b>${esc(meP.me.name)}</b> — ${L('tekan <b>🃏 Kad saya</b> di atas untuk lihat peranan dan beraksi.', 'tap <b>🃏 My card</b> at the top to see your role and act.')}</p>` : `<div class="lv-hpjoin"><input id="lvHpName" maxlength="16" value="${esc((() => { try { return localStorage.getItem('mm_lv_name') || ''; } catch (e) { return ''; } })() || String((window.Sync.acct && window.Sync.acct.name) || '').trim().split(/\s+/).slice(0, 2).join(' ').slice(0, 16))}" placeholder="${L('Nama panggilan', 'Nickname')}"><button class="btn primary" data-lv="hostjoin">🎮 ${L('Saya pun nak main', 'I want to play too')}</button><small>${L('Tak perlu jadi moderator — skrin ini bercerita sendiri dan menyimpan rahsia. Kad kamu disembunyikan sehingga kamu tekan 🃏.', 'No need to be the moderator — this screen narrates by itself and keeps every secret. Your card stays hidden until you tap 🃏.')}</small></div>`) : ''}
+        ${BGk ? (meP ? `<p class="lv-hpme">🎮 ${L('Kamu juga bermain sebagai', 'You are playing too as')} <b>${esc(meP.me.name)}</b> — ${L('kad dan butang undi kamu muncul terus di skrin ini.', 'your card and vote buttons appear right on this screen.')}</p>` : `<div class="lv-hpjoin"><input id="lvHpName" maxlength="16" value="${esc((() => { try { return localStorage.getItem('mm_lv_name') || ''; } catch (e) { return ''; } })() || String((window.Sync.acct && window.Sync.acct.name) || '').trim().split(/\s+/).slice(0, 2).join(' ').slice(0, 16))}" placeholder="${L('Nama panggilan', 'Nickname')}"><button class="btn primary" data-lv="hostjoin">🎮 ${L('Saya pun nak main', 'I want to play too')}</button><small>${L('Tak perlu jadi moderator — skrin ini bercerita sendiri dan menyimpan rahsia. Kad kamu disembunyikan sehingga kamu tekan 🃏.', 'No need to be the moderator — this screen narrates by itself and keeps every secret. Your card stays hidden until you tap 🃏.')}</small></div>`) : ''}
         <div id="lvStartWrap">${startBtn()}</div><div class="actions-row"><button class="btn" data-lv="bots">🤖 +5 ${L('pemain demo', 'demo players')}</button></div>
         <p class="fine">🤖 ${L('Pemain demo menjawab sendiri — untuk cikgu mencuba permainan tanpa murid. Buang dengan ✕.', 'Demo players answer by themselves — for teachers to try a game without pupils. Remove with ✕.')}</p></div></div>`;
       setTimeout(qr, 0);
@@ -403,7 +397,13 @@
       if (!h.confetti) { h.confetti = 1; M().confetti(); }
     } else if (W) body = wolfHost(g, h);
     if (BGk && meP && g.state !== 'lobby' && window.BG.autoRun) window.BG.autoRun(g, h);
-    const ov = BGk && meP && LV.hpOn ? `<div class="lv-hpov">${playerView(new URLSearchParams('pin=' + pin))}</div>` : '';
+    // Host is playing too: ONE screen — their own phone view (card, targets, vote), with the few host buttons in a strip under it. No switching.
+    let ov = '';
+    if (BGk && meP && g.state !== 'lobby' && g.state !== 'end') {
+      const t = document.createElement('template'); t.innerHTML = body;
+      const ctl = [...t.content.querySelectorAll('.bg-go,[data-lv="skip"],#bgClock')].map((el) => (el.id === 'bgClock' ? `<span class="lv-hpclk">💬 ${el.outerHTML}</span>` : el.outerHTML.replace(/\bbig\b/g, ''))).join('');
+      ov = `<div class="lv-hpov">${playerView(new URLSearchParams('pin=' + pin))}${ctl ? `<div class="lv-hpctl"><small>👑 ${L('Hos', 'Host')}</small>${ctl}</div>` : ''}</div>`;
+    }
     return `<div class="lv-stage ${BGk ? 'bg ' + (g.mature ? 'mature ' : '') + (g.state === 'lobby' ? 'lobby' : '') : W ? 'wolf ' + (g.state === 'night' || g.state === 'role' ? 'dark' : '') : ''} ${ov ? 'hpon' : ''}">${top}${ov || body}</div>`;
   }
   const choicesHtml = (ch, act) => `<div class="lv-choices">${ch.map((c, j) => `<${act ? `button data-lv="${act}" data-c="${j}"` : 'div'} class="lv-ch ${SHAPES[j][1]}"><span>${SHAPES[j][0]}</span><b>${c}</b></${act ? 'button' : 'div'}>`).join('')}</div>`;
@@ -616,9 +616,8 @@
       if (a === 'round') return await nextRound();
       if (a === 'cert') return await certs();
       if (a === 'again') { stopAll(LV.h); LV.h = null; if (h.g.form) { location.href = 'menengah/index.html#/live?f=' + h.g.form; return; } location.hash = `#/live?k=${h.g.kind}&t=${h.g.tahun}`; return; }
-      if (a === 'leave') { if (LV.p && h && LV.p.pin === h.pin) { stopAll(LV.p); LV.p = null; } LV.hpOn = false; stopAll(LV.h); LV.h = null; return; }
+      if (a === 'leave') { if (LV.p && h && LV.p.pin === h.pin) { stopAll(LV.p); LV.p = null; } stopAll(LV.h); LV.h = null; return; }
       if (a === 'hostjoin') { b.disabled = true; try { await hostJoin(); } finally { b.disabled = false; } return; }
-      if (a === 'hpcard') { LV.hpOn = !LV.hpOn; draw(); return; }
       if (a === 'mute') { LV.mute = !LV.mute; try { speechSynthesis.cancel(); } catch (x) { /* */ } draw(); return; }
       if (a === 'fs') { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (x) { /* */ } return; }
       if (a === 'ans') return await send(+b.dataset.c, '');
@@ -636,7 +635,7 @@
       if (a === 'forget') { stopAll(LV.p); LV.p = null; try { localStorage.removeItem('mm_lv_pin'); } catch (x) { /* */ } return; }
     } catch (x) { M().toast('⚠️ ' + esc(x.message)); }
   });
-  window.addEventListener('hashchange', () => { if (!/^#\/live/.test(location.hash) && LV.h) { if (LV.p && LV.p.pin === LV.h.pin && !/^#\/sertai/.test(location.hash)) { stopAll(LV.p); LV.p = null; } LV.hpOn = false; stopAll(LV.h); LV.h = null; } });
+  window.addEventListener('hashchange', () => { if (!/^#\/live/.test(location.hash) && LV.h) { if (LV.p && LV.p.pin === LV.h.pin && !/^#\/sertai/.test(location.hash)) { stopAll(LV.p); LV.p = null; } stopAll(LV.h); LV.h = null; } });
   try { M() && (M().S.lvLast = localStorage.getItem('mm_lv_last')); } catch (e) { /* */ }
 
   window.LIVE_CORE = { LV, gref, say, beep, esc, avatar, isBot, draw, send };

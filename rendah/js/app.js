@@ -156,6 +156,24 @@
     } catch (e) { /* offline */ }
   }
   // new website version (service worker updated) -> offer refresh
+  // New site version? Check config.js now and then (works in the browser AND in the Android app, which has no
+  // service worker). Safe page → reload by itself; in a game / test → a banner with a Refresh button.
+  function watchVersion() {
+    const cur = CFG.webVersion; if (!cur || !location.protocol.startsWith('http')) return; let shown = false;
+    const check = async () => {
+      if (S.reloading || shown) return;
+      try {
+        const t = await (await fetch('config.js?v=' + Date.now(), { cache: 'no-store' })).text(), m = t.match(/webVersion:\s*'([^']+)'/);
+        if (!m || m[1] === cur) return;
+        const busy = /^#\/(latihan|ujian|kbat|main\/|live|sertai|kanak|piksel|kancil)/.test(location.hash) || !!document.querySelector('.gover.modal') || document.documentElement.classList.contains('pk-open');
+        const go2 = () => { S.reloading = true; try { window.Sync && Sync.flush && Sync.flush(); } catch (e) { /* */ } setTimeout(() => location.reload(), 300); };
+        if (!busy) { go2(); return; }
+        shown = true; banner('webBanner', `🆕 ${L('Versi baharu MateMagik sudah sedia!', 'A new version of MateMagik is ready!')}`, `🔄 ${L('Muat semula', 'Refresh')}`, go2);
+      } catch (e) { /* offline */ }
+    };
+    setTimeout(check, 8000); setInterval(check, 4 * 60e3);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  }
   function watchWebUpdate() {
     if (IS_NATIVE || !('serviceWorker' in navigator) || !location.protocol.startsWith('http')) return;
     const hadController = !!navigator.serviceWorker.controller;
@@ -2483,6 +2501,7 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
       if (App) App.addListener('backButton', ({ canGoBack }) => { if ($('.modal')) { $('.modal').remove(); UPD.modal = null; return; } if (location.hash && location.hash !== '#/' && canGoBack) history.back(); else App.exitApp(); });
     } else if (!window.AndroidBridge && 'serviceWorker' in navigator && location.protocol.startsWith('http')) { navigator.serviceWorker.register('sw.js').catch(() => {}); watchWebUpdate(); setTimeout(checkWebApk, 3000); }
   }
+  try { watchVersion(); } catch (e) { /* */ }
   boot();
   window.MM = { S, genTest, parseCode, makeCode, checkAns, genOne, unitOf, math, esc, toast, ask, go, shell, confetti, render: () => render(), save: (p) => Store.put(p) };
 })();

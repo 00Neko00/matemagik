@@ -51,7 +51,8 @@ html.mm-land .pk-menu .pk-big{padding:9px 14px;font-size:16px;border-radius:14px
 html.mm-land .pk-menu .pk-big small{font-size:11px;margin-top:2px}
 html.mm-land .pk-menu .kk-runway{height:56px;width:100%}
 html.mm-land .pk-menu .kk-chars{max-height:84px;overflow:auto}
-html.mm-land .pk-scr.pk-map{padding-top:6px;padding-bottom:8px}
+html.mm-land .pk-scr.pk-map{padding-top:6px;padding-bottom:8px;min-height:100%;display:flex;flex-direction:column;justify-content:center}
+html.mm-land .pk-map>.pk-help{font-size:12px;margin:6px 0 0}
 html.mm-land .pk-map>h2{display:none}
 html.mm-land .pk-map>.pk-top{position:relative;z-index:2;margin-bottom:-38px;pointer-events:none}
 html.mm-land .pk-map>.pk-top>*{pointer-events:auto}
@@ -60,9 +61,9 @@ html.mm-land .pk-map .pk-ib{width:38px;height:38px;font-size:16px}
 html.mm-land .pk-map .wp-world{padding:6px 56px 6px;border-radius:14px}
 html.mm-land .pk-map .wp-head .wp{width:36px;height:36px;font-size:15px}
 html.mm-land .pk-map .wp-t b{font-size:17px}html.mm-land .pk-map .wp-t span{font-size:13px}
-html.mm-land .pk-map .wp-path{gap:6px 6px;margin:6px 0 4px}
-html.mm-land .pk-map .wp-n{width:min(64px,17vh);height:min(64px,17vh);border-width:3px}
-html.mm-land .pk-map .wp-n b{font-size:18px}html.mm-land .pk-map .wp-n small{font-size:10px}
+html.mm-land .pk-map .wp-path{gap:3vh 6px;margin:2vh 0 1vh}
+html.mm-land .pk-map .wp-n{width:min(92px,23vh);height:min(92px,23vh);border-width:3px}
+html.mm-land .pk-map .wp-n b{font-size:22px}html.mm-land .pk-map .wp-n small{font-size:10px}
 html.mm-land .pk-map .wp-foot{font-size:13px}html.mm-land .pk-map .wp-foot .wp{height:32px}`;
     document.head.appendChild(s);
   }

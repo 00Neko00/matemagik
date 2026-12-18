@@ -75,12 +75,48 @@
   const live = () => (window.Sync.db);
   const gref = (db, pin) => db.collection('live').doc(pin);
   const isLive = () => /^#\/(live|sertai)/.test(location.hash);
+  // Redraw without rebuilding the page: the new HTML is compared with what is on screen and only the parts that
+  // changed are updated. Rebuilding everything restarted every animation (card float, glow, moon) and flashed the
+  // screen after each vote / send — that was the 'glitch'.
+  function morph(a, b) {
+    if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) { a.replaceWith(b); return; }
+    if (a.nodeType !== 1) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+    for (const at of [...a.attributes]) if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+    for (const at of [...b.attributes]) if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
+    if (/^(INPUT|TEXTAREA|SELECT|CANVAS)$/.test(a.tagName) || a.id === 'lvQr') return; // keep what was typed / drawn
+    morphChildren(a, b);
+  }
+  // children: keyed ones (data-k / id) are matched by key, the rest in order by tag — so the Blackgate card is
+  // kept even when the buttons above it change, and nodes that stay are never moved (moving restarts animations)
+  const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute('data-k') || (n.id ? '#' + n.id : '') : '');
+  function morphChildren(a, b) {
+    const ac = [...a.childNodes], bc = [...b.childNodes], keyed = new Map(), used = new Set(), out = [];
+    ac.forEach((n) => { const k = keyOf(n); if (k) keyed.set(k, n); });
+    const loose = ac.filter((n) => !keyOf(n)); let pi = 0;
+    for (const n of bc) {
+      const k = keyOf(n); let m = null;
+      if (k) { m = keyed.get(k) || null; if (m && m.nodeName !== n.nodeName) m = null; if (m) keyed.delete(k); }
+      else {
+        const ok = (c, strict) => !used.has(c) && c.nodeType === n.nodeType && c.nodeName === n.nodeName && (!strict || c.nodeType !== 1 || c.className === n.className);
+        let j = loose.findIndex((c, x) => x >= pi && ok(c, true)); if (j < 0) j = loose.findIndex((c, x) => x >= pi && ok(c, false));
+        if (j >= 0) { m = loose[j]; pi = j + 1; }
+      }
+      if (m) { used.add(m); morph(m, n); out.push(m); } else out.push(n);
+    }
+    ac.forEach((n) => { if (!used.has(n)) n.remove(); });
+    let cur = a.firstChild;
+    for (const o of out) { if (o === cur) cur = cur.nextSibling; else a.insertBefore(o, cur); }
+  }
   function draw() {
-    if (!isLive()) return; const y = window.scrollY;
-    const old = document.querySelector('.bg-card[data-k]'); // keep the Blackgate card on screen across redraws, so its animations don't restart
+    if (!isLive()) return; const y = window.scrollY, app = document.getElementById('app');
+    const old = app ? [...app.childNodes] : [];
     M().render();
-    const nw = old && document.querySelector('.bg-card[data-k]');
-    if (nw && nw !== old && nw.dataset.k === old.dataset.k && nw.classList.contains('flip') === old.classList.contains('flip')) nw.replaceWith(old);
+    if (app && old.length) {
+      try {
+        const tmp = document.createElement('div'); tmp.append(...app.childNodes); app.replaceChildren(...old);
+        morphChildren(app, tmp);
+      } catch (e) { M().render(); }
+    }
     window.scrollTo(0, y);
   }
   function stopAll(o) { if (!o) return; (o.unsub || []).forEach((f) => { try { f(); } catch (e) { /* */ } }); o.unsub = []; clearInterval(o.tick); }

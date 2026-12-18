@@ -3,7 +3,7 @@
    - Rings: when hit you drop them (grab them back!). Hit with no rings = lose a life. 3 lives, 100 rings = 1UP.
    - ❓ power boxes give a power-up straight away. Maths is only asked to UNLOCK each new level (wrong = another question).
    - 1000 levels: 100 zones × 10 (the 10th is a boss — stomp its head 3 times); 8 Malaysian themes; it gets harder as you go.
-   - 1 player, or 2–4 players on one device with a split screen (keyboard sets / gamepads).
+   - 1 player, or race 2–4 friends online, each on their own device (invite link, guests welcome).
    - Shares animals, skins and coins with 🐾 Geng Haiwan Piksel; has its own fast music.
    Needs piksel.js loaded first (window.PIXCORE). */
 (function () {
@@ -264,7 +264,7 @@
   }
   function finish(p) {
     if (p.fin) return; G.finN++; p.fin = G.finN; p.finT = G.frames; X().SND.flag(); if (p.fin === 1) setTimeout(() => X().voice(p.a, 'win'), 300);
-    if (G.sign) G.sign.spin = G.sign.spin || 1;
+    if (G.sign) G.sign.spin = G.sign.spin || 1; if (G.online) onlineFinish(p);
     if (G.ps.length > 1 && p.fin === 1) say(`🏆 P${p.i + 1} ${L('sampai dahulu!', 'finished first!')}`, 200);
   }
 
@@ -302,6 +302,7 @@
 
   function step() {
     G.time++; const live = G.ps.filter((p) => !p.gone);
+    if (G.online) { onlineTick(); if (G.startAt && Date.now() < G.startAt) return; }
     if (!G.over && live.some((p) => !p.fin && !p.dead)) G.frames++;
     if (G.msgT > 0) G.msgT--; if (G.shake > 0) G.shake *= 0.85; if (G.shake < 0.3) G.shake = 0;
     G.ps.forEach(stepPlayer);
@@ -451,6 +452,19 @@
     G.parts.forEach((q) => { c.fillStyle = q.col; c.fillRect(Math.round(q.x), Math.round(q.y), q.s, q.s); });
     c.restore();
     X().ambient(c, VW, VH, t, look.amb, cam);
+    if (G.online) {
+      // friends as ghosts
+      c.save(); c.translate(-cam, -camY);
+      Object.values(G.ghosts).forEach((g) => { if (Math.abs(g.x - cam - VW / 2) > VW) return; const mv = Math.abs(g.tx - g.x) > 0.5 ? Math.max(1, g.m || 3) : 0, gp = { a: g.a || 'kancil', k: g.k || 'coklat', on: !g.sp, gs: mv, vx: mv, spin: !!g.sp, face: g.face || 1, rot: g.rot, ang: 0, x: g.x, y: g.y, fin: g.fin, trail: [] }; drawRunner(c, gp, gp, t, false); c.fillStyle = PCOL[(g.seat || 1) % 4]; c.font = 'bold 8px "Courier New", monospace'; const nm = String(g.name || '').slice(0, 10), wd = c.measureText(nm).width + 6; c.fillRect(Math.round(g.x - wd / 2), Math.round(g.y) - 50, Math.round(wd), 10); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(nm, Math.round(g.x), Math.round(g.y) - 45); });
+      c.restore();
+      // race bar: who is ahead
+      const bx = 60, bw = VW - 120, end = G.sign ? G.sign.x : G.len, pos = (x) => bx + clamp(x / end, 0, 1) * bw;
+      c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(bx - 4, 6, bw + 8, 10); c.fillStyle = '#ffd23f'; c.fillRect(bx + bw, 4, 3, 14);
+      Object.values(G.ghosts).forEach((g) => { c.fillStyle = PCOL[(g.seat || 1) % 4]; c.beginPath(); c.arc(pos(g.fin ? end : g.x), 11, 4, 0, 7); c.fill(); });
+      c.fillStyle = '#ff5d6c'; c.beginPath(); c.arc(pos(p.x), 11, 5, 0, 7); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke();
+      { const nm = String(CFG.name || L('Kamu', 'You')).slice(0, 10); c.font = 'bold 8px "Courier New", monospace'; const wd = c.measureText(nm).width + 6, x = Math.round(p.x - cam), y = Math.round(p.y - camY) - 50; c.fillStyle = PCOL[0]; c.fillRect(Math.round(x - wd / 2), y, Math.round(wd), 10); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(nm, x, y + 5); }
+      if (G.startAt && Date.now() < G.startAt + 800) { const n = Math.ceil((G.startAt - Date.now()) / 1000); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, 0, VW, VH); c.fillStyle = '#fff'; c.font = 'bold 54px "Courier New", monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n > 0 ? String(n) : L('MULA!', 'GO!'), VW / 2, VH / 2); }
+    }
   }
   function drawRunner(c, p, q, t, ghost) {
     const spin = q === p ? (p.spin && !p.on) || (p.spin && p.on) || p.loop || p.crouch && p.charge > 0 : q.spin;
@@ -490,6 +504,117 @@
     c.fillStyle = '#fff2b0'; c.fillRect(fx - 1, fy - 1, 2, 2);
   }
 
+  // ---------------- online race: everyone on their own device (rooms races/{code} with game:'kancil'; link + guest join) ----------------
+  const ON = { code: '', room: null, ps: {}, offs: [], err: '', busy: false, sent: '', pending: '' };
+  const roomLink = (code) => location.origin + location.pathname + '#/kancil?room=' + code;
+  const GUEST = { on: false, db: null, uid: null };
+  const sy = () => window.Sync, myId = () => (GUEST.on ? GUEST.uid : sy() && sy().user && sy().user.uid);
+  const rref = (c) => (GUEST.on ? GUEST.db : sy().db).collection('races').doc(c);
+  const canGuest = () => !!(sy() && sy().liveApp);
+  async function asGuest() { const g = await sy().liveApp(); Object.assign(GUEST, { on: true, db: g.db, uid: g.uid }); }
+  const FV = () => window.firebase.firestore.FieldValue;
+  const permErr = (e) => (/permission/i.test(e.message) ? L('Belum boleh — admin perlu Publish peraturan Firestore terkini.', 'Not yet — the admin must Publish the latest Firestore rules.') : e.message);
+  function onOff() { ON.offs.forEach((f) => { try { f(); } catch (e) { /* */ } }); ON.offs = []; }
+  function pset(extra) { return rref(ON.code).collection('p').doc(myId()).set(Object.assign({ name: CFG.name || 'Pemain', a: SAVE.ksel.a, k: SAVE.ksel.k, at: Date.now() }, extra || {}), { merge: true }); }
+  function listen(code) {
+    onOff(); ON.code = code;
+    ON.offs.push(rref(code).onSnapshot((s) => {
+      if (!s.exists) { ON.err = L('Bilik telah ditutup.', 'The room was closed.'); ON.room = null; ON.code = ''; onOff(); if (SCREEN !== 'menu') { G = null; show('online'); } return; }
+      const d = s.data(), prev = ON.room; ON.room = d;
+      if (!(d.seats || []).includes(myId())) { ON.err = L('Kamu telah dikeluarkan dari bilik.', 'You were removed from the room.'); ON.room = null; ON.code = ''; onOff(); G = null; show('online'); return; }
+      if (d.state === 'play' && (!prev || prev.state !== 'play' || prev.round !== d.round)) { startRace(d); return; }
+      if (d.state === 'lobby' && prev && prev.state !== 'lobby') { pset({ ready: false, fin: 0 }); G = null; show('online'); return; }
+      if (SCREEN === 'online') show('online');
+    }, (e) => { ON.err = e.message; if (SCREEN === 'online') show('online'); }));
+    ON.offs.push(rref(code).collection('p').onSnapshot((q) => {
+      ON.ps = {}; q.forEach((d) => { ON.ps[d.id] = d.data(); });
+      if (G && G.online) Object.entries(ON.ps).forEach(([id, v]) => { if (id === myId()) return; const g = G.ghosts[id] || (G.ghosts[id] = { x: v.x || 60, y: v.y || GY, rot: 0 }); Object.assign(g, { seat: ((ON.room && ON.room.seats) || []).indexOf(id), name: v.name, a: v.a, k: v.k, sp: v.s, face: v.d || 1, tx: v.x == null ? g.x : v.x, ty: v.y == null ? g.y : v.y, fin: v.fin, m: v.m || 0 }); });
+      if (SCREEN === 'online' || SCREEN === 'result') show(SCREEN);
+    }));
+  }
+  const wrongGame = (d, code) => { const gm = d.game || 'piksel'; if (gm === 'kancil') return false; destroy(); location.hash = '#/' + gm + '?room=' + code; return true; };
+  async function onCreate() {
+    if (ON.busy) return; ON.busy = true; ON.err = '';
+    try { const CH = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; let code = ''; for (let i = 0; i < 6; i++) code += CH[(Math.random() * CH.length) | 0];
+      await rref(code).set({ host: myId(), seats: [myId()], state: 'lobby', level: String(topLv()), startAt: 0, round: 0, created: Date.now(), game: 'kancil' });
+      ON.code = code; await pset({ ready: false, fin: 0 }); listen(code);
+    } catch (e) { ON.err = permErr(e); }
+    ON.busy = false; show('online');
+  }
+  async function onJoin(code) {
+    code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 6) { ON.err = L('Kod bilik ada 6 huruf/nombor.', 'Room codes have 6 letters/numbers.'); show('online'); return; }
+    if (ON.busy) return; ON.busy = true; ON.err = '';
+    try { const s = await rref(code).get(); if (!s.exists) throw new Error(L('Bilik tidak dijumpai.', 'Room not found.')); const d = s.data();
+      if (wrongGame(d, code)) { ON.busy = false; return; }
+      if (d.state !== 'lobby') throw new Error(L('Perlumbaan sudah bermula. Tunggu pusingan seterusnya.', 'The race has started. Wait for the next round.'));
+      if (!(d.seats || []).includes(myId())) { if ((d.seats || []).length >= 4) throw new Error(L('Bilik penuh (4 pemain).', 'Room is full (4 players).')); await rref(code).update({ seats: FV().arrayUnion(myId()) }); }
+      ON.code = code; await pset({ ready: false, fin: 0 }); listen(code);
+    } catch (e) { ON.err = permErr(e); }
+    ON.busy = false; show('online');
+  }
+  async function onLeave() {
+    const r = ON.room, code = ON.code; onOff(); ON.room = null; ON.code = ''; ON.ps = {};
+    try { if (r && r.host === myId()) { await Promise.all((r.seats || []).map((id) => rref(code).collection('p').doc(id).delete().catch(() => {}))); await rref(code).delete(); }
+      else if (code) { await rref(code).update({ seats: FV().arrayRemove(myId()) }).catch(() => {}); await rref(code).collection('p').doc(myId()).delete().catch(() => {}); } } catch (e) { /* */ }
+  }
+  function startRace(d) {
+    const lv = LEVELS[+d.level - 1] || LEVELS[0];
+    newGame(lv, [{ a: SAVE.ksel.a, k: SAVE.ksel.k, name: CFG.name, ctrl: 'solo' }], { fresh: true });
+    RUN.lives = 999; G.online = 1; G.ghosts = {}; G.startAt = d.startAt;
+    show('game');
+  }
+  function onlineTick() { // send my position a few times a second; glide the others smoothly
+    const p = G.p;
+    if (G.time % 8 === 0 && !p.fin) { const s = [Math.round(p.x), Math.round(p.y), p.spin || p.loop ? 1 : 0, p.face].join(); if (s !== ON.sent) { ON.sent = s; rref(ON.code).collection('p').doc(myId()).set({ x: Math.round(p.x), y: Math.round(p.y), s: p.spin || p.loop ? 1 : 0, d: p.face, m: Math.round(Math.abs(p.on ? p.gs : p.vx) * 10) / 10, at: Date.now() }, { merge: true }).catch(() => {}); } }
+    Object.values(G.ghosts).forEach((g) => { g.x += (g.tx - g.x) * 0.25; g.y += (g.ty - g.y) * 0.25; g.rot = (g.rot || 0) + 0.4; });
+  }
+  function onlineFinish(p) { rref(ON.code).collection('p').doc(myId()).set({ fin: Math.max(1, Date.now() - G.startAt), x: Math.round(p.x), y: Math.round(p.y) }, { merge: true }).catch(() => {}); }
+  function joinFromLink(code) {
+    code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); if (code.length !== 6) return;
+    ON.pending = code; if (ON.code === code) { show('online'); return; }
+    const go = () => { ON.pending = ''; if (ON.code) onLeave().then(() => onJoin(code)); else onJoin(code); };
+    if (myId()) go();
+    else if (canGuest()) { ON.busy = true; show('online'); asGuest().then(() => { ON.busy = false; go(); }).catch((e) => { ON.busy = false; ON.pending = code; ON.err = e.message; show('online'); }); }
+    else show('online');
+  }
+  function vOnline() {
+    const head = (back) => `${top(back)}<h2>👥 ${L('Main Bersama Dalam Talian', 'Play Together Online')}</h2>${ON.err ? `<div class="pk-err">⚠️ ${esc(ON.err)}</div>` : ''}`;
+    if (!myId()) return `<div class="pk-scr pk-online">${head('menu')}<div class="pk-card center">${ON.pending ? `<p>🔗 ${L('Kamu dijemput ke bilik', 'You are invited to room')} <span class="pk-codebig">${esc(ON.pending)}</span></p>` : ''}
+      ${canGuest() ? `<button class="pk-btn big gold" data-kk="oguest" ${ON.busy ? 'disabled' : ''}>🎮 ${L('Main sebagai tetamu', 'Play as a guest')}</button><p class="pk-help">${L('Tidak perlu akaun — nama dari profil peranti ini digunakan.', "No account needed — the name from this device's profile is used.")}</p>` : ''}
+      <p>🔑 ${L('Atau log masuk (akaun murid / ibu bapa) untuk guna akaun sendiri.', 'Or log in (student / parent account) to use your own account.')}</p></div></div>`;
+    const r = ON.room;
+    if (!r) return `<div class="pk-scr pk-online">${head('menu')}
+      <div class="pk-card"><h3>➕ ${L('Cipta bilik', 'Create a room')}</h3><p>${L('Dapat pautan dan kod — hantar kepada 1–3 kawan. Setiap orang main di telefon sendiri.', 'Get a link and a code — send it to 1–3 friends. Everyone plays on their own phone.')}</p><button class="pk-btn gold" data-kk="oc" ${ON.busy ? 'disabled' : ''}>${L('Cipta bilik', 'Create room')}</button></div>
+      <div class="pk-card"><h3>🔑 ${L('Sertai bilik', 'Join a room')}</h3><input class="pk-code" id="kkCode" maxlength="6" placeholder="ABC123" autocomplete="off" value="${esc(ON.pending)}"><button class="pk-btn" data-kk="oj" ${ON.busy ? 'disabled' : ''}>${L('Sertai', 'Join')}</button></div>
+      <p class="pk-help">👻 ${L('Semua haiwan berlari dalam peringkat yang sama — kamu nampak kawan dengan nama mereka, dan bar di atas tunjuk siapa di depan!', 'All the animals run in the same level — you see your friends with their names, and the bar at the top shows who is ahead!')}</p></div>`;
+    const host = r.host === myId(), ids = r.seats || [], allReady = ids.length >= 2 && ids.every((id) => (ON.ps[id] || {}).ready || id === r.host), meReady = (ON.ps[myId()] || {}).ready;
+    const lvls = LEVELS.slice(0, topLv()).reverse(); if (!lvls.find((l) => l.key === r.level) && LEVELS[+r.level - 1]) lvls.unshift(LEVELS[+r.level - 1]);
+    const link = roomLink(ON.code), msg = L('Jom lumba Kancil Kilat dengan saya! Kod bilik: ', 'Race me in Kancil Kilat! Room code: ') + ON.code + ' — ' + link;
+    return `<div class="pk-scr pk-online">${top()}<h2>👥 ${L('Bilik', 'Room')} <span class="pk-codebig">${esc(ON.code)}</span></h2>${ON.err ? `<div class="pk-err">⚠️ ${esc(ON.err)}</div>` : ''}
+      ${r.state === 'lobby' && ids.length < 4 ? `<div class="pk-card pk-share"><b>🔗 ${L('Jemput kawan dengan pautan', 'Invite friends with a link')}</b><input class="pk-link" readonly value="${esc(link)}" onclick="this.select()">
+        <div class="pk-row"><button class="pk-btn gold" data-kk="ocopy">📋 ${L('Salin pautan', 'Copy link')}</button><a class="pk-btn wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">💬 WhatsApp</a>${navigator.share ? `<button class="pk-btn" data-kk="oshare">📤 ${L('Kongsi', 'Share')}</button>` : ''}</div>
+        <small>${L('Kawan buka pautan dan terus masuk bilik ini — akaun tidak diperlukan.', 'Friends open the link and land straight in this room — no account needed.')}</small></div>` : ''}
+      <div class="pk-card"><div class="pk-plist">${ids.map((id, i) => { const v = ON.ps[id] || {}; return `<div class="pk-pl" style="--c:${PCOL[i % 4]}">${v.a ? img(v.a, v.k, 0) : '⏳'}<b>${esc(v.name || '…')}${id === r.host ? ' 👑' : ''}${id === myId() ? ' (' + L('kamu', 'you') + ')' : ''}</b><span>${id === r.host ? L('Hos', 'Host') : v.ready ? '✅ ' + L('Sedia', 'Ready') : '⏳ ' + L('Belum sedia', 'Not ready')}</span>${host && id !== myId() ? `<button class="pk-x" data-kk="okick:${id}" title="${L('Keluarkan', 'Remove')}">✕</button>` : ''}</div>`; }).join('')}</div>
+      ${host ? `<label class="pk-lsel">${L('Peringkat', 'Level')}: <select data-kk-change="olv">${lvls.map((l) => `<option value="${l.key}" ${l.key === r.level ? 'selected' : ''}>${esc(lvName(l))}</option>`).join('')}</select></label>
+        <button class="pk-btn big gold" data-kk="ostart" ${allReady ? '' : 'disabled'}>🏁 ${L('Mula perlumbaan', 'Start the race')}</button>${allReady ? '' : `<small class="pk-help">${L('Perlu sekurang-kurangnya 2 pemain dan semua tekan Sedia.', 'Needs at least 2 players and everyone pressing Ready.')}</small>`}`
+        : `<p>🗺️ ${esc(lvName(LEVELS[+r.level - 1] || LEVELS[0]))}</p><button class="pk-btn big ${meReady ? '' : 'gold'}" data-kk="oready">${meReady ? '✅ ' + L('Sedia! (tekan untuk batal)', 'Ready! (tap to cancel)') : '🙋 ' + L('Saya sedia', "I'm ready")}</button>`}
+      <button class="pk-btn" data-kk="oleave">🚪 ${L('Keluar bilik', 'Leave room')}</button></div>
+      <p class="pk-help">🦌 ${L('Watak kamu', 'Your runner')}: ${img(SAVE.ksel.a, SAVE.ksel.k, 0)} ${L('(tukar di menu utama)', '(change it on the main menu)')}</p></div>`;
+  }
+  function onlineAction(a, x) {
+    if (a === 'oguest') { if (ON.busy) return true; ON.busy = true; ON.err = ''; show('online'); asGuest().then(() => { ON.busy = false; const c = ON.pending; ON.pending = ''; if (c) onJoin(c); else show('online'); }).catch((e) => { ON.busy = false; ON.err = e.message; show('online'); }); return true; }
+    if (a === 'oc') { onCreate(); return true; }
+    if (a === 'oj') { onJoin((ROOT.querySelector('#kkCode') || {}).value); return true; }
+    if (a === 'oready') { pset({ ready: !(ON.ps[myId()] || {}).ready }).catch((e) => { ON.err = e.message; show('online'); }); return true; }
+    if (a === 'ostart') { const r = ON.room; rref(ON.code).update({ state: 'play', startAt: Date.now() + 4500, round: (r.round || 0) + 1, level: r.level }).catch((e) => { ON.err = e.message; show('online'); }); return true; }
+    if (a === 'okick') { rref(ON.code).update({ seats: FV().arrayRemove(x) }).then(() => rref(ON.code).collection('p').doc(x).delete()).catch((e) => { ON.err = e.message; show('online'); }); return true; }
+    if (a === 'oleave') { onLeave().then(() => show('online')); return true; }
+    if (a === 'olobby') { rref(ON.code).update({ state: 'lobby' }).catch(() => {}); return true; }
+    if (a === 'ocopy') { const link = roomLink(ON.code); (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).catch(() => { const i = ROOT.querySelector('.pk-link'); if (i) { i.select(); try { document.execCommand('copy'); } catch (e) { /* */ } } }); X().SND.notify(); const b = ROOT.querySelector('[data-kk=ocopy]'); if (b) b.textContent = '✅ ' + L('Disalin!', 'Copied!'); return true; }
+    if (a === 'oshare') { navigator.share({ title: 'Kancil Kilat', text: L('Jom lumba dengan saya! Kod bilik: ', 'Race me! Room code: ') + ON.code, url: roomLink(ON.code) }).catch(() => {}); return true; }
+    return false;
+  }
+
   // ---------------- screens ----------------
   const spr = new Map();
   const sprURL = (a, k, fr = 0) => { const key = a + k + fr; if (!spr.has(key)) spr.set(key, X().animalSprite(a, k, fr).toDataURL()); return spr.get(key); };
@@ -498,10 +623,10 @@
   const fmtT = (f) => { const s = Math.floor(f / 60); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   function chars() { const out = [], an = X().ANIMALS; an.forEach((a) => { const own = (SAVE.own[a.id] || []).slice(); if (a.id === 'kancil' && !own.includes('coklat')) own.unshift('coklat'); own.forEach((k) => out.push({ a: a.id, k })); }); return out; }
   const top = (back) => `<div class="pk-top">${back ? `<button class="pk-ib" data-kk="${back}">◀</button>` : `<button class="pk-ib" data-kk="exit" title="${L('Keluar', 'Exit')}">✕</button>`}<span class="pk-coins">🪙 <b>${SAVE.coins}</b></span><button class="pk-ib" data-kk="music">${SAVE.music ? '🎵' : '🔇'}</button></div>`;
-  let MAPW = 0; const LOCAL = { n: 2, lv: '1' };
+  let MAPW = 0;
   function show(s) {
     SCREEN = s; if (!ROOT) return; if (s !== 'game') music(false);
-    ROOT.innerHTML = ({ menu: vMenu, map: vMap, local: vLocal, game: vGame, result: vResult }[s] || vMenu)() + '<div class="pk-toast"></div>';
+    ROOT.innerHTML = ({ menu: vMenu, map: vMap, online: vOnline, game: vGame, result: vResult }[s] || vMenu)() + '<div class="pk-toast"></div>';
     if (s === 'game') setupGame();
     if (s === 'result') { const gb = ROOT.querySelector('.pk-gain b'); if (gb && RES && RES.reward) X().countUp(gb, RES.reward); }
   }
@@ -513,27 +638,17 @@
       <div class="pk-hero"><div><b>${esc(L(sk[1], sk[2]))}</b><small>${esc(L(an.ms, an.en))} · ${pwTxt}</small></div></div>
       <div class="kk-chars">${cs.map((o) => `<button class="kk-ch ${o.a === sel.a && o.k === sel.k ? 'on' : ''}" data-kk="ch:${o.a}:${o.k}" title="${esc(L(X().skinOf(o.a, o.k)[1], X().skinOf(o.a, o.k)[2]))}">${img(o.a, o.k, 0)}</button>`).join('')}</div>
       <div class="pk-menubtns"><button class="pk-big c4" data-kk="map">▶ ${L('Mula Berlari', 'Start Running')}<small>${L('1000 peringkat · 8 tema Malaysia · bos setiap 10', '1000 levels · 8 Malaysian themes · a boss every 10')} · 🏆 ${topLv()}</small></button>
-      <button class="pk-big c3" data-kk="local">👥 ${L('Main Bersama', 'Play Together')}<small>${L('2–4 pemain, skrin dibahagi (papan kekunci / gamepad)', '2–4 players, split screen (keyboard / gamepads)')}</small></button>
+      <button class="pk-big c3" data-kk="online">👥 ${L('Main Bersama Dalam Talian', 'Play Together Online')}<small>${L('2–4 pemain, setiap orang di telefon sendiri — jemput dengan pautan', '2–4 players, each on their own phone — invite with a link')}</small></button>
       <button class="pk-big c6" data-kk="play:1">❓ ${L('Cara Main', 'How to Play')}<small>${L('Belajar langkah demi langkah di Peringkat 1', 'Learn step by step in Level 1')}</small></button>
       <button class="pk-big c5" data-kk="shop">🛒 ${L('Kedai Haiwan & Skin', 'Animal & Skin Shop')}<small>${L('Syiling dikongsi dengan Geng Haiwan Piksel', 'Coins are shared with Pixel Animal Crew')}</small></button></div>
       <p class="pk-help">⌨️ ${L('← →: lari · ↑ / Space: lompat berpusing · ↓: berguling · ↓ + lompat berulang, lepas ↓: pecut pusing!', '← →: run · ↑ / Space: spin jump · ↓: roll · hold ↓ + tap jump, release ↓: spin dash!')}<br>💍 ${L('Kumpul cincin — bila dilanggar, cincin bertabur (kutip semula!). Tiada cincin = hilang nyawa.', 'Collect rings — when hit, they scatter (grab them back!). No rings = lose a life.')}<br>🔓 ${L('Habis peringkat? Jawab soalan matematik untuk buka peringkat seterusnya.', 'Finished a level? Answer a maths question to unlock the next one.')}</p></div>`;
   }
   function vMap() { if (!MAPW) MAPW = Math.floor((topLv() - 1) / 10) + 1; return `<div class="pk-scr pk-map">${top('menu')}<h2>⚡ ${L('Peta Larian', 'Run Map')}</h2>${X().worldPage(MAPW, LEVELS, rec(), topLv(), 'kk')}</div>`; }
-  function vLocal() {
-    const cs = chars(); SAVE.kparty = (SAVE.kparty || []).filter((c) => cs.some((o) => o.a === c.a && o.k === c.k)); while (SAVE.kparty.length < 4) { const c = cs[(SAVE.kparty.length * 2) % cs.length]; SAVE.kparty.push({ a: c.a, k: c.k }); }
-    const lvls = LEVELS.slice(0, topLv()).reverse(); if (!lvls.find((l) => l.key === LOCAL.lv)) LOCAL.lv = lvls[0].key;
-    return `<div class="pk-scr pk-local">${top('menu')}<h2>👥 ${L('Main Bersama — Skrin Pecah', 'Play Together — Split Screen')}</h2>
-      <div class="pk-np">${[2, 3, 4].map((n) => `<button class="pk-btn ${LOCAL.n === n ? 'on' : ''}" data-kk="np:${n}">${n} ${L('pemain', 'players')}</button>`).join('')}</div>
-      <div class="pk-pcards">${SAVE.kparty.slice(0, LOCAL.n).map((c, i) => `<div class="pk-pcard" style="--c:${PCOL[i]}"><b>P${i + 1}</b>${img(c.a, c.k, 0, 'big')}<div class="pk-cyc"><button data-kk="pc:${i}:-1">◀</button><span>${esc(L(X().skinOf(c.a, c.k)[1], X().skinOf(c.a, c.k)[2]))}</span><button data-kk="pc:${i}:1">▶</button></div><small>⌨️ ${KLABEL[i]}<br>🎮 Gamepad ${i + 1}</small></div>`).join('')}</div>
-      <label class="pk-lsel">${L('Peringkat', 'Level')}: <select data-kk-change="lsel">${lvls.map((l) => `<option value="${l.key}" ${l.key === LOCAL.lv ? 'selected' : ''}>${esc(lvName(l))}</option>`).join('')}</select></label>
-      <button class="pk-btn big gold" data-kk="lstart">🏁 ${L('Mula perlumbaan!', 'Start the race!')}</button>
-      <p class="pk-help">🏁 ${L('Setiap pemain ada skrin sendiri. Siapa sampai papan penamat dahulu menang — yang lain ada 10 saat lagi! Nyawa dikongsi.', 'Everyone gets their own screen. First to the goal sign wins — the others get 10 more seconds! Lives are shared.')}</p></div>`;
-  }
   function vGame() {
     const coarse = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
     return `<div class="pk-scr pk-game kk-game"><div class="pk-hud"><div class="pk-ps"></div><div class="pk-lv">${esc(lvName(G.lv))}</div><div class="pk-hb"><button class="pk-ib" data-kk="pause">⏸</button><button class="pk-ib" data-kk="music">${SAVE.music ? '🎵' : '🔇'}</button></div></div>
       <div class="pk-stage"><canvas id="kkCv"></canvas><div class="pk-msg"></div>
-      <div class="pk-pause" hidden><h3>⏸ ${L('Rehat', 'Paused')}</h3><button class="pk-btn gold" data-kk="resume">▶ ${L('Sambung', 'Resume')}</button><button class="pk-btn" data-kk="restart">🔁 ${L('Mula semula', 'Restart')}</button><button class="pk-btn" data-kk="quit">🗺️ ${L('Peta', 'Map')}</button></div></div>
+      <div class="pk-pause" hidden><h3>⏸ ${L('Rehat', 'Paused')}</h3><button class="pk-btn gold" data-kk="resume">▶ ${L('Sambung', 'Resume')}</button>${G.online ? '' : `<button class="pk-btn" data-kk="restart">🔁 ${L('Mula semula', 'Restart')}</button>`}<button class="pk-btn" data-kk="quit">${G.online ? '🚪 ' + L('Keluar perlumbaan', 'Leave race') : '🗺️ ' + L('Peta', 'Map')}</button></div></div>
       ${coarse && G.ps.length === 1 ? `<div class="pk-touch"><div><button data-t="l">◀</button><button data-t="r">▶</button></div><div><button data-t="d">⬇</button><button data-t="j" class="j">⤒</button></div></div>` : ''}</div>`;
   }
   function setupGame() {
@@ -571,35 +686,37 @@
   function hud() {
     if (!ROOT || !G) return; const ps = ROOT.querySelector('.pk-ps'); if (!ps) return;
     const chip = (p) => `<span class="pk-chip life kk-ring ${p.rings === 0 && (G.time >> 4) % 2 ? 'zero' : ''}" ${G.ps.length > 1 ? `style="--c:${PCOL[p.i]}"` : ''}>${G.ps.length > 1 ? `<b>P${p.i + 1}</b>` : ''}💍 ${p.rings}${p.shield ? (p.shield === 'magnet' ? ' 🧲' : ' 🫧') : ''}${p.shoes > 0 ? ' 👟' : ''}${p.star > 0 ? ' ⭐' : ''}</span>`;
-    ps.innerHTML = G.ps.map(chip).join('') + `<span class="pk-chip life">⏱ ${fmtT(G.frames)}</span><span class="pk-chip life">${img(G.p.a, G.p.k, 0, 'tiny')}×${Math.max(0, RUN.lives)}</span>`;
+    ps.innerHTML = G.ps.map(chip).join('') + `<span class="pk-chip life">⏱ ${fmtT(G.frames)}</span><span class="pk-chip life">${img(G.p.a, G.p.k, 0, 'tiny')}×${G.online ? '∞' : Math.max(0, RUN.lives)}</span>`;
     const m = ROOT.querySelector('.pk-msg'); if (m) { m.textContent = G.msgT > 0 ? G.msg : ''; m.classList.toggle('on', G.msgT > 0); }
   }
   function results() {
     music(false);
     if (G.over) { RES = { over: 1, lv: G.lv, multi: G.ps.length > 1 }; RUN.lives = 3; G = null; show('result'); return; }
+    const online = !!G.online;
     const st = G.stats, secs = G.frames / 60, boss = G.lv.kind === 'boss', multi = G.ps.length > 1;
     const best = [...G.ps].sort((a, b) => (a.fin || 99) - (b.fin || 99) || b.rings - a.rings)[0], rings = best.rings;
     const tb = boss ? (secs < 90 ? 40 : secs < 150 ? 20 : 5) : secs < 90 ? 50 : secs < 140 ? 30 : secs < 200 ? 15 : 5;
     const stars = 1 + (rings >= (boss ? 10 : 40) ? 1 : 0) + (st.deaths === 0 ? 1 : 0);
     const reward = 20 + Math.floor(rings / 2) + st.enemies * 2 + st.qAll * 3 + tb + Math.floor(G.lv.n / 10) * 2;
     SAVE.coins += reward; const r0 = rec()[G.lv.key] || {}; rec()[G.lv.key] = { done: true, stars: Math.max(r0.stars || 0, stars), best: Math.min(r0.best || 1e9, Math.round(secs * 10) / 10) }; X().save();
-    RES = { lv: G.lv, stars, reward, rings, secs, st, tb, best: rec()[G.lv.key].best, multi, order: multi ? [...G.ps].sort((a, b) => (a.fin || 99) - (b.fin || 99) || b.x - a.x) : null };
+    RES = { lv: G.lv, stars, reward, rings, secs, st, tb, best: rec()[G.lv.key].best, multi, online, order: multi ? [...G.ps].sort((a, b) => (a.fin || 99) - (b.fin || 99) || b.x - a.x) : null };
     try { CFG.onWin && CFG.onWin({ key: G.lv.key, stars, kind: G.lv.kind }); } catch (e) { /* */ }
     G = null; show('result');
   }
   function vResult() {
     const R = RES; if (!R) return vMenu(); const next = LEVELS[R.lv.n];
     if (R.over) return `<div class="pk-scr pk-result"><div class="pk-card center"><h2>💫 ${L('Tamat Permainan', 'Game Over')}</h2><p>${esc(lvName(R.lv))}</p><p>${L('Jangan putus asa! Kumpul cincin untuk selamat bila terlanggar.', "Don't give up! Hold on to rings so a hit won't cost a life.")}</p><div class="pk-row"><button class="pk-btn gold" data-kk="${R.multi ? 'lstart' : 'play:' + R.lv.key}">🔁 ${L('Cuba lagi', 'Try again')}</button><button class="pk-btn" data-kk="${R.multi ? 'local' : 'map'}">🗺️ ${L('Peta', 'Map')}</button></div></div></div>`;
-    const nextBtn = R.multi ? '' : next && unlocked(next.key) ? `<button class="pk-btn gold" data-kk="play:${next.key}:keep">▶ ${L('Seterusnya', 'Next')}</button>` : next && next.n === topLv() + 1 ? `<button class="pk-btn gold" data-kk="unlock:${next.key}">🔓 ${L('Buka Peringkat', 'Unlock Level')} ${next.n}</button>` : '';
+    const ranking = R.online ? Object.entries(ON.ps).map(([id, v]) => ({ id, ...v })).sort((a, b) => (a.fin || 1e12) - (b.fin || 1e12)) : null;
+    const nextBtn = R.multi || R.online ? '' : next && unlocked(next.key) ? `<button class="pk-btn gold" data-kk="play:${next.key}:keep">▶ ${L('Seterusnya', 'Next')}</button>` : next && next.n === topLv() + 1 ? `<button class="pk-btn gold" data-kk="unlock:${next.key}">🔓 ${L('Buka Peringkat', 'Unlock Level')} ${next.n}</button>` : '';
     return `<div class="pk-scr pk-result"><div class="pk-card center"><h2>⚡ ${L('PERINGKAT SELESAI!', 'LEVEL CLEAR!')}</h2><p>${esc(lvName(R.lv))}</p>
       <div class="pk-stars">${[0, 1, 2].map((k) => `<span class="${k < R.stars ? 'on' : ''}" style="--d:${k * 0.25}s">★</span>`).join('')}</div>
+      ${ranking ? `<div class="pk-rank">${ranking.map((v, k) => `<div>${['🥇', '🥈', '🥉', '4️⃣'][k] || ''} ${v.a ? img(v.a, v.k, 0) : ''} <b>${esc(v.name || '')}${v.id === myId() ? ' (' + L('kamu', 'you') + ')' : ''}</b> <span>${v.fin ? (v.fin / 1000).toFixed(1) + ' s' : '🏃 ' + L('masih berlari…', 'still running…')}</span></div>`).join('')}</div>` : ''}
       ${R.order ? `<div class="pk-rank">${R.order.map((p, k) => `<div>${['🥇', '🥈', '🥉', '4️⃣'][k]} ${img(p.a, p.k, 0)} <b style="color:${PCOL[p.i]}">P${p.i + 1}</b> <span>${p.fin ? fmtT(p.finT) : '🏃 ' + L('belum sampai', 'not finished')} · 💍 ${p.rings} · 💥 ${p.enemies}</span></div>`).join('')}</div>` : ''}
       <div class="kk-tally"><div><span>⏱ ${L('Masa', 'Time')}</span><b>${fmtT(R.secs * 60)}</b><em>+${R.tb}</em></div><div><span>💍 ${L('Cincin', 'Rings')}</span><b>${R.rings}</b><em>+${Math.floor(R.rings / 2)}</em></div><div><span>💥 ${L('Musuh', 'Enemies')}</span><b>${R.st.enemies}</b><em>+${R.st.enemies * 2}</em></div><div><span>❓ ${L('Kotak kuasa', 'Power boxes')}</span><b>${R.st.qAll}</b><em>+${R.st.qAll * 3}</em></div></div>
       <p class="pk-gain">+🪙 <b>${R.reward}</b> ${L('syiling ke kedai', 'coins for the shop')} · 🏆 ${L('Rekod', 'Best')} ${fmtT(R.best * 60)}</p>
-      <div class="pk-row">${nextBtn}<button class="pk-btn" data-kk="${R.multi ? 'lstart' : 'play:' + R.lv.key}">🔁 ${L('Main lagi', 'Play again')}</button><button class="pk-btn" data-kk="${R.multi ? 'local' : 'map'}">🗺️ ${L('Peta', 'Map')}</button></div></div></div>`;
+      <div class="pk-row">${R.online ? (ON.room && ON.room.host === myId() ? `<button class="pk-btn gold" data-kk="olobby">↩ ${L('Kembali ke bilik', 'Back to the room')}</button>` : `<small>${L('Menunggu hos…', 'Waiting for the host…')}</small>`) + `<button class="pk-btn" data-kk="oleave">🚪 ${L('Keluar bilik', 'Leave room')}</button>` : `${nextBtn}<button class="pk-btn" data-kk="play:${R.lv.key}">🔁 ${L('Main lagi', 'Play again')}</button><button class="pk-btn" data-kk="map">🗺️ ${L('Peta', 'Map')}</button>`}</div></div></div>`;
   }
   function start(key, keep) { const lv = LEVELS[+key - 1]; if (!lv || !unlocked(key)) return; newGame(lv, [{ a: SAVE.ksel.a, k: SAVE.ksel.k, name: CFG.name, ctrl: 'solo' }], { fresh: !keep }); show('game'); }
-  function startLocal() { const lv = LEVELS[+LOCAL.lv - 1] || LEVELS[0]; newGame(lv, SAVE.kparty.slice(0, LOCAL.n).map((c, i) => ({ a: c.a, k: c.k, name: 'P' + (i + 1), ctrl: i })), { fresh: true }); show('game'); }
   function onClick(e) {
     const b = e.target.closest('[data-kk]'); if (!b || !ROOT.contains(b)) return;
     const [a, x, y] = b.dataset.kk.split(':');
@@ -609,18 +726,16 @@
     if (a === 'map') { MAPW = 0; show('map'); return; }
     if (a === 'wpage') { MAPW = clamp(+x, 1, LEVELS.length / 10); show('map'); return; }
     if (a === 'unlock') { const n = +x; X().unlockQuiz(ROOT, n, () => { SAVE.ktop = Math.max(topLv(), n); X().save(); }, (play) => { if (play) start(String(n), false); else show(SCREEN); }); return; }
-    if (a === 'local') { show('local'); return; }
-    if (a === 'np') { LOCAL.n = +x; show('local'); return; }
-    if (a === 'pc') { const cs = chars(), cur = SAVE.kparty[+x], j = cs.findIndex((c) => c.a === cur.a && c.k === cur.k); SAVE.kparty[+x] = cs[(j + +y + cs.length) % cs.length]; X().save(); show('local'); return; }
-    if (a === 'lstart') { startLocal(); return; }
+    if (a === 'online') { show('online'); return; }
+    if (onlineAction(a, x)) return;
     if (a === 'shop') { const to = CFG.shop || '#/piksel'; destroy(); location.hash = to; return; }
     if (a === 'ch') { SAVE.ksel = { a: x, k: y }; X().save(); X().SND.coin(); X().voice(x, 'jump'); show('menu'); return; }
     if (a === 'play') { start(x, y === 'keep'); return; }
     if (a === 'pause' || a === 'resume') { if (!G) return; G.paused = a === 'pause'; const pz = ROOT.querySelector('.pk-pause'); if (pz) pz.hidden = !G.paused; return; }
     if (a === 'restart') { const lv = G.lv, ros = G.ps.map((p) => ({ a: p.a, k: p.k, name: p.name, ctrl: p.ctrl })); newGame(lv, ros, { fresh: true }); show('game'); return; }
-    if (a === 'quit') { const multi = G && G.ps.length > 1; G = null; show(multi ? 'local' : 'map'); return; }
+    if (a === 'quit') { const onl = G && G.online; G = null; if (onl) onLeave().then(() => show('online')); else show('map'); return; }
   }
-  function onChange(e) { const s = e.target.closest('[data-kk-change]'); if (s && s.dataset.kkChange === 'lsel') LOCAL.lv = s.value; }
+  function onChange(e) { const s = e.target.closest('[data-kk-change]'); if (s && s.dataset.kkChange === 'olv' && ON.room && ON.room.host === myId()) rref(ON.code).update({ level: s.value }).catch(() => {}); }
   const GAMEKEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space']);
   function onKey(e) {
     if (!ROOT || !document.body.contains(ROOT)) return;
@@ -673,9 +788,10 @@
     show('menu'); cancelAnimationFrame(RAF); RAF = requestAnimationFrame(loop);
   }
   function destroy() {
+    if (ON.code) onLeave();
     cancelAnimationFrame(RAF); X() && X().music(false); G = null; KEYS.clear();
     if (ROOT) { ROOT.remove(); ROOT = null; } document.documentElement.classList.remove('pk-open');
   }
-  function view(params, cfg) { setTimeout(() => mount(cfg), 0); return `<div class="pk-holder">⚡ ${L('Memuatkan Kancil Kilat…', 'Loading Kancil Kilat…')}</div>`; }
+  function view(params, cfg) { const room = params && params.get && params.get('room'); setTimeout(() => { mount(cfg); if (room) joinFromLink(room); }, 0); if (room && ROOT && document.body.contains(ROOT)) return ''; return `<div class="pk-holder">⚡ ${L('Memuatkan Kancil Kilat…', 'Loading Kancil Kilat…')}</div>`; }
   window.KANCIL = { view, mount, destroy, get LEVELS() { return LEVELS; }, _t: { build, newGame, step, render: () => renderAll(), get G() { return G; }, KEYS, TOUCH, RUN, hAt, results, fit, start } };
 })();

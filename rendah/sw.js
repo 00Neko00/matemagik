@@ -1,5 +1,5 @@
 /* Service worker: app shell offline cache */
-const CACHE = 'mmr-v91';
+const CACHE = 'mmr-v92';
 const SHELL = ['./', './index.html', './config.js', './js/i18n.js', './manifest.json', './css/style.css', './css/theme.css', './js/visuals.js', './js/engine.js', './js/curriculum.js', './js/stepvis.js', './js/tips.js', './js/kids.js', './js/sound.js', './js/stickers.js', './js/games.js', './js/games2.js', './js/sync.js', './js/avatar.js', './js/app.js', './js/piksel.js', './js/kancil.js', './js/landscape.js', './js/blackgate.js', './js/live.js', './js/duel.js', './js/rduel.js', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png'];
 
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL.map((u) => new Request(u, { cache: 'reload' })))  /* bypass the 10-min HTTP cache so a new version never stores old files */).then(() => self.skipWaiting())); });
@@ -12,9 +12,15 @@ self.addEventListener('fetch', (e) => {
     if (u.hostname.includes('fonts.g')) e.respondWith(caches.open(CACHE).then((c) => c.match(e.request).then((r) => r || fetch(e.request).then((res) => { c.put(e.request, res.clone()); return res; }))));
     return;
   }
-  // app files: instant from cache (a new version is fully pre-cached by the new service worker + refresh banner)
+  if (u.pathname.endsWith('.apk')) return; // the APK always comes straight from the site (never a stale or cached copy)
+  // app files: network-first (a quick 304 check), cache when offline or the network is slow (> 3 s).
+  // Old rule was cache-first, so phone browsers kept old game files until this file's CACHE name was changed by hand.
   if (e.request.mode !== 'navigate' && !u.pathname.endsWith('version.json')) {
-    e.respondWith(caches.open(CACHE).then((c) => c.match(e.request, { ignoreSearch: true }).then((r) => r || fetch(e.request).then((res) => { if (res.ok) c.put(e.request, res.clone()); return res; }))));
+    e.respondWith(caches.open(CACHE).then((c) => {
+      const net = fetch(new Request(e.request, { cache: 'no-cache' })).then((res) => { if (res.ok) c.put(e.request, res.clone()); return res; });
+      const slow = new Promise((ok) => setTimeout(ok, 3000)).then(() => c.match(e.request, { ignoreSearch: true })).then((r) => r || net);
+      return Promise.race([net.catch(() => c.match(e.request, { ignoreSearch: true }).then((r) => r || Promise.reject(new Error('offline')))), slow]);
+    }));
     return;
   }
   // page + version.json: network-first, fallback to cache offline

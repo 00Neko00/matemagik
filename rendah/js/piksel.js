@@ -898,7 +898,7 @@
     G.shots.forEach((s) => { if (s.k === 'ice') { c.fillStyle = '#bdf4ff'; c.fillRect(Math.round(s.x), Math.round(s.y), 6, 4); c.fillStyle = '#ffffff'; c.fillRect(Math.round(s.x) + 1, Math.round(s.y) + 1, 2, 1); } else { c.fillStyle = '#ff6a00'; c.beginPath(); c.arc(s.x + 3, s.y + 3, 3.5, 0, 7); c.fill(); c.fillStyle = '#ffe066'; c.fillRect(Math.round(s.x) + 2, Math.round(s.y) + 2, 2, 2); } });
     G.pops.forEach((q) => c.drawImage(T.coin[(t >> 2) % 4], Math.round(q.x), Math.round(q.y)));
     // online ghosts
-    Object.values(G.ghosts).forEach((g) => { if (g.fin && g.done) return; c.globalAlpha = 0.5; const img = animalSprite(g.a, g.k, g.f || 0); c.save(); c.translate(Math.round(g.x + 5), Math.round(g.y + 14)); if (g.d < 0) c.scale(-1, 1); c.drawImage(img, -9, -17); c.restore(); c.globalAlpha = 0.85; tag(c, g.name, g.x + 5, g.y - 8, '#7c5cff'); c.globalAlpha = 1; });
+    Object.values(G.ghosts).forEach((g) => { if (g.fin && g.done) return; const mv = Math.abs(g.tx - g.x) > 0.6, fr = g.f === 3 ? 3 : mv ? 5 + ((t >> 2) % 6) : idleFrame(t + (g.seat || 0) * 41); const img = animalSprite(g.a, g.k, fr); c.save(); c.translate(Math.round(g.x + 5), Math.round(g.y + 14)); if (g.d < 0) c.scale(-1, 1); c.drawImage(img, -9, -17); c.restore(); tag(c, g.name, g.x + 5, g.y - 8, PCOL[(g.seat || 1) % 4]); });
     // players
     G.players.forEach((p) => {
       if (p.gone) return;
@@ -913,7 +913,7 @@
       c.drawImage(img, -9, -17);
       if (p.pow === 'magnet') { c.fillStyle = '#e5484d'; c.fillRect(-3, -24 + Math.sin(t / 6), 6, 3); c.fillRect(-3, -24 + Math.sin(t / 6), 2, 5); c.fillRect(1, -24 + Math.sin(t / 6), 2, 5); }
       c.restore();
-      if (G.players.length > 1) tag(c, 'P' + (p.i + 1), p.x + p.w / 2, p.y - 9, PCOL[p.i]);
+      if (G.players.length > 1) tag(c, 'P' + (p.i + 1), p.x + p.w / 2, p.y - 9, PCOL[p.i]); else if (G.online) tag(c, String(CFG.name || L('Kamu', 'You')).slice(0, 10), p.x + p.w / 2, p.y - 9 - (p.big ? 12 : 0), PCOL[0]);
     });
     G.parts.forEach((q) => { c.fillStyle = q.col; c.fillRect(Math.round(q.x), Math.round(q.y), q.s, q.s); });
     c.restore();
@@ -1131,7 +1131,7 @@
     }, (e) => { ON.err = e.message; if (SCREEN === 'online') show('online'); }));
     ON.offs.push(rref(code).collection('p').onSnapshot((q) => {
       ON.ps = {}; q.forEach((d) => { ON.ps[d.id] = d.data(); });
-      if (G && G.online) Object.entries(ON.ps).forEach(([id, v]) => { if (id === myId()) return; const g = G.ghosts[id] || (G.ghosts[id] = { x: v.x || 0, y: v.y || 0 }); Object.assign(g, { name: v.name, a: v.a, k: v.k, f: v.f, d: v.d, tx: v.x == null ? g.x : v.x, ty: v.y == null ? g.y : v.y, fin: v.fin }); });
+      if (G && G.online) Object.entries(ON.ps).forEach(([id, v]) => { if (id === myId()) return; const g = G.ghosts[id] || (G.ghosts[id] = { x: v.x || 0, y: v.y || 0 }); Object.assign(g, { seat: ((ON.room && ON.room.seats) || []).indexOf(id), name: v.name, a: v.a, k: v.k, f: v.f, d: v.d, tx: v.x == null ? g.x : v.x, ty: v.y == null ? g.y : v.y, fin: v.fin }); });
       if (SCREEN === 'online' || SCREEN === 'result') show(SCREEN);
     }));
   }

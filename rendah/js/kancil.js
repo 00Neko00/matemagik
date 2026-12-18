@@ -455,13 +455,14 @@
     if (G.online) {
       // friends as ghosts
       c.save(); c.translate(-cam, -camY);
-      Object.values(G.ghosts).forEach((g) => { if (Math.abs(g.x - cam - VW / 2) > VW) return; const gp = { a: g.a || 'kancil', k: g.k || 'coklat', on: !g.sp, gs: g.m || 0, vx: g.m || 0, spin: !!g.sp, face: g.face || 1, rot: g.rot, ang: 0, x: g.x, y: g.y, fin: g.fin, trail: [] }; c.globalAlpha = 0.5; drawRunner(c, gp, gp, t, true); c.globalAlpha = 0.9; c.fillStyle = '#7c5cff'; c.font = 'bold 8px "Courier New", monospace'; const nm = String(g.name || '').slice(0, 10), wd = c.measureText(nm).width + 6; c.fillRect(Math.round(g.x - wd / 2), Math.round(g.y) - 50, Math.round(wd), 10); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(nm, Math.round(g.x), Math.round(g.y) - 45); c.globalAlpha = 1; });
+      Object.values(G.ghosts).forEach((g) => { if (Math.abs(g.x - cam - VW / 2) > VW) return; const mv = Math.abs(g.tx - g.x) > 0.5 ? Math.max(1, g.m || 3) : 0, gp = { a: g.a || 'kancil', k: g.k || 'coklat', on: !g.sp, gs: mv, vx: mv, spin: !!g.sp, face: g.face || 1, rot: g.rot, ang: 0, x: g.x, y: g.y, fin: g.fin, trail: [] }; drawRunner(c, gp, gp, t, false); c.fillStyle = PCOL[(g.seat || 1) % 4]; c.font = 'bold 8px "Courier New", monospace'; const nm = String(g.name || '').slice(0, 10), wd = c.measureText(nm).width + 6; c.fillRect(Math.round(g.x - wd / 2), Math.round(g.y) - 50, Math.round(wd), 10); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(nm, Math.round(g.x), Math.round(g.y) - 45); });
       c.restore();
       // race bar: who is ahead
       const bx = 60, bw = VW - 120, end = G.sign ? G.sign.x : G.len, pos = (x) => bx + clamp(x / end, 0, 1) * bw;
       c.fillStyle = 'rgba(0,0,0,.35)'; c.fillRect(bx - 4, 6, bw + 8, 10); c.fillStyle = '#ffd23f'; c.fillRect(bx + bw, 4, 3, 14);
-      Object.values(G.ghosts).forEach((g) => { c.fillStyle = '#7c5cff'; c.beginPath(); c.arc(pos(g.fin ? end : g.x), 11, 4, 0, 7); c.fill(); });
+      Object.values(G.ghosts).forEach((g) => { c.fillStyle = PCOL[(g.seat || 1) % 4]; c.beginPath(); c.arc(pos(g.fin ? end : g.x), 11, 4, 0, 7); c.fill(); });
       c.fillStyle = '#ff5d6c'; c.beginPath(); c.arc(pos(p.x), 11, 5, 0, 7); c.fill(); c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.stroke();
+      { const nm = String(CFG.name || L('Kamu', 'You')).slice(0, 10); c.font = 'bold 8px "Courier New", monospace'; const wd = c.measureText(nm).width + 6, x = Math.round(p.x - cam), y = Math.round(p.y - camY) - 50; c.fillStyle = PCOL[0]; c.fillRect(Math.round(x - wd / 2), y, Math.round(wd), 10); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(nm, x, y + 5); }
       if (G.startAt && Date.now() < G.startAt + 800) { const n = Math.ceil((G.startAt - Date.now()) / 1000); c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(0, 0, VW, VH); c.fillStyle = '#fff'; c.font = 'bold 54px "Courier New", monospace'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(n > 0 ? String(n) : L('MULA!', 'GO!'), VW / 2, VH / 2); }
     }
   }
@@ -527,7 +528,7 @@
     }, (e) => { ON.err = e.message; if (SCREEN === 'online') show('online'); }));
     ON.offs.push(rref(code).collection('p').onSnapshot((q) => {
       ON.ps = {}; q.forEach((d) => { ON.ps[d.id] = d.data(); });
-      if (G && G.online) Object.entries(ON.ps).forEach(([id, v]) => { if (id === myId()) return; const g = G.ghosts[id] || (G.ghosts[id] = { x: v.x || 60, y: v.y || GY, rot: 0 }); Object.assign(g, { name: v.name, a: v.a, k: v.k, sp: v.s, face: v.d || 1, tx: v.x == null ? g.x : v.x, ty: v.y == null ? g.y : v.y, fin: v.fin, m: v.m || 0 }); });
+      if (G && G.online) Object.entries(ON.ps).forEach(([id, v]) => { if (id === myId()) return; const g = G.ghosts[id] || (G.ghosts[id] = { x: v.x || 60, y: v.y || GY, rot: 0 }); Object.assign(g, { seat: ((ON.room && ON.room.seats) || []).indexOf(id), name: v.name, a: v.a, k: v.k, sp: v.s, face: v.d || 1, tx: v.x == null ? g.x : v.x, ty: v.y == null ? g.y : v.y, fin: v.fin, m: v.m || 0 }); });
       if (SCREEN === 'online' || SCREEN === 'result') show(SCREEN);
     }));
   }
@@ -585,7 +586,7 @@
     if (!r) return `<div class="pk-scr pk-online">${head('menu')}
       <div class="pk-card"><h3>➕ ${L('Cipta bilik', 'Create a room')}</h3><p>${L('Dapat pautan dan kod — hantar kepada 1–3 kawan. Setiap orang main di telefon sendiri.', 'Get a link and a code — send it to 1–3 friends. Everyone plays on their own phone.')}</p><button class="pk-btn gold" data-kk="oc" ${ON.busy ? 'disabled' : ''}>${L('Cipta bilik', 'Create room')}</button></div>
       <div class="pk-card"><h3>🔑 ${L('Sertai bilik', 'Join a room')}</h3><input class="pk-code" id="kkCode" maxlength="6" placeholder="ABC123" autocomplete="off" value="${esc(ON.pending)}"><button class="pk-btn" data-kk="oj" ${ON.busy ? 'disabled' : ''}>${L('Sertai', 'Join')}</button></div>
-      <p class="pk-help">👻 ${L('Semasa berlumba, kawan kelihatan sebagai bayang dengan nama, dan bar di atas tunjuk siapa di depan!', 'While racing, friends appear as ghosts with names, and the bar at the top shows who is ahead!')}</p></div>`;
+      <p class="pk-help">👻 ${L('Semua haiwan berlari dalam peringkat yang sama — kamu nampak kawan dengan nama mereka, dan bar di atas tunjuk siapa di depan!', 'All the animals run in the same level — you see your friends with their names, and the bar at the top shows who is ahead!')}</p></div>`;
     const host = r.host === myId(), ids = r.seats || [], allReady = ids.length >= 2 && ids.every((id) => (ON.ps[id] || {}).ready || id === r.host), meReady = (ON.ps[myId()] || {}).ready;
     const lvls = LEVELS.slice(0, topLv()).reverse(); if (!lvls.find((l) => l.key === r.level) && LEVELS[+r.level - 1]) lvls.unshift(LEVELS[+r.level - 1]);
     const link = roomLink(ON.code), msg = L('Jom lumba Kancil Kilat dengan saya! Kod bilik: ', 'Race me in Kancil Kilat! Room code: ') + ON.code + ' — ' + link;

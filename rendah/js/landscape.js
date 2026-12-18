@@ -30,9 +30,27 @@ html.mm-land .pk-game .pk-ib{width:36px;height:36px;font-size:16px;border-radius
 html.mm-land .pk-game .pk-chip{font-size:12px}
 html.mm-land .pk-game .pk-lv{font-size:12px;opacity:.85;text-shadow:0 1px 2px rgba(0,0,0,.6)}
 html.mm-land .pk-game .pk-touch{position:absolute;left:0;right:0;bottom:0;z-index:6;padding:0 14px 10px;pointer-events:none}
-html.mm-land .pk-game .pk-touch button{pointer-events:auto;width:60px;height:60px;font-size:24px;opacity:.88}
-html.mm-land .pk-game .pk-touch button.j{width:70px;height:70px}
-html.mm-land .pk-game .pk-coach{max-width:min(560px,70%);margin:0 auto}`;
+html.mm-land .pk-game .pk-touch button{pointer-events:auto;width:68px;height:68px;font-size:26px;opacity:.88}
+html.mm-land .pk-game .pk-touch button.j{width:80px;height:80px}
+html.mm-land .pk-game .pk-touch div{gap:14px}
+html.mm-land .pk-scr{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+html.mm-land .pk-game .pk-coach{max-width:min(560px,70%);margin:0 auto}
+html.mm-land .pk-scr.pk-menu{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);column-gap:18px;align-content:center;align-items:center;min-height:100%;padding:8px max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left));max-width:none}
+html.mm-land .pk-menu>*{grid-column:1;margin-top:2px;margin-bottom:2px}
+html.mm-land .pk-menu>.pk-top{grid-column:1/-1}
+html.mm-land .pk-menu>.pk-menubtns{grid-column:2;grid-row:2/span 5;align-self:center;grid-template-columns:1fr;gap:8px}
+html.mm-land .pk-menu>.pk-help{display:none}
+html.mm-land .pk-menu .pk-title{margin:0}
+html.mm-land .pk-menu .pk-title span{font-size:15px}
+html.mm-land .pk-menu .pk-title b{font-size:clamp(28px,7vh,44px);text-shadow:3px 3px 0 #b3263a,5px 5px 0 #1d1240}
+html.mm-land .pk-menu .pk-parade .pk-spr{width:34px;height:34px}
+html.mm-land .pk-menu .pk-hero{margin:2px auto;padding:4px 12px 4px 6px}
+html.mm-land .pk-menu .pk-hero .pk-spr.big{width:60px;height:60px}
+html.mm-land .pk-menu .pk-hero b{font-size:15px}html.mm-land .pk-menu .pk-hero small{font-size:12px}
+html.mm-land .pk-menu .pk-big{padding:9px 14px;font-size:16px;border-radius:14px;box-shadow:0 4px 0 rgba(0,0,0,.35)}
+html.mm-land .pk-menu .pk-big small{font-size:11px;margin-top:2px}
+html.mm-land .pk-menu .kk-runway{height:56px;width:100%}
+html.mm-land .pk-menu .kk-chars{max-height:84px;overflow:auto}`;
     document.head.appendChild(s);
   }
 

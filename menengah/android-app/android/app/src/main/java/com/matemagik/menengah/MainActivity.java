@@ -84,6 +84,8 @@ public class MainActivity extends BridgeActivity {
         if (pendingApk != null && pendingApk.exists() && canInstall()) launchInstaller(pendingApk);
     }
 
+    private volatile boolean gameLand = false;
+
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -99,10 +101,13 @@ public class MainActivity extends BridgeActivity {
             Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
             Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
             ViewGroup.MarginLayoutParams lp = (ViewGroup.MarginLayoutParams) v.getLayoutParams();
-            lp.topMargin = bars.top;
-            lp.leftMargin = bars.left;
-            lp.rightMargin = bars.right;
-            lp.bottomMargin = Math.max(bars.bottom, ime.bottom);
+            // In a game on a phone (landscape, bars hidden) the page fills the whole screen, camera notch included —
+            // the game keeps its buttons clear of the notch itself (CSS safe-area). Otherwise a light strip showed beside the game.
+            boolean full = gameLand;
+            lp.topMargin = full ? 0 : bars.top;
+            lp.leftMargin = full ? 0 : bars.left;
+            lp.rightMargin = full ? 0 : bars.right;
+            lp.bottomMargin = full ? ime.bottom : Math.max(bars.bottom, ime.bottom);
             v.setLayoutParams(lp);
             return WindowInsetsCompat.CONSUMED;
         });
@@ -143,6 +148,14 @@ public class MainActivity extends BridgeActivity {
                 } else {
                     ctl.show(WindowInsetsCompat.Type.systemBars());
                 }
+                gameLand = land;
+                if (Build.VERSION.SDK_INT >= 28) {
+                    android.view.WindowManager.LayoutParams wl = getWindow().getAttributes();
+                    wl.layoutInDisplayCutoutMode = land ? android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES : android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT;
+                    getWindow().setAttributes(wl);
+                }
+                getWindow().getDecorView().setBackgroundColor(land ? 0xFF1B1530 : 0xFFFEF8EE);
+                ViewCompat.requestApplyInsets(getBridge().getWebView());
             });
         }
 

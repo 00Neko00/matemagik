@@ -1272,3 +1272,9 @@ html.lite .fx,html.lite .fx *,html.lite .fx *::before{animation:none!important}
 .gopt.reveal { animation: gReveal .7s ease-in-out 3; box-shadow: 0 0 0 4px #43b649; }
 @keyframes gReveal { 50% { transform: scale(1.06); } }
 .gmsg .bigname { font-size: 1.25em; color: #1f7a2e; }
+.lv-hpjoin { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; padding: 10px; border-radius: 14px; background: rgba(255,255,255,.08); border: 1px dashed rgba(255,255,255,.3); }
+.lv-hpjoin input { flex: 1 1 140px; min-width: 0; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); font: inherit; }
+.lv-hpjoin small { flex-basis: 100%; opacity: .8; }
+.lv-hpme { margin: 10px 0; padding: 8px 12px; border-radius: 12px; background: rgba(80, 200, 120, .15); }
+.lv-hpov { max-width: 520px; margin: 0 auto; }
+.lv-hpov .lv-phone { min-height: auto; }

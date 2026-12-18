@@ -1,6 +1,6 @@
 {
-  "version": "1.2.0",
+  "version": "1.2.1",
   "apk": "https://00neko00.github.io/matemagik/download/MateMagik.apk",
-  "notes_ms": "Geng Haiwan Piksel dan Kancil Kilat kini dimainkan melintang (landskap) pada telefon, memenuhi skrin. PENTING: buang (uninstall) app lama dahulu, kemudian pasang versi ini. Akaun & kemajuan di awan tidak hilang, log masuk semula.",
-  "notes_en": "Geng Haiwan Piksel and Kancil Kilat now play sideways (landscape) on phones, filling the screen. IMPORTANT: uninstall the old app first, then install this version. Cloud accounts & progress are kept, just log in again."
+  "notes_ms": "Permainan kini memenuhi seluruh skrin telefon (tiada lagi jalur cerah di tepi kamera), dan butang sentuh lebih responsif. Dari versi 1.2.0: terus pasang. Dari versi lebih lama: buang (uninstall) app lama dahulu — akaun & kemajuan di awan tidak hilang.",
+  "notes_en": "Games now fill the whole phone screen (no more light strip beside the camera), and the touch buttons respond better. From 1.2.0: just install. From an older version: uninstall the old app first — cloud accounts & progress are kept."
 }

@@ -1298,10 +1298,7 @@
   }
   function setupGame() {
     const cv = ROOT.querySelector('#pkCv'); G.cv = cv; G.ctx = cv.getContext('2d'); fit(); modalHud(); hud();
-    ROOT.querySelectorAll('.pk-touch [data-t]').forEach((b) => {
-      const k = b.dataset.t, on = (e) => { e.preventDefault(); TOUCH[k] = 1; b.classList.add('on'); }, off = (e) => { e.preventDefault(); TOUCH[k] = 0; b.classList.remove('on'); };
-      b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off);
-    });
+    bindTouch(ROOT, TOUCH);
     music(true, G.lv.world, null, G.lv.kind === 'boss' ? 'pikselBoss' : 'piksel'); LAST = 0; ACC = 0;
     G.coach = null;
     if (G.lv.n === 1 && G.players.length === 1 && !G.online) {
@@ -1446,7 +1443,7 @@
     if (document.getElementById('pkCss')) return;
     const s = document.createElement('style'); s.id = 'pkCss';
     s.textContent = `
-html.pk-open,html.pk-open body{overflow:hidden}
+html.pk-open,html.pk-open body{overflow:hidden;background:#1b1530}
 .pk-root{position:fixed;inset:0;z-index:2000;background:radial-gradient(ellipse at top,#3b2a7a,#1b1530 62%);color:#fff;overflow:auto;-webkit-tap-highlight-color:transparent;font-family:inherit}
 .pk-root button{font-family:inherit}
 .pk-scr{max-width:980px;margin:0 auto;padding:12px 14px 40px}
@@ -1590,7 +1587,7 @@ html.pk-open,html.pk-open body{overflow:hidden}
 .pk-msg.on{opacity:1;transform:translateX(-50%) scale(1)}
 .pk-pause{position:absolute;inset:0;background:rgba(10,6,24,.72);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:10px;z-index:3}.pk-pause[hidden]{display:none}
 .pk-touch{display:flex;justify-content:space-between;padding:2px 8px 8px;user-select:none;-webkit-user-select:none;touch-action:none}.pk-touch div{display:flex;gap:12px;align-items:flex-end}
-.pk-touch button{width:70px;height:70px;border-radius:50%;border:0;background:rgba(255,255,255,.18);color:#fff;font-size:28px;box-shadow:0 4px 0 rgba(0,0,0,.4);touch-action:none}
+.pk-touch button{width:70px;height:70px;border-radius:50%;border:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background:rgba(255,255,255,.18);color:#fff;font-size:28px;box-shadow:0 4px 0 rgba(0,0,0,.4);touch-action:none}
 .pk-touch button.j{background:rgba(255,210,63,.6);width:84px;height:84px}.pk-touch button.on{transform:translateY(3px);background:rgba(255,255,255,.38)}
 .pk-stars{font-size:64px;letter-spacing:8px;margin:4px 0}.pk-stars span{color:rgba(255,255,255,.18);display:inline-block}
 .pk-stars span.on{color:#ffd23f;text-shadow:0 0 18px rgba(255,210,63,.8);animation:pkStar .5s var(--d) both cubic-bezier(.2,1.6,.4,1)}
@@ -1601,15 +1598,41 @@ html.pk-open,html.pk-open body{overflow:hidden}
 .pk-toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#2b2140;color:#fff;padding:10px 18px;border-radius:999px;font-weight:800;opacity:0;transition:.25s;pointer-events:none;z-index:5}.pk-toast.on{opacity:1}
 .pk-holder{padding:40px;text-align:center;font-weight:800}
 @media (max-width:600px){.pk-big{font-size:17px;padding:12px}.pk-touch button{width:62px;height:62px}.pk-touch button.j{width:76px;height:76px}.pk-item{min-width:80px}.pk-item .pk-spr{width:60px;height:60px}}
-@media (max-height:500px){.pk-q{padding:4px 10px}.pk-qq{font-size:14px}.pk-qa{font-size:13px}.pk-touch button{width:56px;height:56px}.pk-touch button.j{width:66px;height:66px}}
+@media (max-height:500px){.pk-q{padding:4px 10px}.pk-qq{font-size:14px}.pk-qa{font-size:13px}.pk-touch button{width:64px;height:64px}.pk-touch button.j{width:76px;height:76px}}
 @media (prefers-reduced-motion:reduce){.pk-parade span,.pk-stars span.on,.pk-q{animation:none}}
 `;
     document.head.appendChild(s);
   }
 
   // shared with ⚡ Kancil Kilat (same animals, skins, coins, sounds and painted worlds)
-  window.PIXCORE = { canUse, combos: () => combos(), fixSel: () => fixSel(), auraFx, skinFx, seasonState, SEASONS, RAR, bgLife, makeCoach, idleFrame, voice, countUp, worldPage, unlockQuiz, lvInfo, NLV, migrateTop, animalSprite, enemySprite, itemSprite, bossSprite, backgrounds, skyFX, shafts, ambient, liquid, WORLDS, ANIMALS, AN, skinOf, SND, beep, music, newQuestion, fmt: (h) => fmt(h), css, shade, rng, hash, clamp, esc, painter, grid, toCanvas,
+  // ---- phone buttons: one handler for every finger ----
+  // Each finger goes to the NEAREST button (the gaps count too), a finger can slide from ◀ to ▶,
+  // and a quick tap is held for at least 90 ms so the game never misses it (old buttons lost taps shorter than a frame).
+  function bindTouch(root, T) {
+    if (!root || root._pkT === T) return; root._pkT = T;
+    const ptr = new Map(), sticky = {};
+    const btns = () => [...root.querySelectorAll('.pk-touch [data-t]')];
+    const near = (x, y) => { let best = null, bd = 1e9; for (const b of btns()) { const r = b.getBoundingClientRect(); if (!r.width) continue; const d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)); if (d < r.width * 0.9 && d < bd) { bd = d; best = b; } } return best; };
+    const sync = () => {
+      if (root._pkT !== T) return;
+      const now = performance.now(), held = new Set([...ptr.values()].filter(Boolean).map((b) => b.dataset.t));
+      for (const k of Object.keys(T)) T[k] = held.has(k) || (sticky[k] || 0) > now ? 1 : 0;
+      btns().forEach((b) => b.classList.toggle('on', held.has(b.dataset.t)));
+    };
+    const press = (b) => { if (!b) return; sticky[b.dataset.t] = performance.now() + 90; setTimeout(sync, 100); };
+    root.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button) return; const b = near(e.clientX, e.clientY); if (!b) return;
+      e.preventDefault(); try { e.target.releasePointerCapture && e.target.releasePointerCapture(e.pointerId); } catch (x) { /* */ }
+      ptr.set(e.pointerId, b); press(b); sync();
+    }, { passive: false });
+    root.addEventListener('pointermove', (e) => { if (!ptr.has(e.pointerId)) return; e.preventDefault(); const b = near(e.clientX, e.clientY); if (b !== ptr.get(e.pointerId)) { ptr.set(e.pointerId, b); press(b); sync(); } }, { passive: false });
+    const up = (e) => { if (!ptr.has(e.pointerId)) return; e.preventDefault(); ptr.delete(e.pointerId); sync(); setTimeout(sync, 100); };
+    root.addEventListener('pointerup', up, { passive: false }); root.addEventListener('pointercancel', up);
+    root.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.pk-touch')) e.preventDefault(); });
+    window.addEventListener('blur', () => { ptr.clear(); Object.keys(sticky).forEach((k) => delete sticky[k]); sync(); });
+  }
+  window.PIXCORE = { bindTouch, canUse, combos: () => combos(), fixSel: () => fixSel(), auraFx, skinFx, seasonState, SEASONS, RAR, bgLife, makeCoach, idleFrame, voice, countUp, worldPage, unlockQuiz, lvInfo, NLV, migrateTop, animalSprite, enemySprite, itemSprite, bossSprite, backgrounds, skyFX, shafts, ambient, liquid, WORLDS, ANIMALS, AN, skinOf, SND, beep, music, newQuestion, fmt: (h) => fmt(h), css, shade, rng, hash, clamp, esc, painter, grid, toCanvas,
     useCfg: (c) => { CFG = Object.assign({}, CFG, c || {}); load(); return SAVE; }, save: () => save(), get SAVE() { return SAVE; } };
   window.PIKSEL = { view, mount, destroy, ANIMALS, WORLDS, LEVELS,
-    _t: { buildLevel, animalSprite, enemySprite, bossSprite, itemSprite, answer: (i) => answer(i), givePower: (p, k) => givePower(p, k), RUN, newGame: (lv, r, o) => { load(); return newGame(lv, r, o); }, step: () => step(), render: () => render(), menQ, get G() { return G; }, set G(v) { G = v; }, KEYS, cfg: (c) => { CFG = Object.assign({}, CFG, c); load(); } } };
+    _t: { buildLevel, animalSprite, enemySprite, bossSprite, itemSprite, answer: (i) => answer(i), givePower: (p, k) => givePower(p, k), RUN, newGame: (lv, r, o) => { load(); return newGame(lv, r, o); }, step: () => step(), render: () => render(), menQ, get G() { return G; }, set G(v) { G = v; }, KEYS, TOUCH, cfg: (c) => { CFG = Object.assign({}, CFG, c); load(); } } };
 })();

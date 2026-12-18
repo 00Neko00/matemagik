@@ -662,7 +662,7 @@
   }
   function setupGame() {
     const cv = ROOT.querySelector('#kkCv'); G.cv = cv; G.ctx = cv.getContext('2d'); fit(); hud();
-    ROOT.querySelectorAll('.pk-touch [data-t]').forEach((b) => { const k = b.dataset.t, on = (e) => { e.preventDefault(); TOUCH[k] = 1; b.classList.add('on'); }, off = (e) => { e.preventDefault(); TOUCH[k] = 0; b.classList.remove('on'); }; b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointercancel', off); b.addEventListener('pointerleave', off); });
+    X().bindTouch(ROOT, TOUCH);
     G.ps.forEach((p) => { p.cam = Math.max(0, p.x - G.vw * 0.4); });
     music(true); LAST = 0; ACC = 0;
     G.coach = null;

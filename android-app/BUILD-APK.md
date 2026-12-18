@@ -29,3 +29,10 @@ uninstall once before installing 1.1.0. Later versions signed with the same key 
   `download/MateMagik.apk`, then set `"version": "1.2.0"` in `version.json` (only after the new APK is uploaded,
   otherwise the update prompt offers the old file).
 - The website change already works inside 1.1.0: when the phone stays upright, the game is turned sideways to fill the screen.
+
+## Building on GitHub (no computer needed)
+- **Build Android APK** (Actions tab → Run workflow) builds the app; the APK is attached to the run as `MateMagik-apk`.
+  It signs with the repository secrets `MM_KEYSTORE_B64` + `MM_KEY_PASS` when they exist.
+- **Create signing key** makes a new key once and saves it as those two secrets (needs a temporary `MM_ADMIN_TOKEN`
+  secret: a fine-grained token for this repository with "Secrets: Read and write"; delete it afterwards).
+  The key never leaves GitHub. A new key means phones must uninstall the old app once before installing.

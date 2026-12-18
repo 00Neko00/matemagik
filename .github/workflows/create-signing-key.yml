@@ -1,0 +1,38 @@
+# Creates a NEW signing key for the Android app on GitHub and saves it as the repository secrets
+# MM_KEYSTORE_B64 and MM_KEY_PASS, which "Build Android APK" uses. The key and its password are never shown
+# or stored anywhere else, so nobody (not even you) can copy them; GitHub keeps them for every future build.
+# Before running: add a repository secret MM_ADMIN_TOKEN = a fine-grained personal access token for this
+# repository with "Secrets: Read and write". Delete that secret and the token afterwards.
+# It refuses to run if a key already exists (a new key means every phone must uninstall the old app first).
+name: Create signing key
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  key:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Create the key and save it as repository secrets
+        env:
+          GH_TOKEN: ${{ secrets.MM_ADMIN_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then echo "::error::Add the MM_ADMIN_TOKEN secret first."; exit 1; fi
+          if gh secret list -R "$REPO" | cut -f1 | grep -qx MM_KEYSTORE_B64; then
+            echo "::error::A signing key (MM_KEYSTORE_B64) already exists. Nothing was changed."; exit 1
+          fi
+          PASS=$(openssl rand -hex 24)
+          echo "::add-mask::$PASS"
+          KS="$RUNNER_TEMP/mm-release.jks"
+          keytool -genkeypair -keystore "$KS" -storetype PKCS12 -alias matemagik -keyalg RSA -keysize 4096 \
+            -validity 10000 -storepass "$PASS" -keypass "$PASS" -dname "CN=MateMagik, O=MateMagik, C=MY" >/dev/null 2>&1
+          base64 -w0 "$KS" | gh secret set MM_KEYSTORE_B64 -R "$REPO"
+          printf '%s' "$PASS" | gh secret set MM_KEY_PASS -R "$REPO"
+          echo "Saved. Certificate fingerprint (public):"
+          keytool -list -v -keystore "$KS" -storepass "$PASS" | grep -m1 'SHA256:'
+          shred -u "$KS"

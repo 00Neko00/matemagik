@@ -31,11 +31,24 @@
   function load() {
     let s = null, c = null; try { s = JSON.parse(localStorage.getItem(SKEY()) || 'null'); } catch (e) { /* */ }
     try { c = CFG.cloud ? CFG.cloud() : null; c = c ? JSON.parse(JSON.stringify(c)) : null; } catch (e) { c = null; }
-    const useC = c && (!s || (s.t && c.t ? c.t > s.t : prog(c) > prog(s)));
-    SAVE = Object.assign({ coins: 0, own: { kucing: ['oren'] }, sel: { a: 'kucing', k: 'oren' }, lv: {}, music: true, party: [] }, (useC ? c : s) || {});
+    // Never lose progress: the two copies are MERGED (highest level reached in both games, every skin owned,
+    // every level record, season trials); coins and the chosen animal come from the newer copy.
+    // (Before, the newer copy simply replaced the other — a phone with less progress could undo levels.)
+    const m = mergeSave(s, c);
+    SAVE = Object.assign({ coins: 0, own: { kucing: ['oren'] }, sel: { a: 'kucing', k: 'oren' }, lv: {}, music: true, party: [] }, m || {});
     migrateTop(SAVE.lv, 'top');
-    if (useC) { try { localStorage.setItem(SKEY(), JSON.stringify(SAVE)); } catch (e) { /* */ } }
-    else if (s && CFG.sync && (!c || !c.t || !s.t || s.t > c.t)) cloudSoon(); // first run after this update: copy this device's progress up
+    try { if (s) localStorage.setItem(SKEY() + '_bak', JSON.stringify(s)); localStorage.setItem(SKEY(), JSON.stringify(SAVE)); } catch (e) { /* */ }
+    if (CFG.sync && JSON.stringify(m) !== JSON.stringify(c)) cloudSoon(); // the cloud copy is missing something → send the merged one up
+  }
+  function mergeSave(a, b) {
+    if (!a || !b) return a || b || null;
+    const nw = (+a.t || 0) >= (+b.t || 0) ? a : b, od = nw === a ? b : a, m = JSON.parse(JSON.stringify(nw));
+    const mx = (k) => { const v = Math.max(+a[k] || 0, +b[k] || 0); if (v) m[k] = v; };
+    mx('top'); mx('ktop');
+    m.own = m.own || {}; Object.entries(od.own || {}).forEach(([an, ks]) => { m.own[an] = [...new Set([...(m.own[an] || []), ...(ks || [])])]; });
+    ['lv', 'kk'].forEach((f) => { const A = od[f] || {}; if (!Object.keys(A).length) return; m[f] = m[f] || {}; Object.entries(A).forEach(([k, r]) => { const q = m[f][k]; if (!q) m[f][k] = r; else if (r && typeof r === 'object' && typeof q === 'object') { m[f][k] = Object.assign({}, r, q, { done: !!(q.done || r.done), stars: Math.max(q.stars || 0, r.stars || 0) }); if (q.best || r.best) m[f][k].best = Math.min(q.best || 1e9, r.best || 1e9); } }); });
+    ['seen', 'tried', 'trial'].forEach((f) => { if (od[f]) m[f] = Object.assign({}, od[f], m[f] || {}); });
+    return m;
   }
   function cloudSoon() { if (!CFG.sync) return; clearTimeout(syncT); syncT = setTimeout(() => { try { CFG.sync(JSON.parse(JSON.stringify(SAVE))); } catch (e) { /* */ } }, 1500); }
   function save() { SAVE.t = Date.now(); try { localStorage.setItem(SKEY(), JSON.stringify(SAVE)); } catch (e) { /* */ } cloudSoon(); }

@@ -740,7 +740,7 @@
         <p>${L('Tahap', 'Level')} ${level(S.p.xp)} <span class="lvl-t">${levelName(level(S.p.xp))}</span> · ${L(`${done}/${chs.length} bab ${T(f)} dicuba`, `${done}/${chs.length} ${T(f)} chapters tried`)} · 🏅 ${nb}/${BADGES.length}${lastPaper ? ` · ${L('Kertas terakhir', 'Last paper')}: <b>${lastPaper.grade}</b>` : ''}</p></div>
         <div class="hello-actions">
           ${ROLE() === 'teacher' ? `<a class="btn live-btn" href="#/live">⚡ ${L('Kuiz Langsung Kelas', 'Live Class Quiz')}${PREM() ? '' : ' 🔒'}</a>` : `<a class="btn live-btn" href="${esc(CFG.joinUrl || '../rendah/index.html#/sertai')}">⚡ ${L('Sertai kuiz kelas', 'Join a class quiz')}</a>`}
-          ${HAS_SYNC() && Sync.user ? `<a class="btn" href="#/duel2?t=${f}">🌐 ${L('Battle Online', 'Online Battle')}</a>${Sync.bgBlock && Sync.bgBlock() ? '' : `<a class="btn bg-home-btn" href="${esc((CFG.liveUrl || '../rendah/index.html#/live') + '?k=blackgate&m=1')}">🌑 Blackgate Online${PREM() ? '' : ' 🔒'}</a>`}` : ''}
+          ${HAS_SYNC() && Sync.user ? `<a class="btn" href="#/duel2?t=${f}">🌐 ${L('Battle Online', 'Online Battle')}</a>${(Sync.bgBlock && Sync.bgBlock()) || (Sync.bgHostBlock && Sync.bgHostBlock()) ? '' : `<a class="btn bg-home-btn" href="${esc((CFG.liveUrl || '../rendah/index.html#/live') + '?k=blackgate&m=1')}">🌑 Blackgate Online${PREM() ? '' : ' 🔒'}</a>`}` : ''}
           <a class="btn primary" href="#/ujian?f=${f}">📝 ${L('Ujian Rawak', 'Random Test')}</a>
           <a class="btn dark" href="#/spm">🎓 ${L('Kertas SPM', 'SPM Papers')}</a>
           <a class="btn" href="#/kbat/${f}">🧠 KBAT</a>

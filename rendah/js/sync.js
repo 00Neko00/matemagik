@@ -353,6 +353,28 @@
       try { if (localStorage.getItem('mm_bg_block_' + this.user.uid) === '1') return 'parent'; } catch (e) { /* */ }
       return '';
     },
+    /** Hosting (being the Moderator) blocked for this student by their teacher or parent? 'parent' | 'teacher' | '' */
+    bgHostBlock() {
+      if (!this.user || this.isAdmin()) return '';
+      const u = this.user.uid;
+      if ((this.families || []).some((f) => (f.noBgHost || []).includes(u))) return 'parent';
+      if ((this.classes || []).some((c) => (c.noBgHost || []).includes(u))) return 'teacher';
+      return '';
+    },
+    /** A student with no Premium of their own may host Blackgate through a Premium class or family (any app) that
+        hasn't blocked it for them. Returns the field the game saves so the Firestore rule can check it, or null. */
+    bgVia() {
+      if (!this.user) return null;
+      const u = this.user.uid, ok = (x) => x.premium && (x.students || []).includes(u) && !x.noBlackgate && !(x.noBgHost || []).includes(u);
+      const c = (this.classes || []).find(ok); if (c) return { viaClass: c.id };
+      const f = (this.families || []).find(ok); if (f) return { viaFam: f.id };
+      return null;
+    },
+    /** Teacher / parent: allow or block one student / child from hosting Blackgate. */
+    async setBgHost(kind, uid, block) {
+      await this.init(); const FV = firebase.firestore.FieldValue, ref = kind === 'class' ? this.clsRef(this.user.uid) : this.famRef();
+      try { await ref.update({ noBgHost: block ? FV.arrayUnion(uid) : FV.arrayRemove(uid) }); } catch (e) { throw nice(e); }
+    },
     async setBgBlock(kind, on) {
       if (kind === 'class') { await this.clsRef(this.user.uid).update({ noBlackgate: !!on }); return; }
       const f = (await this.myFamily()) || { students: [], invites: [] };

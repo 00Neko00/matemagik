@@ -43,15 +43,27 @@ service cloud.firestore {
 
     // ---------- live class games (Kuiz Langsung / Serigala Nombor) ----------
     // Host = a Premium teacher (or admin). Players join with an anonymous login + nickname using the 6-digit PIN.
+    // Blackgate: any Premium account may host, also a student who is Premium through a teacher's class (viaClass)
+    // or a parent's family (viaFam), unless that teacher / parent blocked Blackgate or blocked this student from hosting.
     match /live/{pin} {
       function game() { return get(/databases/$(db)/documents/live/$(pin)).data; }
+      function bgCoverOk(c, owner) {
+        return me() in c.get('students', []) && c.get('premium', false) == true && c.get('noBlackgate', false) != true
+          && !(me() in c.get('noBgHost', [])) && premiumOf(userOf(owner));
+      }
+      function bgVia(d) {
+        return (d.get('viaClass', null) is string && exists(/databases/$(db)/documents/classes/$(d.viaClass))
+                && bgCoverOk(get(/databases/$(db)/documents/classes/$(d.viaClass)).data, d.viaClass))
+          || (d.get('viaFam', null) is string && exists(/databases/$(db)/documents/families/$(d.viaFam))
+                && bgCoverOk(get(/databases/$(db)/documents/families/$(d.viaFam)).data, d.viaFam));
+      }
       function isHost() { return signedIn() && game().host == me(); }
       allow get: if signedIn();
       allow list: if false;
       allow create: if signedIn() && pin.matches('^[0-9]{6}$') && request.resource.data.host == me()
         && request.resource.data.kind in ['quiz', 'serigala', 'blackgate']
         && (isAdmin() || (userOf(me()).role == 'teacher' && premiumOf(userOf(me())))
-            || (request.resource.data.kind == 'blackgate' && premiumOf(userOf(me()))));
+            || (request.resource.data.kind == 'blackgate' && (premiumOf(userOf(me())) || bgVia(request.resource.data))));
       allow update, delete: if signedIn() && resource.data.host == me();
 
       match /players/{uid} {

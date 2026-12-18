@@ -1293,7 +1293,7 @@
     const coarse = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
     return `<div class="pk-scr pk-game"><div class="pk-hud"><div class="pk-ps"></div><div class="pk-lv">${esc(levelName(G.lv))}</div><div class="pk-hb"><button class="pk-ib" data-pk="pause">⏸</button><button class="pk-ib" data-pk="music">${SAVE.music ? '🎵' : '🔇'}</button></div></div>
       <div class="pk-stage"><canvas id="pkCv"></canvas><div class="pk-q" hidden></div><div class="pk-msg"></div>
-      <div class="pk-pause" hidden><h3>⏸ ${L('Rehat', 'Paused')}</h3><button class="pk-btn gold" data-pk="resume">▶ ${L('Sambung', 'Resume')}</button>${G.online ? '' : `<button class="pk-btn" data-pk="restart">🔁 ${L('Mula semula', 'Restart')}</button>`}<button class="pk-btn" data-pk="quit">🏠 ${L('Menu', 'Menu')}</button></div></div>
+      <div class="pk-pause" hidden><h3>⏸ ${L('Rehat', 'Paused')}</h3><button class="pk-btn gold" data-pk="resume">▶ ${L('Sambung', 'Resume')}</button>${G.online ? '' : `<button class="pk-btn" data-pk="restart">🔁 ${L('Mula semula', 'Restart')}</button>`}<button class="pk-btn" data-pk="quit">🏠 ${L('Menu', 'Menu')}</button>${coarse ? bsizeRow() : ''}</div></div>
       ${coarse && G.players.length === 1 ? `<div class="pk-touch"><div><button data-t="l">◀</button><button data-t="r">▶</button></div><div><button data-t="d">⬇</button><button data-t="a" class="a">✦</button><button data-t="j" class="j">⤒</button></div></div>` : ''}</div>`;
   }
   function setupGame() {
@@ -1588,7 +1588,11 @@ html.pk-open,html.pk-open body{overflow:hidden;background:#1b1530}
 .pk-pause{position:absolute;inset:0;background:rgba(10,6,24,.72);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:10px;z-index:3}.pk-pause[hidden]{display:none}
 .pk-touch{display:flex;justify-content:space-between;padding:2px 8px 8px;user-select:none;-webkit-user-select:none;touch-action:none}.pk-touch div{display:flex;gap:12px;align-items:flex-end}
 .pk-touch button{width:70px;height:70px;border-radius:50%;border:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background:rgba(255,255,255,.18);color:#fff;font-size:28px;box-shadow:0 4px 0 rgba(0,0,0,.4);touch-action:none}
-.pk-touch button.j{background:rgba(255,210,63,.6);width:84px;height:84px}.pk-touch button.on{transform:translateY(3px);background:rgba(255,255,255,.38)}
+.pk-touch button.j{background:rgba(255,210,63,.6);width:84px;height:84px}
+.pk-touch button{zoom:var(--pkbs,1.2)}
+.pk-game:has(.pk-pause:not([hidden])) .pk-touch,.pk-game:has(.pk-q:not([hidden])) .pk-touch{visibility:hidden}
+.pk-pause{overflow:auto}
+.pk-bsize{display:flex;align-items:center;gap:6px;margin-top:8px;font-weight:800;font-size:14px}.pk-bsize button{min-width:44px;height:38px;border-radius:10px;border:2px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);color:#fff;font-weight:900;cursor:pointer}.pk-bsize button.on{background:#ffd23f;color:#4a3000;border-color:#ffd23f}.pk-touch button.on{transform:translateY(3px);background:rgba(255,255,255,.38)}
 .pk-stars{font-size:64px;letter-spacing:8px;margin:4px 0}.pk-stars span{color:rgba(255,255,255,.18);display:inline-block}
 .pk-stars span.on{color:#ffd23f;text-shadow:0 0 18px rgba(255,210,63,.8);animation:pkStar .5s var(--d) both cubic-bezier(.2,1.6,.4,1)}
 @keyframes pkStar{from{transform:scale(0) rotate(-90deg)}}
@@ -1612,7 +1616,7 @@ html.pk-open,html.pk-open body{overflow:hidden;background:#1b1530}
     if (!root || root._pkT === T) return; root._pkT = T;
     const ptr = new Map(), sticky = {};
     const btns = () => [...root.querySelectorAll('.pk-touch [data-t]')];
-    const near = (x, y) => { let best = null, bd = 1e9; for (const b of btns()) { const r = b.getBoundingClientRect(); if (!r.width) continue; const d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)); if (d < r.width * 0.9 && d < bd) { bd = d; best = b; } } return best; };
+    const near = (x, y) => { let best = null, bd = 1e9; for (const b of btns()) { const r = b.getBoundingClientRect(); if (!r.width || getComputedStyle(b).visibility === 'hidden') continue; const d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)); if (d < r.width * 0.9 && d < bd) { bd = d; best = b; } } return best; };
     const sync = () => {
       if (root._pkT !== T) return;
       const now = performance.now(), held = new Set([...ptr.values()].filter(Boolean).map((b) => b.dataset.t));
@@ -1631,7 +1635,14 @@ html.pk-open,html.pk-open body{overflow:hidden;background:#1b1530}
     root.addEventListener('contextmenu', (e) => { if (e.target.closest && e.target.closest('.pk-touch')) e.preventDefault(); });
     window.addEventListener('blur', () => { ptr.clear(); Object.keys(sticky).forEach((k) => delete sticky[k]); sync(); });
   }
-  window.PIXCORE = { bindTouch, canUse, combos: () => combos(), fixSel: () => fixSel(), auraFx, skinFx, seasonState, SEASONS, RAR, bgLife, makeCoach, idleFrame, voice, countUp, worldPage, unlockQuiz, lvInfo, NLV, migrateTop, animalSprite, enemySprite, itemSprite, bossSprite, backgrounds, skyFX, shafts, ambient, liquid, WORLDS, ANIMALS, AN, skinOf, SND, beep, music, newQuestion, fmt: (h) => fmt(h), css, shade, rng, hash, clamp, esc, painter, grid, toCanvas,
+  // ---- touch-button size (chosen in the pause menu, kept on this device) ----
+  const BSIZES = [[0.85, 'S'], [1, 'M'], [1.2, 'L'], [1.45, 'XL']];
+  const bsize = () => { let v = NaN; try { v = parseFloat(localStorage.getItem('mm_pk_bsize')); } catch (e) { /* */ } return BSIZES.some((x) => x[0] === v) ? v : 1.2; };
+  const applyBsize = () => document.documentElement.style.setProperty('--pkbs', String(bsize()));
+  const bsizeRow = () => `<div class="pk-bsize"><span>🔘 ${L('Saiz butang', 'Button size')}</span>${BSIZES.map(([v, t]) => `<button class="${v === bsize() ? 'on' : ''}" data-pkbs="${v}">${t}</button>`).join('')}</div>`;
+  document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-pkbs]'); if (!b) return; try { localStorage.setItem('mm_pk_bsize', b.dataset.pkbs); } catch (x) { /* */ } applyBsize(); b.parentNode.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); });
+  applyBsize();
+  window.PIXCORE = { bsizeRow, bindTouch, canUse, combos: () => combos(), fixSel: () => fixSel(), auraFx, skinFx, seasonState, SEASONS, RAR, bgLife, makeCoach, idleFrame, voice, countUp, worldPage, unlockQuiz, lvInfo, NLV, migrateTop, animalSprite, enemySprite, itemSprite, bossSprite, backgrounds, skyFX, shafts, ambient, liquid, WORLDS, ANIMALS, AN, skinOf, SND, beep, music, newQuestion, fmt: (h) => fmt(h), css, shade, rng, hash, clamp, esc, painter, grid, toCanvas,
     useCfg: (c) => { CFG = Object.assign({}, CFG, c || {}); load(); return SAVE; }, save: () => save(), get SAVE() { return SAVE; } };
   window.PIKSEL = { view, mount, destroy, ANIMALS, WORLDS, LEVELS,
     _t: { buildLevel, animalSprite, enemySprite, bossSprite, itemSprite, answer: (i) => answer(i), givePower: (p, k) => givePower(p, k), RUN, newGame: (lv, r, o) => { load(); return newGame(lv, r, o); }, step: () => step(), render: () => render(), menQ, get G() { return G; }, set G(v) { G = v; }, KEYS, TOUCH, cfg: (c) => { CFG = Object.assign({}, CFG, c); load(); } } };

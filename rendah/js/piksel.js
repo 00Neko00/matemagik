@@ -632,7 +632,7 @@
     SND.power(); puff(p.x + 5, p.y + 6, '#fff6a8', 14, 2.2);
     if (k === 'mango') { if (!p.big) { p.big = true; p.y -= 12; p.h = 26; p.w = 12; } else addCoins(p, 5); }
     else if (k === 'star') p.star = 600;
-    else { if (!p.big) { p.big = true; p.y -= 12; p.h = 26; p.w = 12; } p.pow = k; p.fly = 90; }
+    else { if (!p.big) { p.big = true; p.y -= 12; p.h = 26; p.w = 12; } if ((k === 'cili' || k === 'ais') && p.pow === k) { p.lvl = Math.min(3, (p.lvl || 1) + 1); say(`${POW[k].i.repeat(p.lvl)} ${L('Kuasa naik! Tahap ', 'Power up! Level ')}${p.lvl}${p.lvl === 3 ? ' — MAX!' : ''}`, 160); SND.unlock(); return; } p.pow = k; p.lvl = 1; p.fly = 90; }
     const seen = SAVE.seen || (SAVE.seen = {}); if (!seen[k]) { seen[k] = 1; save(); say(`🆕 ${POW[k].i} ${L(POW[k].ms, POW[k].en)}`, 300); } else say(`${POW[k].i} ${L(POW[k].ms.split(' — ')[0], POW[k].en.split(' — ')[0])}!`, 100);
   }
 
@@ -647,7 +647,8 @@
   function kill(e, how) { e.alive = 0; e.dead = 40; e.how = how || ''; SND.stomp(); puff(e.x + 7, e.y + 6, how === 'ice' ? '#bdf4ff' : '#ffffff', 6, 1.4); }
   function hurt(p) {
     if (p.inv > 0 || p.star > 0 || p.fin || p.dead) return;
-    if (p.pow) { p.pow = ''; p.inv = 100; SND.hurt(); say('💥 ' + L('Kuasa hilang!', 'Lost your power!'), 80); return; }
+    if (p.pow && (p.lvl || 1) > 1) { p.lvl--; p.inv = 100; SND.hurt(); say(`${POW[p.pow].i.repeat(p.lvl)} ${L('Tahap kuasa turun', 'Power level down')}`, 80); return; }
+    if (p.pow) { p.pow = ''; p.lvl = 1; p.inv = 100; SND.hurt(); say('💥 ' + L('Kuasa hilang!', 'Lost your power!'), 80); return; }
     if (p.big) { p.big = false; p.h = 14; p.w = 10; p.y += 12; p.inv = 100; SND.hurt(); return; }
     die(p);
   }
@@ -696,8 +697,10 @@
       p.glide = !p.on && inp.j && p.vy > 0.6 && (an.pw === 'glide' || (p.pow === 'wau' && p.fly <= 0));
       p.flying = 0; if (p.pow === 'wau' && inp.j && !p.on && p.fly > 0 && p.vy > -2.5 && !p.buf) { p.vy = Math.max(p.vy - 0.8, -3.2); p.fly--; p.flying = 1; if (G.time % 6 === 0) G.parts.push({ x: p.x + 2, y: p.y + p.h, vx: -0.5, vy: 0.5, life: 16, col: '#ff8fd0', s: 2 }); }
       if (an.pw === 'pound' && dE && !p.on && !p.pound) { p.pound = 1; p.vy = 8.5; p.vx = 0; SND.boost(); }
-      if (aE && (p.pow === 'cili' || p.pow === 'ais') && p.cool <= 0 && G.shots.filter((s) => s.p === p).length < 2) {
-        const ice = p.pow === 'ais'; G.shots.push({ p, k: ice ? 'ice' : 'fire', x: p.x + (p.face > 0 ? p.w : -6), y: p.y + 6, vx: (ice ? 4.2 : 3.8) * p.face, vy: ice ? 0 : 1, life: ice ? 70 : 170 });
+      const lv = p.lvl || 1;
+      if (aE && (p.pow === 'cili' || p.pow === 'ais') && p.cool <= 0 && G.shots.filter((s) => s.p === p).length < 2 * lv) {
+        const ice = p.pow === 'ais', fan = [[0, ice ? 0 : 1], [-0.3, ice ? -1.1 : -2.6], [-0.6, ice ? 1.1 : -4.6]].slice(0, lv);
+        fan.forEach(([dx, vy]) => G.shots.push({ p, k: ice ? 'ice' : 'fire', x: p.x + (p.face > 0 ? p.w : -6), y: p.y + 6, vx: (ice ? 4.2 : 3.8 + dx) * p.face, vy, life: ice ? 70 : 170 }));
         p.cool = 12; beep(ice ? 1200 : 700, ice ? 600 : 300, 0.12, 'square', 0.04);
       }
     }
@@ -789,7 +792,7 @@
   }
   function stepShots() {
     G.shots = G.shots.filter((s) => {
-      s.life--; s.x += s.vx;
+      s.life--; s.x += s.vx; if (s.k === 'ice' && s.vy) s.y += s.vy;
       if (solid(Math.floor((s.x + 3) / TS), Math.floor((s.y + 3) / TS))) { puff(s.x, s.y, s.k === 'ice' ? '#bdf4ff' : '#ffb02e', 4, 1); return false; }
       if (s.k === 'fire') { s.vy += 0.35; s.y += s.vy; if (solid(Math.floor((s.x + 3) / TS), Math.floor((s.y + 6) / TS)) || tAt(Math.floor((s.x + 3) / TS), Math.floor((s.y + 6) / TS)) === '=') { s.y = Math.floor((s.y + 6) / TS) * TS - 6; s.vy = -3.4; } }
       for (const e of G.enemies) if (e.alive && e.k !== 'api' && !e.frozen && s.x < e.x + e.w && s.x + 6 > e.x && s.y < e.y + e.h && s.y + 6 > e.y) {
@@ -1234,7 +1237,7 @@
   }
   function hud() {
     if (!ROOT || !G) return; const ps = ROOT.querySelector('.pk-ps'); if (!ps) return;
-    ps.innerHTML = `<span class="pk-chip life">🐾×${G.online ? '∞' : Math.max(0, RUN.lives)}</span><span class="pk-chip life">⏱ ${G.online ? '' : Math.ceil(G.clock / 60)}</span>` + G.players.map((p) => `<span class="pk-chip" style="--c:${PCOL[p.i]}">${img(p.a, p.k, 0, 'tiny')}${G.players.length > 1 ? `<b>P${p.i + 1}</b>` : ''}<em>🪙${p.coins}</em>${p.big ? '<i>⬆</i>' : ''}${p.pow ? POW[p.pow].i : ''}${p.star > 0 ? '⭐' : ''}${p.fin ? ` 🏁${p.rank}` : ''}${p.dead ? ' 💫' : ''}</span>`).join('');
+    ps.innerHTML = `<span class="pk-chip life">🐾×${G.online ? '∞' : Math.max(0, RUN.lives)}</span><span class="pk-chip life">⏱ ${G.online ? '' : Math.ceil(G.clock / 60)}</span>` + G.players.map((p) => `<span class="pk-chip" style="--c:${PCOL[p.i]}">${img(p.a, p.k, 0, 'tiny')}${G.players.length > 1 ? `<b>P${p.i + 1}</b>` : ''}<em>🪙${p.coins}</em>${p.big ? '<i>⬆</i>' : ''}${p.pow ? POW[p.pow].i.repeat(p.pow === 'cili' || p.pow === 'ais' ? p.lvl || 1 : 1) : ''}${p.star > 0 ? '⭐' : ''}${p.fin ? ` 🏁${p.rank}` : ''}${p.dead ? ' 💫' : ''}</span>`).join('');
     const m = ROOT.querySelector('.pk-msg'); if (m) { m.textContent = G.msgT > 0 ? G.msg : ''; m.classList.toggle('on', G.msgT > 0); }
   }
   function modalHud() {

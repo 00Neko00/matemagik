@@ -75,7 +75,14 @@
   const live = () => (window.Sync.db);
   const gref = (db, pin) => db.collection('live').doc(pin);
   const isLive = () => /^#\/(live|sertai)/.test(location.hash);
-  function draw() { if (!isLive()) return; const y = window.scrollY; M().render(); window.scrollTo(0, y); }
+  function draw() {
+    if (!isLive()) return; const y = window.scrollY;
+    const old = document.querySelector('.bg-card[data-k]'); // keep the Blackgate card on screen across redraws, so its animations don't restart
+    M().render();
+    const nw = old && document.querySelector('.bg-card[data-k]');
+    if (nw && nw !== old && nw.dataset.k === old.dataset.k && nw.classList.contains('flip') === old.classList.contains('flip')) nw.replaceWith(old);
+    window.scrollTo(0, y);
+  }
   function stopAll(o) { if (!o) return; (o.unsub || []).forEach((f) => { try { f(); } catch (e) { /* */ } }); o.unsub = []; clearInterval(o.tick); }
 
   // ================= HOST (teacher, projector) =================
@@ -611,7 +618,13 @@
       if (a === 'ans') return await send(+b.dataset.c, '');
       if (a === 'pick') { p.pick = +b.dataset.c; draw(); return; }
       if (a === 'target') return await send(p.pick, b.dataset.id);
-      if (a === 'flip') { p.flip = !p.flip; p.flashAt = p.flip ? Date.now() : 0; try { navigator.vibrate && navigator.vibrate(p.flip ? [30, 40, 60] : 20); } catch (x) { /* */ } draw(); return; }
+      if (a === 'flip') {
+        p.flip = !p.flip; p.flashAt = p.flip ? Date.now() : 0; try { navigator.vibrate && navigator.vibrate(p.flip ? [30, 40, 60] : 20); } catch (x) { /* */ }
+        // Blackgate card: turn the card that is already on screen, so the flip animates (a full redraw made it jump)
+        const c = b.classList.contains('bg-card') ? b : null;
+        if (c) { c.classList.remove('tilting'); c.classList.toggle('flip', p.flip); const f = c.querySelector('.bg-flash'); if (f) { f.hidden = !p.flip; if (p.flip) { f.style.animation = 'none'; void f.offsetWidth; f.style.animation = ''; } } return; }
+        draw(); return;
+      }
       if (a.startsWith('bg') && window.BG) return await window.BG.click(a, b, e);
       if (a === 'nick') { const i = document.querySelector('#lvJoin input[name=name]'); if (i) { i.value = randomNick(); i.focus(); } return; }
       if (a === 'forget') { stopAll(LV.p); LV.p = null; try { localStorage.removeItem('mm_lv_pin'); } catch (x) { /* */ } return; }

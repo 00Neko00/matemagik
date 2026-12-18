@@ -1,0 +1,94 @@
+/* MateMagik — landscape on phones for the two action games: 🐾 Geng Haiwan Piksel and ⚡ Kancil Kilat.
+   Both games add the class "pk-open" to <html> while they are open; this file watches for it.
+   On a phone (short side < 600 px, touch screen) while a game is open:
+     1. Android app 1.2.0+: asks the app to turn the screen to landscape (window.AndroidBridge.setLandscape).
+     2. Browser / installed web app: tries screen.orientation.lock('landscape') (with full screen when the browser needs it).
+     3. When the screen still stands upright (older app, iPhone, rotation lock on): the game itself is turned
+        sideways, so it fills the phone when held sideways.
+   Landscape layout (html.mm-land): the top bar and the touch buttons float over the game, so the game uses the whole screen.
+   Tablets, laptops and the rest of the app are not changed. */
+(function () {
+  'use strict';
+  const de = document.documentElement;
+  let on = false, locked = false, fs = false, busy = false;
+
+  const isPhone = () => Math.min(screen.width || 0, screen.height || 0) < 600 && (matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window);
+  const native = () => !!(window.AndroidBridge && typeof window.AndroidBridge.setLandscape === 'function');
+  const gameOpen = () => de.classList.contains('pk-open') && !!document.querySelector('.pk-root');
+
+  function css() {
+    if (document.getElementById('mmLandCss')) return;
+    const s = document.createElement('style'); s.id = 'mmLandCss';
+    s.textContent = `
+html.mm-rot .pk-root{inset:auto;top:0;left:100%;width:var(--mm-w,100vh);height:var(--mm-h,100vw);transform-origin:0 0;transform:rotate(90deg)}
+html.mm-land .pk-scr.pk-game{padding:0;gap:0}
+html.mm-land .pk-game .pk-stage{border-radius:0}
+html.mm-land .pk-game .pk-stage canvas{border-radius:0;box-shadow:none}
+html.mm-land .pk-game .pk-hud{position:absolute;top:6px;left:8px;right:8px;z-index:6;pointer-events:none;gap:6px}
+html.mm-land .pk-game .pk-hud button{pointer-events:auto}
+html.mm-land .pk-game .pk-ib{width:36px;height:36px;font-size:16px;border-radius:10px}
+html.mm-land .pk-game .pk-chip{font-size:12px}
+html.mm-land .pk-game .pk-lv{font-size:12px;opacity:.85;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+html.mm-land .pk-game .pk-touch{position:absolute;left:0;right:0;bottom:0;z-index:6;padding:0 14px 10px;pointer-events:none}
+html.mm-land .pk-game .pk-touch button{pointer-events:auto;width:60px;height:60px;font-size:24px;opacity:.88}
+html.mm-land .pk-game .pk-touch button.j{width:70px;height:70px}
+html.mm-land .pk-game .pk-coach{max-width:min(560px,70%);margin:0 auto}`;
+    document.head.appendChild(s);
+  }
+
+  function refit() { // let the games measure their stage again
+    if (busy) return; busy = true;
+    try { window.dispatchEvent(new Event('resize')); } catch (e) { /* */ }
+    busy = false;
+  }
+
+  function update() {
+    if (busy) return;
+    const was = de.className;
+    if (!on) { de.classList.remove('mm-land', 'mm-rot'); }
+    else {
+      const W = window.innerWidth, H = window.innerHeight;
+      const a = document.activeElement, typing = !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
+      const rot = H > W && !typing; // still upright: turn the game sideways (not while typing a room code)
+      if (rot) { de.style.setProperty('--mm-w', H + 'px'); de.style.setProperty('--mm-h', W + 'px'); }
+      de.classList.toggle('mm-rot', rot);
+      de.classList.toggle('mm-land', rot || W > H);
+    }
+    if (on || de.className !== was) refit();
+  }
+
+  function lockWeb() {
+    const so = screen.orientation; if (!so || typeof so.lock !== 'function') return;
+    so.lock('landscape').then(() => { locked = true; }).catch(() => {
+      if (!on) return; // most phone browsers only allow the lock in full screen
+      const rq = de.requestFullscreen || de.webkitRequestFullscreen; if (!rq || document.fullscreenElement) return;
+      Promise.resolve(rq.call(de, { navigationUI: 'hide' })).then(() => { fs = true; if (!on) return leave(); return so.lock('landscape').then(() => { locked = true; }); }).catch(() => {});
+    });
+  }
+
+  function enter() {
+    if (on || !isPhone()) return; on = true; css();
+    if (native()) { try { window.AndroidBridge.setLandscape(true); } catch (e) { /* */ } } else lockWeb();
+    update();
+  }
+  function leave() {
+    if (locked) { try { screen.orientation.unlock(); } catch (e) { /* */ } locked = false; }
+    if (fs) { fs = false; if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); }
+  }
+  function exit() {
+    if (!on) return; on = false;
+    if (native()) { try { window.AndroidBridge.setLandscape(false); } catch (e) { /* */ } }
+    leave(); update();
+  }
+
+  function check() { if (gameOpen()) enter(); else exit(); }
+
+  new MutationObserver(() => { if (de.classList.contains('pk-open') !== on || (on && !gameOpen())) check(); }).observe(de, { attributes: true, attributeFilter: ['class'] });
+  window.addEventListener('resize', update);
+  window.addEventListener('orientationchange', () => setTimeout(update, 120));
+  document.addEventListener('focusin', update); document.addEventListener('focusout', () => setTimeout(update, 60));
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) fs = false; update(); });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && on && native()) { try { window.AndroidBridge.setLandscape(true); } catch (e) { /* */ } } });
+  window.MMLAND = { check, get on() { return on; } };
+  check();
+})();

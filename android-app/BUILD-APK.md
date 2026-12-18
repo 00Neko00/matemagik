@@ -20,3 +20,12 @@ Then raise `versionCode` / `versionName` in `android/app/build.gradle` and `vers
 
 Note: 1.1.0 is signed with a NEW key (`matemagik-release-2026.jks`). Phones with 1.0.x must
 uninstall once before installing 1.1.0. Later versions signed with the same key update in place.
+
+## 1.2.0 (source ready, not built yet)
+- `AndroidBridge.setLandscape(true/false)` in `MainActivity.java`: the games Geng Haiwan Piksel and Kancil Kilat
+  call it (from `rendah/js/landscape.js`) so phones turn to landscape and hide the system bars while a game is open.
+  Tablets keep following rotation. `versionCode 11`, `versionName "1.2.0"` are already set in `build.gradle`.
+- Build and sign it with the same `matemagik-release-2026.jks` as 1.1.0 so it updates in place, copy it to
+  `download/MateMagik.apk`, then set `"version": "1.2.0"` in `version.json` (only after the new APK is uploaded,
+  otherwise the update prompt offers the old file).
+- The website change already works inside 1.1.0: when the phone stays upright, the game is turned sideways to fill the screen.

@@ -1,22 +1,14 @@
 # Bina APK Android — MateMagik Menengah
 
-App web berada dalam folder `menengah/`. Untuk membina APK:
+Sejak **1.1.0** app membuka laman web secara terus (`server.url` dalam `capacitor.config.json`:
+https://00neko00.github.io/matemagik/menengah/), sama seperti app Tahun 1–6. Setiap kemas kini laman web
+sampai ke app serta-merta; APK baharu hanya perlu untuk perubahan native (ikon, kebenaran, MainActivity.java).
 
-```bash
-cd menengah/android-app
-npm install
-rm -rf www && mkdir www && cp -r ../index.html ../config.js ../manifest.json ../css ../js ../icons www/
-npx cap sync android
-cd android
-# kunci tandatangan TIDAK ada dalam repo; simpan menengah-release.jks dengan selamat (luar talian)
-MM_KEYSTORE=/path/to/menengah-release.jks MM_KEY_PASS=<kata-laluan> ./gradlew assembleRelease
-```
-Hasil: `android/app/build/outputs/apk/release/app-release.apk` → namakan semula `MateMagik-Menengah.apk`.
+APK dibina oleh GitHub Actions ("Build Android APK"), ditandatangani dengan kunci yang **sama** dengan app
+Tahun 1–6 (`matemagik-release.jks`, rahsia repo `MM_KEYSTORE_B64` + `MM_KEY_PASS`).
+Untuk menerbitkan: commit di cawangan (bukan main) dengan `[publish-apk-menengah]` dalam mesej commit;
+GitHub akan meletakkan APK bertandatangan ke `menengah/download/MateMagik-Menengah.apk`. Kemudian naikkan
+`menengah/version.json` dan `menengah/config.js` (version) serta `versionCode`/`versionName`.
 
-## Keluaran baharu
-1. Naikkan `versionCode` (+1) dan `versionName` dalam `android/app/build.gradle`.
-2. Samakan `version` dalam `../config.js` dan `../version.json`.
-3. Salin APK ke `menengah/download/MateMagik-Menengah.apk` (dihidangkan oleh GitHub Pages) dan commit.
-4. App yang sudah dipasang akan menunjukkan "Versi baharu tersedia" dan boleh kemas kini sendiri.
-
-> Guna kunci yang **sama** setiap kali. Jika kunci hilang, telefon tidak boleh mengemas kini app — pelajar terpaksa nyahpasang dan pasang semula.
+Nota: 1.0.x ditandatangani dengan kunci lain (`menengah-release.jks`), jadi pengguna 1.0.x perlu buang app
+lama sekali sebelum memasang 1.1.0. Versi seterusnya dikemas kini terus.

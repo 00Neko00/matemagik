@@ -38,7 +38,7 @@
       q('.gR').textContent = opt.rounds ? `${L('Pusingan', 'Round')} ${Math.min(round, opt.rounds)}/${opt.rounds}` : opt.label ? opt.label() : '';
       q('.gX').textContent = (opt.lives ? '❤️'.repeat(Math.max(0, lives)) + ' ' : '') + (opt.time ? `⏱️ ${Math.max(0, Math.ceil(time))}` : '');
     };
-    const msg = (h, ok) => { const m = q('.gmsg'); if (!m) return; m.innerHTML = h; m.className = 'gmsg ' + (ok === true ? 'ok' : ok === false ? 'bad' : ''); };
+    const msg = (h, ok) => { const m = q('.gmsg'); if (!m) return; m.innerHTML = h; m.className = 'gmsg ' + (ok === true ? 'ok' : ok === false ? 'bad' : ''); m.classList.remove('prev'); };
     const end = (detail) => { if (over) return; over = true; G.stop(); done(score, detail || L(`${score} mata`, `${score} points`)); };
     const api = {
       stage, msg, hud,
@@ -47,7 +47,7 @@
       wrong(h, advance = true) { if (over) return; window.SFX && SFX.wrong(); if (opt.lives) lives--; msg('💡 ' + h, false); hud(); if (opt.onWrong) opt.onWrong(); if (opt.lives && lives <= 0) { later(() => end(), 1800); return; } if (advance && !opt.manual) later(next, 1900); },
       next: () => next(), end,
     };
-    function next() { if (over || !document.body.contains(el)) return; round++; if (opt.rounds && round > opt.rounds) { end(); return; } hud(); makeRound(api, round); }
+    function next() { if (over || !document.body.contains(el)) return; const gm = q('.gmsg'); if (gm && round > 0 && gm.innerHTML.trim() && !gm.classList.contains('prev')) { gm.innerHTML = `<small>${L('Soalan tadi', 'Last question')}:</small> ` + gm.innerHTML; gm.classList.add('prev'); } round++; if (opt.rounds && round > opt.rounds) { end(); return; } hud(); makeRound(api, round); }
     if (opt.time) G.timers.push(setInterval(() => { if (!document.body.contains(el)) { G.stop(); return; } time -= 1; hud(); if (time <= 0) end(); }, 1000));
     next();
     return api;
@@ -410,15 +410,15 @@
       api.stage.innerHTML = `<div class="qtext">${math(q.q)}</div>${mcqButtons(q.choices)}`;
       api.stage.querySelectorAll('.gopt').forEach((b) => (b.onclick = () => {
         api.stage.querySelectorAll('.gopt').forEach((x) => (x.disabled = true));
-        if (q.choices[+b.dataset.i] === q.answer) { b.classList.add('right'); api.right(q.steps[q.steps.length - 1], 1, 600); }
-        else { b.classList.add('wrong'); api.wrong(q.steps.join(' ')); }
+        if (q.choices[+b.dataset.i] === q.answer) { b.classList.add('right'); api.right(q.steps[q.steps.length - 1], 1, 700); }
+        else { b.classList.add('wrong'); const ok = q.choices.indexOf(q.answer), rb = api.stage.querySelector(`.gopt[data-i="${ok}"]`); if (rb) rb.classList.add('right', 'reveal'); api.wrong(`${L('Jawapan betul', 'Right answer')}: <b class="bigname">${q.answer}</b> · ${q.steps.join(' ')}`, false); later(() => api.next(), 2800); }
       }));
     });
   };
 
   // 20. BOM MASA / TIME BOMB
   G.bom = (el, t, done) => {
-    let fuse = 12; const MAX = 15;
+    let fuse = t <= 1 ? 15 : 12; const MAX = 15, burn = t <= 1 ? 0.065 : t === 2 ? 0.08 : 0.1; // younger years: slower fuse
     const api = frame(el, done, { manual: true, label: () => '', intro: L('Betul = +4 saat. Salah = −3 saat. Jangan biar bom meletup!', 'Right = +4 s. Wrong = −3 s. Don\'t let the bomb go off!') }, (api) => {
       const f = fact(t), opts = shuffle([f.ans, ...wrongs(f.ans)]);
       api.stage.innerHTML = `<div class="bomb"><span class="bomb-i">💣</span><div class="fuse"><i></i></div></div><div class="gbig">${math(f.expr)} = ?</div>${mcqButtons(opts)}`;
@@ -431,6 +431,6 @@
       }));
     });
     function drawFuse() { const i = el.querySelector('.fuse i'); if (i) { i.style.width = Math.max(0, (fuse / MAX) * 100) + '%'; i.style.background = fuse < 5 ? '#e5484d' : '#ffab00'; } }
-    G.timers.push(setInterval(() => { if (api.over || !document.body.contains(el)) return; fuse -= 0.1; drawFuse(); if (Math.abs(fuse % 1) < 0.1 && fuse < 5) window.SFX && SFX.tick(); if (fuse <= 0) { window.SFX && SFX.boom(); const b = el.querySelector('.bomb-i'); if (b) b.textContent = '💥'; api.end(L(`${api.score} soalan sebelum meletup!`, `${api.score} answers before the bang!`)); } }, 100));
+    G.timers.push(setInterval(() => { if (api.over || !document.body.contains(el)) return; fuse -= burn; drawFuse(); if (Math.abs(fuse % 1) < 0.1 && fuse < 5) window.SFX && SFX.tick(); if (fuse <= 0) { window.SFX && SFX.boom(); const b = el.querySelector('.bomb-i'); if (b) b.textContent = '💥'; api.end(L(`${api.score} soalan sebelum meletup!`, `${api.score} answers before the bang!`)); } }, 100));
   };
 })();

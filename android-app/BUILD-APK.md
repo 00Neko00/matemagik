@@ -33,6 +33,6 @@ uninstall once before installing 1.1.0. Later versions signed with the same key 
 ## Building on GitHub (no computer needed)
 - **Build Android APK** (Actions tab → Run workflow) builds the app; the APK is attached to the run as `MateMagik-apk`.
   It signs with the repository secrets `MM_KEYSTORE_B64` + `MM_KEY_PASS` when they exist.
-- **Create signing key** makes a new key once and saves it as those two secrets (needs a temporary `MM_ADMIN_TOKEN`
-  secret: a fine-grained token for this repository with "Secrets: Read and write"; delete it afterwards).
-  The key never leaves GitHub. A new key means phones must uninstall the old app once before installing.
+- To sign with the 1.1.0 key (`matemagik-release-2026.jks`, alias `matemagik`), add two repository secrets
+  (Settings → Secrets and variables → Actions): `MM_KEYSTORE_B64` = the .jks file as base64
+  (`base64 -w0 matemagik-release-2026.jks`) and `MM_KEY_PASS` = its password. Then run the workflow again.

@@ -35,6 +35,7 @@ html.mm-land .pk-game .pk-touch button.j{width:80px;height:80px}
 html.mm-land .pk-game .pk-touch div{gap:14px}
 html.mm-land .pk-scr{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 html.mm-land .pk-game .pk-coach{max-width:min(560px,70%);margin:0 auto}
+@media (max-height:600px){
 html.mm-land .pk-scr.pk-menu{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);column-gap:18px;align-content:center;align-items:center;min-height:100%;padding:8px max(16px,env(safe-area-inset-right)) 12px max(16px,env(safe-area-inset-left));max-width:none}
 html.mm-land .pk-menu>*{grid-column:1;margin-top:2px;margin-bottom:2px}
 html.mm-land .pk-menu>.pk-top{grid-column:1/-1}
@@ -64,7 +65,8 @@ html.mm-land .pk-map .wp-t b{font-size:17px}html.mm-land .pk-map .wp-t span{font
 html.mm-land .pk-map .wp-path{gap:3vh 6px;margin:2vh 0 1vh}
 html.mm-land .pk-map .wp-n{width:min(92px,23vh);height:min(92px,23vh);border-width:3px}
 html.mm-land .pk-map .wp-n b{font-size:22px}html.mm-land .pk-map .wp-n small{font-size:10px}
-html.mm-land .pk-map .wp-foot{font-size:13px}html.mm-land .pk-map .wp-foot .wp{height:32px}`;
+html.mm-land .pk-map .wp-foot{font-size:13px}html.mm-land .pk-map .wp-foot .wp{height:32px}
+}`;
     document.head.appendChild(s);
   }
 
@@ -77,7 +79,7 @@ html.mm-land .pk-map .wp-foot{font-size:13px}html.mm-land .pk-map .wp-foot .wp{h
   function update() {
     if (busy) return;
     const was = de.className;
-    if (!on) { de.classList.remove('mm-land', 'mm-rot'); }
+    if (!on) { if (isPhone()) de.classList.remove('mm-land', 'mm-rot'); else de.classList.remove('mm-rot'); } // tablets: tablet() decides mm-land
     else {
       const W = window.innerWidth, H = window.innerHeight;
       const a = document.activeElement, typing = !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
@@ -113,10 +115,17 @@ html.mm-land .pk-map .wp-foot{font-size:13px}html.mm-land .pk-map .wp-foot .wp{h
     leave(); update();
   }
 
-  function check() { if (gameOpen()) enter(); else exit(); }
+  // Tablets: never forced to turn, but when held sideways the game gets the same full-screen layout as phones
+  const isTouch = () => matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+  function tablet() {
+    if (isPhone()) return; css();
+    const want = gameOpen() && isTouch() && window.innerWidth > window.innerHeight;
+    if (de.classList.contains('mm-land') !== want) { de.classList.toggle('mm-land', want); refit(); }
+  }
+  function check() { if (gameOpen()) enter(); else exit(); tablet(); }
 
-  new MutationObserver(() => { if (de.classList.contains('pk-open') !== on || (on && !gameOpen())) check(); }).observe(de, { attributes: true, attributeFilter: ['class'] });
-  window.addEventListener('resize', update);
+  new MutationObserver(() => { if (de.classList.contains('pk-open') !== on || (on && !gameOpen())) check(); else tablet(); }).observe(de, { attributes: true, attributeFilter: ['class'] });
+  window.addEventListener('resize', () => { update(); tablet(); });
   window.addEventListener('orientationchange', () => setTimeout(update, 120));
   document.addEventListener('focusin', update); document.addEventListener('focusout', () => setTimeout(update, 60));
   document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) fs = false; update(); });

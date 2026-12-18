@@ -916,8 +916,8 @@
     const live = G.players.filter((p) => !p.fin && !p.dead), lead = (live.length ? live : G.players).reduce((a, p) => (p.x > a.x ? p : a));
     const tx = clamp(lead.x - G.vw * 0.4, 0, Math.max(0, G.W * TS - G.vw)); G.cam += (tx - G.cam) * 0.12;
     G.parts = G.parts.filter((q) => { q.x += q.vx; q.y += q.vy; q.vy += q.g ? 0.25 : 0.05; return --q.life > 0; }); if (G.parts.length > 160) G.parts.splice(0, G.parts.length - 160);
-    Object.values(G.ghosts).forEach((g) => { g.x += (g.tx - g.x) * 0.2; g.y += (g.ty - g.y) * 0.2; });
-    if (G.online && G.time % 15 === 0) G.online.send(G.players[0]);
+    Object.values(G.ghosts).forEach((g) => { if (g.vx && G.time - (g.lt || 0) < 24) g.tx += g.vx; g.x += (g.tx - g.x) * 0.3; g.y += (g.ty - g.y) * 0.35; });
+    if (G.online && G.time % 10 === 0) G.online.send(G.players[0]);
     if (!G.done) {
       const fins = G.players.filter((p) => p.fin), out = G.players.every((p) => p.fin || p.gone);
       if (G.players.every((p) => p.gone)) { G.done = G.time; G.over = 1; setTimeout(() => { if (G) results(); }, 1400); }
@@ -979,7 +979,7 @@
     G.shots.forEach((s) => { if (s.k === 'ice') { c.fillStyle = '#bdf4ff'; c.fillRect(Math.round(s.x), Math.round(s.y), 6, 4); c.fillStyle = '#ffffff'; c.fillRect(Math.round(s.x) + 1, Math.round(s.y) + 1, 2, 1); } else { c.fillStyle = '#ff6a00'; c.beginPath(); c.arc(s.x + 3, s.y + 3, 3.5, 0, 7); c.fill(); c.fillStyle = '#ffe066'; c.fillRect(Math.round(s.x) + 2, Math.round(s.y) + 2, 2, 2); } });
     G.pops.forEach((q) => c.drawImage(T.coin[(t >> 2) % 4], Math.round(q.x), Math.round(q.y)));
     // online ghosts
-    Object.values(G.ghosts).forEach((g) => { if (g.fin && g.done) return; const mv = Math.abs(g.tx - g.x) > 0.6, fr = g.f === 3 ? 3 : mv ? 5 + ((t >> 2) % 6) : idleFrame(t + (g.seat || 0) * 41); const img = animalSprite(g.a, g.k, fr); c.save(); c.translate(Math.round(g.x + 5), Math.round(g.y + 14)); if (g.d < 0) c.scale(-1, 1); c.drawImage(img, -9, -17); c.restore(); tag(c, g.name, g.x + 5, g.y - 8, PCOL[(g.seat || 1) % 4]); });
+    Object.values(G.ghosts).forEach((g) => { if (g.fin && g.done) return; const mv = Math.abs(g.vx || 0) > 0.2 || Math.abs(g.tx - g.x) > 0.6, fr = g.f === 3 ? 3 : mv ? 5 + ((t >> 2) % 6) : idleFrame(t + (g.seat || 0) * 41); const img = animalSprite(g.a, g.k, fr), big = g.b ? 2 : 1, gw = g.b ? 12 : 10, gh = g.b ? 26 : 14; c.save(); c.translate(Math.round(g.x + gw / 2), Math.round(g.y + gh)); c.scale((g.d < 0 ? -1 : 1) * big, big); c.drawImage(img, -9, -17); c.restore(); tag(c, g.name, g.x + gw / 2, g.y - (g.b ? 20 : 8), PCOL[(g.seat || 1) % 4]); });
     // players
     G.players.forEach((p) => {
       if (p.gone) return;
@@ -1241,7 +1241,7 @@
     }, (e) => { ON.err = e.message; if (SCREEN === 'online') show('online'); }));
     ON.offs.push(rref(code).collection('p').onSnapshot((q) => {
       ON.ps = {}; q.forEach((d) => { ON.ps[d.id] = d.data(); });
-      if (G && G.online) Object.entries(ON.ps).forEach(([id, v]) => { if (id === myId()) return; const g = G.ghosts[id] || (G.ghosts[id] = { x: v.x || 0, y: v.y || 0 }); Object.assign(g, { seat: ((ON.room && ON.room.seats) || []).indexOf(id), name: v.name, a: v.a, k: v.k, f: v.f, d: v.d, tx: v.x == null ? g.x : v.x, ty: v.y == null ? g.y : v.y, fin: v.fin }); });
+      if (G && G.online) Object.entries(ON.ps).forEach(([id, v]) => { if (id === myId()) return; const g = G.ghosts[id] || (G.ghosts[id] = { x: v.x || 0, y: v.y || 0 }); if (v.x != null && v.at !== g.at) { if (g.at && g.lt != null && G.time > g.lt) { const n = G.time - g.lt; g.vx = clamp((v.x - g.sx) / n, -4, 4); } else g.vx = 0; g.sx = v.x; g.lt = G.time; g.at = v.at; g.tx = v.x; g.ty = v.y; } Object.assign(g, { seat: ((ON.room && ON.room.seats) || []).indexOf(id), name: v.name, a: v.a, k: v.k, f: v.f, d: v.d, b: v.b, fin: v.fin }); if (g.tx == null) { g.tx = g.x; g.ty = g.y; } });
       if (SCREEN === 'online' || SCREEN === 'result') show(SCREEN);
     }));
   }
@@ -1273,7 +1273,7 @@
   function startRace(d) {
     const lv = LEVELS.find((l) => l.key === d.level) || LEVELS[0];
     newGame(lv, [{ a: SAVE.sel.a, k: SAVE.sel.k, name: CFG.name, ctrl: 'solo' }], { startAt: d.startAt, online: {
-      send: (p) => { const fr = !p.on ? 3 : Math.abs(p.vx) > 0.3 ? 1 + ((G.time >> 3) % 2) : 0, s = [Math.round(p.x), Math.round(p.y), fr, p.face].join(); if (s === ON.sent) return; ON.sent = s; rref(ON.code).collection('p').doc(myId()).set({ x: Math.round(p.x), y: Math.round(p.y), f: fr, d: p.face, at: Date.now() }, { merge: true }).catch(() => {}); },
+      send: (p) => { const fr = !p.on ? 3 : Math.abs(p.vx) > 0.3 ? 1 + ((G.time >> 3) % 2) : 0, s = [Math.round(p.x), Math.round(p.y), fr, p.face, p.big ? 1 : 0].join(); if (s === ON.sent) return; ON.sent = s; rref(ON.code).collection('p').doc(myId()).set({ x: Math.round(p.x), y: Math.round(p.y), f: fr, d: p.face, b: p.big ? 1 : 0, at: Date.now() }, { merge: true }).catch(() => {}); },
       finish: () => { rref(ON.code).collection('p').doc(myId()).set({ fin: Math.max(1, Date.now() - G.startAt), coins: G.stats.coins }, { merge: true }).catch(() => {}); },
     } });
     show('game');
@@ -1521,7 +1521,8 @@ html.pk-open,html.pk-open body{overflow:hidden;background:#1b1530}
 .pk-lsel{display:block;text-align:center;margin:10px 0;font-weight:800}.pk-lsel select{font-size:15px;padding:6px 10px;border-radius:10px;max-width:100%}
 .pk-local,.pk-online{text-align:center}
 .pk-card{background:rgba(255,255,255,.1);border-radius:18px;padding:14px;margin:10px 0}.pk-card.center{text-align:center}.pk-card h3{margin:0 0 6px}
-.pk-code{font-family:"Courier New",monospace;font-size:24px;letter-spacing:6px;text-transform:uppercase;width:180px;padding:8px;border-radius:12px;border:0;text-align:center;margin-right:6px}
+.pk-code{color:#1d1240;background:#fff;caret-color:#7c5cff;font-family:"Courier New",monospace;font-size:24px;letter-spacing:6px;text-transform:uppercase;width:180px;padding:8px;border-radius:12px;border:0;text-align:center;margin-right:6px}
+.pk-code::placeholder{color:#b9b3cc;opacity:1}
 .pk-codebig{font-family:"Courier New",monospace;background:#ffd23f;color:#4a3000;padding:2px 12px;border-radius:10px;letter-spacing:4px;text-shadow:none}
 .pk-plist{display:grid;gap:6px;margin:10px 0;text-align:left}
 .pk-pl{display:flex;align-items:center;gap:10px;background:rgba(0,0,0,.22);border-left:6px solid var(--c);border-radius:12px;padding:4px 10px}

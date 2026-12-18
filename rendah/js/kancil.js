@@ -548,7 +548,7 @@
     }, (e) => { ON.err = e.message; if (SCREEN === 'online') show('online'); }));
     ON.offs.push(rref(code).collection('p').onSnapshot((q) => {
       ON.ps = {}; q.forEach((d) => { ON.ps[d.id] = d.data(); });
-      if (G && G.online) Object.entries(ON.ps).forEach(([id, v]) => { if (id === myId()) return; const g = G.ghosts[id] || (G.ghosts[id] = { x: v.x || 60, y: v.y || GY, rot: 0 }); Object.assign(g, { seat: ((ON.room && ON.room.seats) || []).indexOf(id), name: v.name, a: v.a, k: v.k, sp: v.s, face: v.d || 1, tx: v.x == null ? g.x : v.x, ty: v.y == null ? g.y : v.y, fin: v.fin, m: v.m || 0 }); });
+      if (G && G.online) Object.entries(ON.ps).forEach(([id, v]) => { if (id === myId()) return; const g = G.ghosts[id] || (G.ghosts[id] = { x: v.x || 60, y: v.y || GY, rot: 0 }); Object.assign(g, { seat: ((ON.room && ON.room.seats) || []).indexOf(id), name: v.name, a: v.a, k: v.k, sp: v.s, face: v.d || 1, fin: v.fin, m: v.m || 0 }); if (v.x != null && v.at !== g.at) { if (g.at && g.lt != null && G.time > g.lt) g.vx = Math.max(-14, Math.min(14, (v.x - g.sx) / (G.time - g.lt))); else g.vx = 0; g.sx = v.x; g.lt = G.time; g.at = v.at; g.tx = v.x; g.ty = v.y; } if (g.tx == null) { g.tx = g.x; g.ty = g.y; } });
       if (SCREEN === 'online' || SCREEN === 'result') show(SCREEN);
     }));
   }
@@ -586,7 +586,7 @@
   function onlineTick() { // send my position a few times a second; glide the others smoothly
     const p = G.p;
     if (G.time % 8 === 0 && !p.fin) { const s = [Math.round(p.x), Math.round(p.y), p.spin || p.loop ? 1 : 0, p.face].join(); if (s !== ON.sent) { ON.sent = s; rref(ON.code).collection('p').doc(myId()).set({ x: Math.round(p.x), y: Math.round(p.y), s: p.spin || p.loop ? 1 : 0, d: p.face, m: Math.round(Math.abs(p.on ? p.gs : p.vx) * 10) / 10, at: Date.now() }, { merge: true }).catch(() => {}); } }
-    Object.values(G.ghosts).forEach((g) => { g.x += (g.tx - g.x) * 0.25; g.y += (g.ty - g.y) * 0.25; g.rot = (g.rot || 0) + 0.4; });
+    Object.values(G.ghosts).forEach((g) => { if (g.vx && G.time - (g.lt || 0) < 20) { g.tx += g.vx; if (!g.sp) g.ty = hAt(g.tx); } g.x += (g.tx - g.x) * 0.3; g.y += (g.ty - g.y) * 0.3; g.rot = (g.rot || 0) + 0.4; }); // friends keep running at their speed between updates, along the ground
   }
   function onlineFinish(p) { rref(ON.code).collection('p').doc(myId()).set({ fin: Math.max(1, Date.now() - G.startAt), x: Math.round(p.x), y: Math.round(p.y) }, { merge: true }).catch(() => {}); }
   function joinFromLink(code) {

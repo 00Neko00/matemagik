@@ -3,6 +3,7 @@ package com.matemagik.menengah;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.content.pm.ActivityInfo;
 import android.provider.Settings;
 import androidx.core.content.FileProvider;
 import java.io.InputStream;
@@ -121,6 +122,27 @@ public class MainActivity extends BridgeActivity {
                 PrintDocumentAdapter adapter = wv.createPrintDocumentAdapter(jobName);
                 pm.print(jobName, adapter, new PrintAttributes.Builder()
                         .setMediaSize(PrintAttributes.MediaSize.ISO_A4).build());
+            });
+        }
+
+        /**
+         * Games (Geng Haiwan Piksel, Kancil Kilat) call setLandscape(true) when they open and false when they close.
+         * Phones turn to landscape (either side, following the sensor) and hide the status/navigation bars;
+         * tablets (smallest width 600 dp or more) keep following the user's rotation.
+         */
+        @JavascriptInterface
+        public void setLandscape(final boolean on) {
+            runOnUiThread(() -> {
+                boolean phone = getResources().getConfiguration().smallestScreenWidthDp < 600;
+                boolean land = on && phone;
+                setRequestedOrientation(land ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                WindowInsetsControllerCompat ctl = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                if (land) {
+                    ctl.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    ctl.hide(WindowInsetsCompat.Type.systemBars());
+                } else {
+                    ctl.show(WindowInsetsCompat.Type.systemBars());
+                }
             });
         }
 

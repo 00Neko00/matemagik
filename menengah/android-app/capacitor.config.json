@@ -2,5 +2,15 @@
   "appId": "com.matemagik.menengah",
   "appName": "MateMagik Menengah",
   "webDir": "www",
-  "android": { "backgroundColor": "#f5f7ff", "allowMixedContent": false }
+  "server": {
+    "url": "https://00neko00.github.io/matemagik/menengah/",
+    "errorPath": "offline.html",
+    "allowNavigation": [
+      "00neko00.github.io"
+    ]
+  },
+  "android": {
+    "backgroundColor": "#f5f7ff",
+    "allowMixedContent": false
+  }
 }

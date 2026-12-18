@@ -16,6 +16,7 @@ on:
   push:
     paths:
       - 'android-app/**'
+      - 'menengah/android-app/**'
       - '.github/workflows/build-apk.yml'
 
 permissions:
@@ -25,6 +26,12 @@ jobs:
   apk:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:   # both apps are signed with the same key (MM_KEYSTORE_B64)
+          - { app: android-app, name: MateMagik, dest: download/MateMagik.apk, tag: '[publish-apk]' }
+          - { app: menengah/android-app, name: MateMagik-Menengah, dest: menengah/download/MateMagik-Menengah.apk, tag: '[publish-apk-menengah]' }
     steps:
       - uses: actions/checkout@v4
 
@@ -38,7 +45,7 @@ jobs:
           node-version: '22'
 
       - name: Install Capacitor and copy the offline page
-        working-directory: android-app
+        working-directory: ${{ matrix.app }}
         run: |
           npm ci
           mkdir -p www
@@ -59,7 +66,7 @@ jobs:
           fi
 
       - name: Build
-        working-directory: android-app/android
+        working-directory: ${{ matrix.app }}/android
         env:
           MM_KEY_PASS: ${{ secrets.MM_KEY_PASS }}
         run: |
@@ -69,32 +76,33 @@ jobs:
       - name: Check the APKs
         run: |
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          cd android-app/android/app/build/outputs/apk
+          cd ${{ matrix.app }}/android/app/build/outputs/apk
           mkdir -p "$RUNNER_TEMP/out"
-          cp debug/app-debug.apk "$RUNNER_TEMP/out/MateMagik-debug.apk"
+          cp debug/app-debug.apk "$RUNNER_TEMP/out/${{ matrix.name }}-debug.apk"
           REL=$(ls release/*.apk | head -1)
           "$BT/aapt2" dump badging "$REL" | head -1
           if "$BT/apksigner" verify --print-certs "$REL"; then
-            cp "$REL" "$RUNNER_TEMP/out/MateMagik.apk"
+            cp "$REL" "$RUNNER_TEMP/out/${{ matrix.name }}.apk"
           else
-            cp "$REL" "$RUNNER_TEMP/out/MateMagik-unsigned.apk"
+            cp "$REL" "$RUNNER_TEMP/out/${{ matrix.name }}-unsigned.apk"
           fi
           ls -l "$RUNNER_TEMP/out"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: MateMagik-apk
+          name: ${{ matrix.name }}-apk
           path: ${{ runner.temp }}/out/
           retention-days: 30
 
       - name: Put the signed APK in download/ (only when asked)
-        if: github.ref_name != 'main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-apk]')))
+        if: github.ref_name != 'main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && contains(github.event.head_commit.message, matrix.tag)))
         run: |
-          test -f "$RUNNER_TEMP/out/MateMagik.apk" || { echo "::error::The release APK is not signed, so nothing was published."; exit 1; }
+          test -f "$RUNNER_TEMP/out/${{ matrix.name }}.apk" || { echo "::error::The release APK is not signed, so nothing was published."; exit 1; }
           if [ "$GITHUB_REF_NAME" = "main" ]; then echo "::error::Publish on a branch, then merge it to main."; exit 1; fi
-          cp "$RUNNER_TEMP/out/MateMagik.apk" download/MateMagik.apk
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add download/MateMagik.apk
-          git commit -m "Signed MateMagik.apk from build $GITHUB_RUN_ID"
+          git pull --rebase origin "$GITHUB_REF_NAME" || true
+          cp "$RUNNER_TEMP/out/${{ matrix.name }}.apk" "${{ matrix.dest }}"
+          git add "${{ matrix.dest }}"
+          git commit -m "Signed ${{ matrix.name }}.apk from build $GITHUB_RUN_ID"
           git push origin "HEAD:$GITHUB_REF_NAME"

@@ -300,6 +300,9 @@
       document.querySelector('#apkBanner [data-x]').addEventListener('click', () => localStorage.setItem('mmm_apk_seen', info.version));
     } catch (e) { /* offline */ }
   }
+  // remember where the player was, so an update reload opens the same page (an iPhone home-screen app reloads at Home)
+  try { const back = sessionStorage.getItem('mm_vr_hash'); if (back) { sessionStorage.removeItem('mm_vr_hash'); if (back !== location.hash && back.length > 2) history.replaceState(null, '', location.pathname + location.search + back); } } catch (e) { /* */ }
+  let lastTouch = 0; ['pointerdown', 'keydown', 'touchstart'].forEach((ev) => document.addEventListener(ev, () => { lastTouch = Date.now(); }, { passive: true, capture: true }));
   function watchVersion() {
     const cur = CFG.webVersion; if (!cur || !location.protocol.startsWith('http')) return; let shown = false;
     const check = async () => {
@@ -311,11 +314,12 @@
         const go2 = () => { S.reloading = true; try { if (S.p && window.Sync && Sync.flush) Sync.flush(S.p.id, S.p); } catch (e) { /* */ } const clear = window.caches ? caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))).catch(() => {}) : Promise.resolve();
           // the Android app keeps files for up to 10 min (no service worker): fetch every file fresh first, so the reload really gets the new version
           const urls = [location.href.split('#')[0], ...[...document.scripts].map((x) => x.src), ...[...document.querySelectorAll('link[rel=stylesheet]')].map((x) => x.href)].filter((u) => u && u.startsWith(location.origin));
-          try { sessionStorage.setItem('mm_vr', m[1]); } catch (e) { /* */ }
+          try { sessionStorage.setItem('mm_vr', m[1]); sessionStorage.setItem('mm_vr_hash', location.hash); } catch (e) { /* */ }
           clear.then(() => Promise.all(urls.map((u) => fetch(u, { cache: 'reload' }).catch(() => {})))).then(() => setTimeout(() => location.reload(), 150)); };
         let tried = ''; try { tried = sessionStorage.getItem('mm_vr') || ''; } catch (e) { /* */ }
         if (tried === m[1]) { shown = true; return; } // already reloaded once for this version — never loop
-        if (!busy) { go2(); return; }
+        const active = Date.now() - lastTouch < 90e3; // someone is tapping around right now → never pull the page from under them
+        if (!busy && !active) { go2(); return; }
         shown = true; banner('webBanner', `🆕 ${L('Versi baharu sudah sedia!', 'A new version is ready!')}`, `🔄 ${L('Muat semula', 'Refresh')}`, go2);
       } catch (e) { /* offline */ }
     };

@@ -1,0 +1,83 @@
+# Builds the MateMagik Android app (android-app/) on GitHub, so no computer with Android Studio is needed.
+# Run it from the Actions tab ("Build Android APK" > Run workflow); it also runs when android-app/ changes.
+# The APKs are attached to the run as "MateMagik-apk" (download from the run page).
+# Signing: add two repository secrets (Settings > Secrets and variables > Actions):
+#   MM_KEYSTORE_B64 = the signing key file (.jks) as base64, MM_KEY_PASS = its password.
+# Without them the release APK is unsigned (cannot be installed) and only the test (debug) APK can be installed.
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'android-app/**'
+      - '.github/workflows/build-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install Capacitor and copy the offline page
+        working-directory: android-app
+        run: |
+          npm ci
+          mkdir -p www
+          cp offline.html www/offline.html
+          cp offline.html www/index.html
+          npx cap sync android
+
+      - name: Signing key (only when the repository secrets are set)
+        env:
+          KS: ${{ secrets.MM_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/mm-release.jks"
+            echo "MM_KEYSTORE=$RUNNER_TEMP/mm-release.jks" >> "$GITHUB_ENV"
+            echo "Signing with the repository key."
+          else
+            echo "::warning::No signing key secret: the release APK is unsigned."
+          fi
+
+      - name: Build
+        working-directory: android-app/android
+        env:
+          MM_KEY_PASS: ${{ secrets.MM_KEY_PASS }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease assembleDebug
+
+      - name: Check the APKs
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          cd android-app/android/app/build/outputs/apk
+          mkdir -p "$RUNNER_TEMP/out"
+          cp debug/app-debug.apk "$RUNNER_TEMP/out/MateMagik-debug.apk"
+          REL=$(ls release/*.apk | head -1)
+          "$BT/aapt2" dump badging "$REL" | head -1
+          if "$BT/apksigner" verify --print-certs "$REL"; then
+            cp "$REL" "$RUNNER_TEMP/out/MateMagik.apk"
+          else
+            cp "$REL" "$RUNNER_TEMP/out/MateMagik-unsigned.apk"
+          fi
+          ls -l "$RUNNER_TEMP/out"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MateMagik-apk
+          path: ${{ runner.temp }}/out/
+          retention-days: 30

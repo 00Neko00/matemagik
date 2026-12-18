@@ -85,7 +85,7 @@
     const kind = teach ? params.get('k') || S.lvKind || 'quiz' : 'blackgate';
     const units = C[t].units;
     return `<div class="lv-wrap"><div class="lv-head"><a class="btn ghost" href="#/">← ${L('Utama', 'Home')}</a><h2>🎮 ${L('Permainan Kelas Langsung', 'Live Class Games')}</h2></div>
-      ${teach ? '' : `<div class="notice bg-modnote">🌑 <b>Blackgate Online</b> — ${L('Sebagai ahli Premium, kamu boleh menjadi <b>Moderator (Overseer)</b>. Kawan-kawan sertai dengan PIN di telefon masing-masing (percuma, tanpa akaun). Moderator tidak bermain — skrin kamu menjadi pencerita. Main dari jauh? Kongsi skrin melalui Google Meet/Zoom.', 'As a Premium member you can be the <b>Moderator (Overseer)</b>. Friends join with the PIN on their own phones (free, no account). The moderator doesn\'t play — your screen is the narrator. Playing remotely? Share your screen on Google Meet/Zoom.')}</div>`}
+      ${teach ? '' : `<div class="notice bg-modnote">🌑 <b>Blackgate Online</b> — ${L('Sebagai ahli Premium, kamu boleh menjadi <b>Moderator (Overseer)</b>. Kawan-kawan sertai dengan PIN di telefon masing-masing (percuma, tanpa akaun). Skrin kamu menjadi pencerita automatik. Tak mahu jadi moderator? Tekan <b>🎮 Saya pun nak main</b> di lobi — kamu bermain juga, dan permainan bergerak sendiri. Main dari jauh? Kongsi skrin melalui Google Meet/Zoom.', 'As a Premium member you can be the <b>Moderator (Overseer)</b>. Friends join with the PIN on their own phones (free, no account). Your screen is the automatic narrator. Don\'t want to moderate? Tap <b>🎮 I want to play too</b> in the lobby — you play as well, and the game runs by itself. Playing remotely? Share your screen on Google Meet/Zoom.')}</div>`}
       <div class="lv-kinds" ${teach ? '' : 'hidden'}>
         <a href="#/live?k=quiz&t=${t}" class="lv-kind ${kind === 'quiz' ? 'on' : ''}"><span>⚡</span><b>${L('Kuiz Langsung', 'Live Quiz')}</b><small>${L('Seperti Kahoot: soalan di projektor, murid jawab di telefon. Laju + betul = mata lebih!', 'Like Kahoot: questions on the projector, pupils answer on phones. Fast + correct = more points!')}</small></a>
         <a href="#/live?k=serigala&t=${t}" class="lv-kind ${kind === 'serigala' ? 'on' : ''}"><span>🐺</span><b>Serigala Nombor</b><small>${L('Misteri matematik! Peranan rahsia — jawab betul untuk guna kuasa & mengundi. Paling sesuai 6–30 pemain.', 'A maths mystery! Secret roles — answer correctly to use powers & vote. Best for 6–30 players.')}</small></a>
@@ -354,7 +354,9 @@
     if (!pin) return hostSetup(params);
     hostOpen(pin);
     const h = LV.h, g = h.g, g0 = g && !g.gone ? g : null;
-    const top = `<div class="lv-bar"><a class="btn ghost sm" href="#/live" data-lv="leave">✕ ${L('Tutup', 'Close')}</a><span class="lv-pinsm">PIN <b>${pin}</b></span><button class="btn ghost sm" data-lv="mute">${LV.mute ? '🔇' : '🔊'}</button><button class="btn ghost sm" data-lv="fs">⛶</button>${g0 && g0.state !== 'lobby' ? `<button class="btn ghost sm" data-lv="plist">👥 ${Object.keys(LV.h.players).length}</button>` : ''}</div>${g0 && g0.state !== 'lobby' && LV.h.showP ? `<div class="lv-plist"><b>👥 ${L('Pemain — tekan ✕ untuk keluarkan', 'Players — tap ✕ to remove')}</b><div id="lvPlist" class="lv-chips">${playerChips(LV.h.players, true)}</div></div>` : ''}`;
+    const teachH = window.Sync.isAdmin() || (window.Sync.acct && window.Sync.acct.role) === 'teacher', BG0 = g && g.kind === 'blackgate';
+    const meP = LV.p && LV.p.pin === pin && LV.p.me ? LV.p : null; // the host is also playing on this device
+    const top = `<div class="lv-bar"><a class="btn ghost sm" href="${teachH ? '#/live' : '#/'}" data-lv="leave">✕ ${L('Tutup', 'Close')}</a>${BG0 && meP ? `<button class="btn sm ${LV.hpOn ? 'primary' : ''} lv-hpbtn" data-lv="hpcard">${LV.hpOn ? '📺 ' + L('Papan', 'Board') : '🃏 ' + L('Kad saya', 'My card')}</button>` : ''}<span class="lv-pinsm">PIN <b>${pin}</b></span><button class="btn ghost sm" data-lv="mute">${LV.mute ? '🔇' : '🔊'}</button><button class="btn ghost sm" data-lv="fs">⛶</button>${g0 && g0.state !== 'lobby' ? `<button class="btn ghost sm" data-lv="plist">👥 ${Object.keys(LV.h.players).length}</button>` : ''}</div>${g0 && g0.state !== 'lobby' && LV.h.showP ? `<div class="lv-plist"><b>👥 ${L('Pemain — tekan ✕ untuk keluarkan', 'Players — tap ✕ to remove')}</b><div id="lvPlist" class="lv-chips">${playerChips(LV.h.players, true)}</div></div>` : ''}`;
     if (h.err) return `<div class="lv-stage">${top}<div class="notice">⚠️ ${esc(h.err)}</div></div>`;
     if (!g || !h.key) return `<div class="lv-stage">${top}<p class="fine center">${L('Memuatkan…', 'Loading…')}</p></div>`;
     if (g.gone) return `<div class="lv-stage">${top}<p class="center">${L('Permainan ini sudah tiada.', 'This game no longer exists.')}</p></div>`;
@@ -363,6 +365,7 @@
     if (g.state === 'lobby') {
       body = `<div class="lv-lobby"><div class="lv-join"><small>${L('Sertai di', 'Join at')}</small><b>${esc(joinUrl().replace(/^https?:\/\//, ''))}</b><small>${L('PIN permainan', 'Game PIN')}</small><div class="lv-pin">${pin.slice(0, 3)} ${pin.slice(3)}</div><div id="lvQr" class="lv-qr"></div></div>
         <div class="lv-who"><h3>${BGk ? '🌑 Blackgate' : W ? '🐺 Serigala Nombor · ' + lvl(g) : '⚡ ' + L('Kuiz Langsung', 'Live Quiz') + ' · ' + lvl(g)}${W || BGk ? '' : ` · ${g.n} ${L('soalan', 'questions')}`}</h3><p><b id="lvPc">${np}</b> ${L('pemain', 'players')}</p><div id="lvPlayers" class="lv-chips">${playerChips(h.players, true)}</div>
+        ${BGk ? (meP ? `<p class="lv-hpme">🎮 ${L('Kamu juga bermain sebagai', 'You are playing too as')} <b>${esc(meP.me.name)}</b> — ${L('tekan <b>🃏 Kad saya</b> di atas untuk lihat peranan dan beraksi.', 'tap <b>🃏 My card</b> at the top to see your role and act.')}</p>` : `<div class="lv-hpjoin"><input id="lvHpName" maxlength="16" value="${esc((() => { try { return localStorage.getItem('mm_lv_name') || ''; } catch (e) { return ''; } })() || String((window.Sync.acct && window.Sync.acct.name) || '').trim().split(/\s+/).slice(0, 2).join(' ').slice(0, 16))}" placeholder="${L('Nama panggilan', 'Nickname')}"><button class="btn primary" data-lv="hostjoin">🎮 ${L('Saya pun nak main', 'I want to play too')}</button><small>${L('Tak perlu jadi moderator — skrin ini bercerita sendiri dan menyimpan rahsia. Kad kamu disembunyikan sehingga kamu tekan 🃏.', 'No need to be the moderator — this screen narrates by itself and keeps every secret. Your card stays hidden until you tap 🃏.')}</small></div>`) : ''}
         <div id="lvStartWrap">${startBtn()}</div><div class="actions-row"><button class="btn" data-lv="bots">🤖 +5 ${L('pemain demo', 'demo players')}</button></div>
         <p class="fine">🤖 ${L('Pemain demo menjawab sendiri — untuk cikgu mencuba permainan tanpa murid. Buang dengan ✕.', 'Demo players answer by themselves — for teachers to try a game without pupils. Remove with ✕.')}</p></div></div>`;
       setTimeout(qr, 0);
@@ -386,7 +389,9 @@
         <div class="actions-row center"><button class="btn primary" data-lv="cert">🏅 ${L('Sijil juara (AI)', 'Champion certificates (AI)')}</button><button class="btn" data-lv="again">🔁 ${L('Main lagi', 'Play again')}</button></div>`;
       if (!h.confetti) { h.confetti = 1; M().confetti(); }
     } else if (W) body = wolfHost(g, h);
-    return `<div class="lv-stage ${BGk ? 'bg ' + (g.mature ? 'mature ' : '') + (g.state === 'lobby' ? 'lobby' : '') : W ? 'wolf ' + (g.state === 'night' || g.state === 'role' ? 'dark' : '') : ''}">${top}${body}</div>`;
+    if (BGk && meP && g.state !== 'lobby' && window.BG.autoRun) window.BG.autoRun(g, h);
+    const ov = BGk && meP && LV.hpOn ? `<div class="lv-hpov">${playerView(new URLSearchParams('pin=' + pin))}</div>` : '';
+    return `<div class="lv-stage ${BGk ? 'bg ' + (g.mature ? 'mature ' : '') + (g.state === 'lobby' ? 'lobby' : '') : W ? 'wolf ' + (g.state === 'night' || g.state === 'role' ? 'dark' : '') : ''} ${ov ? 'hpon' : ''}">${top}${ov || body}</div>`;
   }
   const choicesHtml = (ch, act) => `<div class="lv-choices">${ch.map((c, j) => `<${act ? `button data-lv="${act}" data-c="${j}"` : 'div'} class="lv-ch ${SHAPES[j][1]}"><span>${SHAPES[j][0]}</span><b>${c}</b></${act ? 'button' : 'div'}>`).join('')}</div>`;
 
@@ -468,6 +473,16 @@
     try { localStorage.setItem('mm_lv_name', name); localStorage.setItem('mm_lv_pin', pin); } catch (e) { /* */ }
     location.hash = '#/sertai?pin=' + pin;
     playerListen(pin);
+  }
+  async function hostJoin() {
+    const h = LV.h, i = document.getElementById('lvHpName'), name = String((i && i.value) || '').trim().replace(/\s+/g, ' ').slice(0, 16);
+    if (!h || !h.pin) return; if (!name) throw new Error(L('Tulis nama panggilan.', 'Write a nickname.'));
+    if (Object.values(h.players || {}).some((x) => String(x.name).toLowerCase() === name.toLowerCase())) throw new Error(L('Nama itu sudah digunakan. Cuba nama lain.', 'That name is taken. Try another.'));
+    const lv = await window.Sync.liveApp(), ref = gref(lv.db, h.pin);
+    await ref.collection('players').doc(lv.uid).set({ name, score: 0, at: Date.now(), ok: 0, streak: 0, status: 'awake' });
+    try { localStorage.setItem('mm_lv_name', name); } catch (e) { /* */ }
+    if (LV.p && LV.p.pin !== h.pin) { stopAll(LV.p); LV.p = null; }
+    LV.p = null; await playerListen(h.pin); LV.p.ready = true; setTimeout(pBeat, 1500); draw();
   }
   async function playerListen(pin) {
     playerOpen(pin); const p = LV.p; if (p.uid || p.starting) return; p.starting = true;
@@ -588,7 +603,9 @@
       if (a === 'round') return await nextRound();
       if (a === 'cert') return await certs();
       if (a === 'again') { stopAll(LV.h); LV.h = null; if (h.g.form) { location.href = 'menengah/index.html#/live?f=' + h.g.form; return; } location.hash = `#/live?k=${h.g.kind}&t=${h.g.tahun}`; return; }
-      if (a === 'leave') { stopAll(LV.h); LV.h = null; return; }
+      if (a === 'leave') { if (LV.p && h && LV.p.pin === h.pin) { stopAll(LV.p); LV.p = null; } LV.hpOn = false; stopAll(LV.h); LV.h = null; return; }
+      if (a === 'hostjoin') { b.disabled = true; try { await hostJoin(); } finally { b.disabled = false; } return; }
+      if (a === 'hpcard') { LV.hpOn = !LV.hpOn; draw(); return; }
       if (a === 'mute') { LV.mute = !LV.mute; try { speechSynthesis.cancel(); } catch (x) { /* */ } draw(); return; }
       if (a === 'fs') { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (x) { /* */ } return; }
       if (a === 'ans') return await send(+b.dataset.c, '');
@@ -600,7 +617,7 @@
       if (a === 'forget') { stopAll(LV.p); LV.p = null; try { localStorage.removeItem('mm_lv_pin'); } catch (x) { /* */ } return; }
     } catch (x) { M().toast('⚠️ ' + esc(x.message)); }
   });
-  window.addEventListener('hashchange', () => { if (!/^#\/live/.test(location.hash) && LV.h) { stopAll(LV.h); LV.h = null; } });
+  window.addEventListener('hashchange', () => { if (!/^#\/live/.test(location.hash) && LV.h) { if (LV.p && LV.p.pin === LV.h.pin && !/^#\/sertai/.test(location.hash)) { stopAll(LV.p); LV.p = null; } LV.hpOn = false; stopAll(LV.h); LV.h = null; } });
   try { M() && (M().S.lvLast = localStorage.getItem('mm_lv_last')); } catch (e) { /* */ }
 
   window.LIVE_CORE = { LV, gref, say, beep, esc, avatar, isBot, draw, send };

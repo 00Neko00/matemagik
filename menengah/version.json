@@ -1,6 +1,6 @@
 {
- "version": "1.1.0",
+ "version": "1.1.1",
  "apk": "https://00neko00.github.io/matemagik/menengah/download/MateMagik-Menengah.apk",
- "notes_ms": "App kini ikut laman web secara terus: semua kemas kini (Geng Haiwan Piksel, Kancil Kilat, Blackgate dan lain-lain) sampai serta-merta, dan permainan dimainkan melintang pada telefon. PENTING: buang (uninstall) app lama dahulu, kemudian pasang versi ini. Akaun & kemajuan di awan tidak hilang, log masuk semula.",
- "notes_en": "The app now follows the website directly: every update (Pixel Animal Crew, Kancil Kilat, Blackgate and more) arrives at once, and the games play sideways on phones. IMPORTANT: uninstall the old app first, then install this version. Cloud accounts & progress are kept, just log in again."
+ "notes_ms": "Permainan kini memenuhi seluruh skrin telefon (tiada lagi jalur cerah di tepi kamera). Dari versi 1.1.0: terus pasang. Dari versi 1.0.x: buang (uninstall) app lama dahulu — akaun & kemajuan di awan tidak hilang.",
+ "notes_en": "Games now fill the whole phone screen (no more light strip beside the camera). From 1.1.0: just install. From 1.0.x: uninstall the old app first — cloud accounts & progress are kept."
 }

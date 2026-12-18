@@ -16,17 +16,21 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Release signing key: MM_KEYSTORE (path) + MM_KEY_PASS. Without the key file the release APK is built unsigned.
+    def mmKeystore = file(System.getenv("MM_KEYSTORE") ?: "../../keys/matemagik-release.jks")
     signingConfigs {
         release {
-            storeFile file(System.getenv("MM_KEYSTORE") ?: "../../keys/matemagik-release.jks")
-            storePassword System.getenv("MM_KEY_PASS")
-            keyAlias "matemagik"
-            keyPassword System.getenv("MM_KEY_PASS")
+            if (mmKeystore.exists()) {
+                storeFile mmKeystore
+                storePassword System.getenv("MM_KEY_PASS")
+                keyAlias System.getenv("MM_KEY_ALIAS") ?: "matemagik"
+                keyPassword System.getenv("MM_KEY_PASS")
+            }
         }
     }
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            if (mmKeystore.exists()) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

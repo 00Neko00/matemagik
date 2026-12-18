@@ -66,7 +66,7 @@
     });
   }
   // install: Android -> latest APK from GitHub Release; others -> web app (PWA)
-  const IS_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  const IS_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) || !!window.AndroidBridge; // AndroidBridge: the app, even before Capacitor is ready
   const IS_ANDROID = /Android/i.test(navigator.userAgent);
   const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const canInstall = () => !IS_NATIVE && ((IS_ANDROID && CFG.apkUrl) || S.deferredInstall);
@@ -2481,7 +2481,7 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
       setTimeout(() => checkUpdate(false), 4000);
       document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(false); });
       if (App) App.addListener('backButton', ({ canGoBack }) => { if ($('.modal')) { $('.modal').remove(); UPD.modal = null; return; } if (location.hash && location.hash !== '#/' && canGoBack) history.back(); else App.exitApp(); });
-    } else if ('serviceWorker' in navigator && location.protocol.startsWith('http')) { navigator.serviceWorker.register('sw.js').catch(() => {}); watchWebUpdate(); setTimeout(checkWebApk, 3000); }
+    } else if (!window.AndroidBridge && 'serviceWorker' in navigator && location.protocol.startsWith('http')) { navigator.serviceWorker.register('sw.js').catch(() => {}); watchWebUpdate(); setTimeout(checkWebApk, 3000); }
   }
   boot();
   window.MM = { S, genTest, parseCode, makeCode, checkAns, genOne, unitOf, math, esc, toast, ask, go, shell, confetti, render: () => render(), save: (p) => Store.put(p) };

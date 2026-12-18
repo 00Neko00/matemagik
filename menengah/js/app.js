@@ -234,7 +234,7 @@
 
 
   // ---------------- install · update · accounts ----------------
-  const IS_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  const IS_NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) || !!window.AndroidBridge; // AndroidBridge: the app, even before Capacitor is ready
   const IS_ANDROID = /Android/i.test(navigator.userAgent);
   const IS_IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   const HAS_SYNC = () => !!(window.Sync && Sync.enabled);
@@ -1494,7 +1494,7 @@
     setTimeout(() => checkUpdate(false), 4000);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkUpdate(false); });
     if (App) App.addListener('backButton', ({ canGoBack }) => { const m = $('.modal'); if (m) { m.remove(); UPD.modal = null; return; } if (location.hash && location.hash !== '#/' && canGoBack) history.back(); else App.exitApp(); });
-  } else if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !/claudeusercontent|claude\.ai/.test(location.host)) {
+  } else if (!window.AndroidBridge && 'serviceWorker' in navigator && location.protocol.startsWith('http') && !/claudeusercontent|claude\.ai/.test(location.host)) {
     navigator.serviceWorker.register('sw.js').then(() => watchWebUpdate()).catch(() => {}); setTimeout(checkWebApk, 3000);
   }
   window.__MM = { S, checkAns, genTest, parseCode, Store }; // for testing

@@ -3,6 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <script>/* Android app: the app never uses the offline service worker. If an old one got installed in the app's
+     WebView it keeps serving old game files, so remove it (and its saved files) and reload once. */
+  (function(){try{if(!window.AndroidBridge||!navigator.serviceWorker)return;navigator.serviceWorker.getRegistrations().then(function(rs){if(!rs.length)return;Promise.all(rs.map(function(r){return r.unregister();})).then(function(){return window.caches?caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k);}));}):0;}).then(function(){if(!sessionStorage.getItem('mm_swfix')){sessionStorage.setItem('mm_swfix','1');location.reload();}});});}catch(e){}})();</script>
   <title>MateMagik Menengah — Matematik Tingkatan 1–5 / Maths Form 1–5</title>
   <meta name="claude:search" content="A bilingual Malay and English maths learning app for Malaysian secondary students, Form 1 to Form 5 (KSSM). Students read chapter notes, practise random questions with step-by-step answer schemes, take timed tests and SPM-format Paper 1 and Paper 2 practice, explore interactive graph and probability labs, and play maths games. Indigo and teal cards with progress stars, badges and a progress report.">
   <meta name="description" content="Nota, latihan, ujian rawak, soalan KBAT, kertas gaya SPM, makmal interaktif dan permainan Matematik KSSM Tingkatan 1 hingga 5, dengan skema jawapan langkah demi langkah.">

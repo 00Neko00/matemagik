@@ -31,6 +31,9 @@
   <div id="toast" role="status"></div>
   <noscript>Sila aktifkan JavaScript untuk menggunakan MateMagik.</noscript>
 
+  <script>/* Android app: the app never uses the offline service worker. If an old one got installed in the app's
+     WebView it keeps serving old game files, so remove it (and its saved files) and reload once. */
+  (function(){try{if(!window.AndroidBridge||!navigator.serviceWorker)return;navigator.serviceWorker.getRegistrations().then(function(rs){if(!rs.length)return;Promise.all(rs.map(function(r){return r.unregister();})).then(function(){return window.caches?caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k);}));}):0;}).then(function(){if(!sessionStorage.getItem('mm_swfix')){sessionStorage.setItem('mm_swfix','1');location.reload();}});});}catch(e){}})();</script>
   <script>/* Mod Lancar: auto untuk peranti lemah, atau pilihan pengguna */(function(){try{var m=localStorage.getItem('mm_lite'),n=navigator,low=(n.hardwareConcurrency&&n.hardwareConcurrency<=4)||(n.deviceMemory&&n.deviceMemory<=3)||matchMedia('(prefers-reduced-motion: reduce)').matches;if(m==='1'||(m===null&&low))document.documentElement.classList.add('lite');}catch(e){}})();</script>
   <script src="config.js"></script>
   <script src="js/i18n.js"></script>

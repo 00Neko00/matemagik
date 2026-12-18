@@ -308,12 +308,12 @@
         const t = await (await fetch('config.js?v=' + Date.now(), { cache: 'no-store' })).text(), m = t.match(/webVersion:\s*'([^']+)'/);
         if (!m || m[1] === cur) return;
         const busy = /^#\/(latihan|kbat|ujian\/jalan|spm\/k[12]|main\/|live|piksel|kancil)/.test(location.hash) || !!(S.session || S.test || (S.paper && S.paper.begun)) || document.documentElement.classList.contains('pk-open');
-        const go2 = () => { S.reloading = true; try { if (S.p && window.Sync && Sync.flush) Sync.flush(S.p.id, S.p); } catch (e) { /* */ } setTimeout(() => location.reload(), 300); };
+        const go2 = () => { S.reloading = true; try { if (S.p && window.Sync && Sync.flush) Sync.flush(S.p.id, S.p); } catch (e) { /* */ } const clear = window.caches ? caches.keys().then((ks) => Promise.all(ks.map((k) => caches.delete(k)))).catch(() => {}) : Promise.resolve(); clear.then(() => setTimeout(() => location.reload(), 200)); };
         if (!busy) { go2(); return; }
         shown = true; banner('webBanner', `🆕 ${L('Versi baharu sudah sedia!', 'A new version is ready!')}`, `🔄 ${L('Muat semula', 'Refresh')}`, go2);
       } catch (e) { /* offline */ }
     };
-    setTimeout(check, 8000); setInterval(check, 4 * 60e3);
+    setTimeout(check, 2500); setInterval(check, 4 * 60e3);
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
   }
   function watchWebUpdate() {

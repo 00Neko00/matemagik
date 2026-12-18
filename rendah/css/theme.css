@@ -1286,3 +1286,5 @@ html.lite .fx,html.lite .fx *,html.lite .fx *::before{animation:none!important}
   .lv-phone.bg .bg-gal{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(5,3,3,.92)}
 }
 html.lite .lv-phone.bg .bg-card-in{animation:none}
+.lv-hpbtn.hpturn{background:#ffd23f;color:#3a2400;border-color:#ffd23f;animation:hpPulse 1s ease-in-out infinite alternate}
+@keyframes hpPulse{to{box-shadow:0 0 0 6px rgba(255,210,63,.35);transform:scale(1.06)}}

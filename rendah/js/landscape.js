@@ -66,6 +66,17 @@ html.mm-land .pk-map .wp-path{gap:3vh 6px;margin:2vh 0 1vh}
 html.mm-land .pk-map .wp-n{width:min(92px,23vh);height:min(92px,23vh);border-width:3px}
 html.mm-land .pk-map .wp-n b{font-size:22px}html.mm-land .pk-map .wp-n small{font-size:10px}
 html.mm-land .pk-map .wp-foot{font-size:13px}html.mm-land .pk-map .wp-foot .wp{height:32px}
+html.mm-land .pk-scr.pk-online,html.mm-land .pk-scr.pk-shop{padding-top:6px}
+html.mm-land .pk-online>h2,html.mm-land .pk-shop>h2{font-size:18px;margin:4px 0}
+html.mm-land .pk-online .pk-card{padding:8px 12px;margin:6px 0;border-radius:14px}
+html.mm-land .pk-online .pk-card h3{font-size:15px;margin:0 0 4px}html.mm-land .pk-online .pk-card p{font-size:12px;margin:2px 0}
+html.mm-land .pk-online .pk-help{font-size:11px;margin:4px 0}
+html.mm-land .pk-online .pk-code{font-size:18px;padding:5px;width:140px}
+html.mm-land .pk-online .pk-btn{padding:6px 12px;font-size:14px}
+html.mm-land .pk-online .pk-btn.big{font-size:16px;padding:8px 16px}
+html.mm-land .pk-scr.pk-online{display:grid;grid-template-columns:1fr 1fr;column-gap:10px;align-content:start}
+html.mm-land .pk-online>*{grid-column:1/-1}
+html.mm-land .pk-online>.pk-card:not(.center){grid-column:auto}
 }`;
     document.head.appendChild(s);
   }

@@ -916,8 +916,8 @@
     const live = G.players.filter((p) => !p.fin && !p.dead), lead = (live.length ? live : G.players).reduce((a, p) => (p.x > a.x ? p : a));
     const tx = clamp(lead.x - G.vw * 0.4, 0, Math.max(0, G.W * TS - G.vw)); G.cam += (tx - G.cam) * 0.12;
     G.parts = G.parts.filter((q) => { q.x += q.vx; q.y += q.vy; q.vy += q.g ? 0.25 : 0.05; return --q.life > 0; }); if (G.parts.length > 160) G.parts.splice(0, G.parts.length - 160);
-    Object.values(G.ghosts).forEach((g) => { if (g.vx && G.time - (g.lt || 0) < 24) g.tx += g.vx; g.x += (g.tx - g.x) * 0.3; g.y += (g.ty - g.y) * 0.35; });
-    if (G.online && G.time % 10 === 0) G.online.send(G.players[0]);
+    Object.values(G.ghosts).forEach((g) => { if (g.vx && G.time - (g.lt || 0) < 40) g.tx += g.vx; g.x += (g.tx - g.x) * 0.3; g.y += (g.ty - g.y) * 0.35; });
+    if (G.online && G.time % 20 === 0) G.online.send(G.players[0]);
     if (!G.done) {
       const fins = G.players.filter((p) => p.fin), out = G.players.every((p) => p.fin || p.gone);
       if (G.players.every((p) => p.gone)) { G.done = G.time; G.over = 1; setTimeout(() => { if (G) results(); }, 1400); }
@@ -1273,7 +1273,7 @@
   function startRace(d) {
     const lv = LEVELS.find((l) => l.key === d.level) || LEVELS[0];
     newGame(lv, [{ a: SAVE.sel.a, k: SAVE.sel.k, name: CFG.name, ctrl: 'solo' }], { startAt: d.startAt, online: {
-      send: (p) => { const fr = !p.on ? 3 : Math.abs(p.vx) > 0.3 ? 1 + ((G.time >> 3) % 2) : 0, s = [Math.round(p.x), Math.round(p.y), fr, p.face, p.big ? 1 : 0].join(); if (s === ON.sent) return; ON.sent = s; rref(ON.code).collection('p').doc(myId()).set({ x: Math.round(p.x), y: Math.round(p.y), f: fr, d: p.face, b: p.big ? 1 : 0, at: Date.now() }, { merge: true }).catch(() => {}); },
+      send: (p) => { const fr = !p.on ? 3 : Math.abs(p.vx) > 0.3 ? 1 + ((G.time >> 3) % 2) : 0, s = [Math.round(p.x), Math.round(p.y), fr, p.face, p.big ? 1 : 0].join(); if (s === ON.sent) return; if (ON.wip && Date.now() - ON.wip < 3000) return; ON.sent = s; ON.wip = Date.now(); rref(ON.code).collection('p').doc(myId()).set({ x: Math.round(p.x), y: Math.round(p.y), f: fr, d: p.face, b: p.big ? 1 : 0, at: Date.now() }, { merge: true }).catch(() => {}).then(() => { ON.wip = 0; }); }, // one write at a time — a queue of writes made friends lag far behind
       finish: () => { rref(ON.code).collection('p').doc(myId()).set({ fin: Math.max(1, Date.now() - G.startAt), coins: G.stats.coins }, { merge: true }).catch(() => {}); },
     } });
     show('game');

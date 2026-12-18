@@ -915,7 +915,7 @@
     G.pops = G.pops.filter((q) => { q.y += q.vy; q.vy += 0.35; return --q.life > 0; });
     const live = G.players.filter((p) => !p.fin && !p.dead), lead = (live.length ? live : G.players).reduce((a, p) => (p.x > a.x ? p : a));
     const tx = clamp(lead.x - G.vw * 0.4, 0, Math.max(0, G.W * TS - G.vw)); G.cam += (tx - G.cam) * 0.12;
-    G.parts = G.parts.filter((q) => { q.x += q.vx; q.y += q.vy; q.vy += q.g ? 0.25 : 0.05; return --q.life > 0; });
+    G.parts = G.parts.filter((q) => { q.x += q.vx; q.y += q.vy; q.vy += q.g ? 0.25 : 0.05; return --q.life > 0; }); if (G.parts.length > 160) G.parts.splice(0, G.parts.length - 160);
     Object.values(G.ghosts).forEach((g) => { g.x += (g.tx - g.x) * 0.2; g.y += (g.ty - g.y) * 0.2; });
     if (G.online && G.time % 15 === 0) G.online.send(G.players[0]);
     if (!G.done) {
@@ -1334,13 +1334,14 @@
   function fit() {
     if (!G || !G.cv) return; const st = ROOT.querySelector('.pk-stage'); if (!st) return;
     const r = { width: st.clientWidth, height: st.clientHeight }, H = VH * TS, asp = Math.max(1, r.width / Math.max(1, r.height)); // layout size (also right when the game is turned sideways)
-    G.vw = clamp(Math.round(H * asp), 256, document.documentElement.classList.contains('mm-land') ? 600 : 420); G.cv.width = G.vw; G.cv.height = H; // phone in landscape: fill the whole width
+    G.vw = clamp(Math.round(H * asp), 256, document.documentElement.classList.contains('mm-land') ? 600 : 420); if (G.cv.width !== G.vw) G.cv.width = G.vw; if (G.cv.height !== H) G.cv.height = H; // phone in landscape: fill the whole width
     const sc = Math.min(r.width / G.vw, r.height / H); G.cv.style.width = Math.floor(G.vw * sc) + 'px'; G.cv.style.height = Math.floor(H * sc) + 'px';
     G.ctx.imageSmoothingEnabled = false;
   }
   function hud() {
     if (!ROOT || !G) return; const ps = ROOT.querySelector('.pk-ps'); if (!ps) return;
-    ps.innerHTML = `<span class="pk-chip life">🐾×${G.online ? '∞' : Math.max(0, RUN.lives)}</span><span class="pk-chip life">⏱ ${G.online ? '' : Math.ceil(G.clock / 60)}</span>` + G.players.map((p) => `<span class="pk-chip" style="--c:${PCOL[p.i]}">${img(p.a, p.k, 0, 'tiny')}${G.players.length > 1 ? `<b>P${p.i + 1}</b>` : ''}<em>🪙${p.coins}</em>${p.big ? '<i>⬆</i>' : ''}${p.pow ? POW[p.pow].i.repeat(p.pow === 'cili' || p.pow === 'ais' ? p.lvl || 1 : 1) : ''}${p.star > 0 ? '⭐' : ''}${p.fin ? ` 🏁${p.rank}` : ''}${p.dead ? ' 💫' : ''}</span>`).join('');
+    const hh = `<span class="pk-chip life">🐾×${G.online ? '∞' : Math.max(0, RUN.lives)}</span><span class="pk-chip life">⏱ ${G.online ? '' : Math.ceil(G.clock / 60)}</span>` + G.players.map((p) => `<span class="pk-chip" style="--c:${PCOL[p.i]}">${img(p.a, p.k, 0, 'tiny')}${G.players.length > 1 ? `<b>P${p.i + 1}</b>` : ''}<em>🪙${p.coins}</em>${p.big ? '<i>⬆</i>' : ''}${p.pow ? POW[p.pow].i.repeat(p.pow === 'cili' || p.pow === 'ais' ? p.lvl || 1 : 1) : ''}${p.star > 0 ? '⭐' : ''}${p.fin ? ` 🏁${p.rank}` : ''}${p.dead ? ' 💫' : ''}</span>`).join('');
+    if (ps._h !== hh) { ps._h = hh; ps.innerHTML = hh; }
     const m = ROOT.querySelector('.pk-msg'); if (m) { m.textContent = G.msgT > 0 ? G.msg : ''; m.classList.toggle('on', G.msgT > 0); }
   }
   function modalHud() {
@@ -1608,8 +1609,8 @@ html.pk-open,html.pk-open body{overflow:hidden;background:#1b1530}
 .pk-touch button{width:70px;height:70px;border-radius:50%;border:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background:rgba(255,255,255,.18);color:#fff;font-size:28px;box-shadow:0 4px 0 rgba(0,0,0,.4);touch-action:none}
 .pk-touch button.j{background:rgba(255,210,63,.6);width:84px;height:84px}
 .pk-touch button{zoom:var(--pkbs,1.2)}
-.pk-touch.leg button{position:relative;overflow:hidden;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.45),color-mix(in srgb,var(--aura) 55%,transparent) 70%);box-shadow:0 0 0 3px var(--aura),0 0 16px 3px var(--aura),0 4px 0 rgba(0,0,0,.4);animation:pkLeg 2.2s ease-in-out infinite}
-.pk-touch.leg button::after{content:"";position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.6) 50%,transparent 58%);animation:pkShine 2.6s linear infinite;pointer-events:none}
+.pk-touch.leg button{position:relative;overflow:hidden;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.45),color-mix(in srgb,var(--aura) 55%,transparent) 70%);box-shadow:0 0 0 3px var(--aura),0 0 18px 4px var(--aura),0 4px 0 rgba(0,0,0,.4)}
+.pk-touch.leg button::after{content:"";position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.6) 50%,transparent 58%);animation:pkShine 2.6s linear infinite;pointer-events:none;will-change:transform}
 .pk-touch.leg button.on{box-shadow:0 0 0 4px #fff,0 0 30px 10px var(--aura);transform:translateY(3px) scale(.96)}
 .pk-touch.epic button{box-shadow:0 0 0 2px var(--aura),0 0 12px 1px var(--aura),0 4px 0 rgba(0,0,0,.4)}
 @keyframes pkLeg{50%{box-shadow:0 0 0 3px var(--aura),0 0 28px 7px var(--aura),0 4px 0 rgba(0,0,0,.4)}}
@@ -1641,7 +1642,7 @@ html.pk-open,html.pk-open body{overflow:hidden;background:#1b1530}
     if (!root || root._pkT === T) return; root._pkT = T;
     const ptr = new Map(), sticky = {};
     const btns = () => [...root.querySelectorAll('.pk-touch [data-t]')];
-    const near = (x, y) => { let best = null, bd = 1e9; for (const b of btns()) { const r = b.getBoundingClientRect(); if (!r.width || getComputedStyle(b).visibility === 'hidden') continue; const d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)); if (d < r.width * 0.9 && d < bd) { bd = d; best = b; } } return best; };
+    const near = (x, y) => { if (root.querySelector('.pk-pause:not([hidden]), .pk-q:not([hidden])')) return null; let best = null, bd = 1e9; for (const b of btns()) { const r = b.getBoundingClientRect(); if (!r.width) continue; const d = Math.hypot(x - (r.left + r.width / 2), y - (r.top + r.height / 2)); if (d < r.width * 0.9 && d < bd) { bd = d; best = b; } } return best; };
     const sync = () => {
       if (root._pkT !== T) return;
       const now = performance.now(), held = new Set([...ptr.values()].filter(Boolean).map((b) => b.dataset.t));

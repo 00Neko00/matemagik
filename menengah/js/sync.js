@@ -174,6 +174,14 @@
       try { if (localStorage.getItem('mm_bg_block_' + this.user.uid) === '1') return 'parent'; } catch (e) { /* */ }
       return '';
     },
+    /** Hosting Blackgate blocked for this student by their teacher or parent? 'parent' | 'teacher' | '' */
+    bgHostBlock() {
+      if (!this.user || this.isAdmin()) return '';
+      const u = this.user.uid;
+      if ((this.families || []).some((f) => (f.noBgHost || []).includes(u))) return 'parent';
+      if ((this.classes || []).some((c) => (c.noBgHost || []).includes(u))) return 'teacher';
+      return '';
+    },
     isAdmin() { return !!(this.user && this.adminEmails().includes((this.user.email || '').toLowerCase())); },
     udoc(uid) { return this.db.collection('users').doc(uid || this.user.uid); },
     pilotRef() { return this.db.collection('meta').doc('pilot'); },

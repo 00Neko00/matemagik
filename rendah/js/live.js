@@ -125,7 +125,11 @@
     const n = kind === 'quiz' ? +d.n : 0;
     const qs = kind === 'quiz' ? makeQs(t, ids, n) : [];
     const game = { host: Sy.user.uid, kind, tahun: t, units: ids, dur: +d.dur || 20, state: 'lobby', i: '', k: -1, n, round: 0, createdAt: Date.now(), lang: window.LANG() };
-    if (kind === 'blackgate') { game.durN = +d.dur || 40; game.durV = +d.durV || 60; if (d.mature) game.mature = true; }
+    if (kind === 'blackgate') {
+      game.durN = +d.dur || 40; game.durV = +d.durV || 60; if (d.mature) game.mature = true;
+      const a = Sy.acct || {}, now = Date.now(), own = Sy.isAdmin() || ((a.role === 'teacher') && Sy.plan && Sy.plan.premium) || !!a.pilot || (a.plan === 'premium' && (!a.planUntil || a.planUntil > now)) || (a.tempUntil > now);
+      const via = own ? null : Sy.bgVia && Sy.bgVia(); if (via) Object.assign(game, via); // Premium through a teacher's class or a parent's family
+    }
     await gref(db, pin).set(game);
     await gref(db, pin).collection('secret').doc('key').set({ qs, roles: {} });
     S.lvLast = pin; try { localStorage.setItem('mm_lv_last', pin); } catch (e) { /* */ }
@@ -600,6 +604,6 @@
   try { M() && (M().S.lvLast = localStorage.getItem('mm_lv_last')); } catch (e) { /* */ }
 
   window.LIVE_CORE = { LV, gref, say, beep, esc, avatar, isBot, draw, send };
-  window.LIVE = { _lv: window.MM_EMU ? LV : undefined, hostView, playerView, blockedView: (who) => `<div class="lv-wrap"><div class="lv-wait">🔒<h2>${L('Blackgate disekat', 'Blackgate is blocked')}</h2><p>${L(`${who === 'teacher' ? 'Cikgu' : 'Ibu bapa'} kamu telah menyekat permainan Blackgate untuk akaun ini.`, `Your ${who === 'teacher' ? 'teacher' : 'parent'} has blocked Blackgate for this account.`)}</p><a class="btn" href="#/">🏠 ${L('Utama', 'Home')}</a></div></div>`,
-    canHost: (params) => { const Sy = window.Sync; if (!Sy.user) return false; const prem = !!(Sy.plan && Sy.plan.premium), a = Sy.acct || {}, now = Date.now(), own = Sy.isAdmin() || !!a.pilot || (a.plan === 'premium' && (!a.planUntil || a.planUntil > now)) || (a.tempUntil > now); /* Blackgate: the account's own Premium (Rendah or Menengah) — matches the Firestore rule */ if (Sy.isAdmin() || ((Sy.acct && Sy.acct.role) === 'teacher' && prem)) return true; const k = params && params.get ? params.get('k') : /k=blackgate/.test(location.hash) ? 'blackgate' : ''; const pin = params && params.get ? params.get('pin') : /pin=\d{6}/.test(location.hash); return own && (k === 'blackgate' || !!pin); } };
+  window.LIVE = { _lv: window.MM_EMU ? LV : undefined, hostView, playerView, blockedView: (who, host) => `<div class="lv-wrap"><div class="lv-wait">🔒<h2>${host ? L('Hos disekat', 'Hosting blocked') : L('Blackgate disekat', 'Blackgate is blocked')}</h2><p>${host ? L(`${who === 'teacher' ? 'Cikgu' : 'Ibu bapa'} kamu tidak membenarkan akaun ini menganjurkan Blackgate. Kamu masih boleh menyertai permainan kawan dengan PIN.`, `Your ${who === 'teacher' ? 'teacher' : 'parent'} doesn't allow this account to host Blackgate. You can still join a friend's game with the PIN.`) : L(`${who === 'teacher' ? 'Cikgu' : 'Ibu bapa'} kamu telah menyekat permainan Blackgate untuk akaun ini.`, `Your ${who === 'teacher' ? 'teacher' : 'parent'} has blocked Blackgate for this account.`)}</p><a class="btn" href="#/">🏠 ${L('Utama', 'Home')}</a></div></div>`,
+    canHost: (params) => { const Sy = window.Sync; if (!Sy.user) return false; const prem = !!(Sy.plan && Sy.plan.premium), a = Sy.acct || {}, now = Date.now(), own = Sy.isAdmin() || !!a.pilot || (a.plan === 'premium' && (!a.planUntil || a.planUntil > now)) || (a.tempUntil > now); /* Blackgate: the account's own Premium (Rendah or Menengah) — matches the Firestore rule */ if (Sy.isAdmin() || ((Sy.acct && Sy.acct.role) === 'teacher' && prem)) return true; const k = params && params.get ? params.get('k') : /k=blackgate/.test(location.hash) ? 'blackgate' : ''; const pin = params && params.get ? params.get('pin') : /pin=\d{6}/.test(location.hash); if ((k === 'blackgate' || !!pin) && (Sy.bgBlock() || (Sy.bgHostBlock && Sy.bgHostBlock()))) return false; /* blocked by their teacher / parent */ return (own || !!(Sy.bgVia && Sy.bgVia())) && (k === 'blackgate' || !!pin); } };
 })();

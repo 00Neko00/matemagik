@@ -20,3 +20,9 @@ Then raise `versionCode` / `versionName` in `android/app/build.gradle` and `vers
 
 Note: 1.1.0 is signed with a NEW key (`matemagik-release-2026.jks`). Phones with 1.0.x must
 uninstall once before installing 1.1.0. Later versions signed with the same key update in place.
+
+## 1.2.0 (Tahun 1–6) / Menengah 1.0.2
+Adds `AndroidBridge.setOrientation('landscape' | 'auto')`: the games turn the phone to landscape
+(full screen) while they are open and give rotation back when you leave. Build and sign as above,
+upload the APKs to `download/`, then raise `version.json` (1.2.0) and `menengah/version.json` (1.0.2)
+so phones are offered the update. Until then the website shows a "turn your phone" card instead.

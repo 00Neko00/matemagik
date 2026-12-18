@@ -3,6 +3,7 @@ package com.matemagik.matematik;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.PackageInfo;
+import android.content.pm.ActivityInfo;
 import android.provider.Settings;
 import androidx.core.content.FileProvider;
 import java.io.InputStream;
@@ -110,6 +111,22 @@ public class MainActivity extends BridgeActivity {
 
     /** Exposed to JavaScript as window.AndroidBridge */
     public class AndroidBridge {
+
+        /** Games ask for landscape (and full screen) while they are open; "auto" gives control back to the phone's rotation. */
+        @JavascriptInterface
+        public void setOrientation(final String mode) {
+            runOnUiThread(() -> {
+                boolean land = "landscape".equals(mode);
+                setRequestedOrientation(land ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE : ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+                WindowInsetsControllerCompat ctl = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+                if (land) {
+                    ctl.setSystemBarsBehavior(WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    ctl.hide(WindowInsetsCompat.Type.systemBars());
+                } else {
+                    ctl.show(WindowInsetsCompat.Type.systemBars());
+                }
+            });
+        }
 
         /** Opens the Android print dialog for the current page (user can choose "Save as PDF"). */
         @JavascriptInterface

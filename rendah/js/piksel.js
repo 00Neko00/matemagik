@@ -1084,6 +1084,31 @@
   }
   // idle: breathe slowly, blink now and then, twitch the tail/ears
   const idleFrame = (t) => { const k = t % 220; return k < 7 ? 11 : k > 130 && k < 150 ? 12 : (t >> 5) % 2 ? 13 : 0; };
+
+  // ---------------- phones: play in landscape (app: native lock; browser: full screen + lock; otherwise a "turn your phone" card) ----------------
+  const isPhone = () => (matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window) && Math.min(screen.width, screen.height) < 820;
+  let LAND = false;
+  function landscape(on) {
+    if (!isPhone() || LAND === on) return; LAND = on;
+    try { if (window.AndroidBridge && window.AndroidBridge.setOrientation) { window.AndroidBridge.setOrientation(on ? 'landscape' : 'auto'); return; } } catch (e) { /* older app: fall through */ }
+    const lock = () => { try { const p = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (p && p.catch) p.catch(() => {}); } catch (e) { /* */ } };
+    if (on) { const el = document.documentElement; if (!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({ navigationUI: 'hide' }).then(lock, lock); else lock(); }
+    else { try { screen.orientation && screen.orientation.unlock && screen.orientation.unlock(); } catch (e) { /* */ } if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {}); }
+  }
+  // still upright (e.g. iPhone or auto-rotate off)? cover the game with a friendly card and pause until the phone is turned
+  const PORTRAIT = matchMedia('(orientation: portrait)');
+  let PORTRAIT_OK = false;
+  const blocked = () => isPhone() && PORTRAIT.matches && !PORTRAIT_OK;
+  function rotateCard(root, inGame) {
+    if (!root) return; let el = root.querySelector('.pk-rotate');
+    const show = inGame && blocked();
+    if (!show) { if (el) el.remove(); return; }
+    if (el) return;
+    el = document.createElement('div'); el.className = 'pk-rotate';
+    el.innerHTML = `<div class="pk-rot-ph">📱</div><b>${L('Pusingkan telefon ke melintang', 'Turn your phone sideways')}</b><small>${L('Permainan lebih besar dan mudah dikawal dalam mod melintang. Kalau tak berpusing, hidupkan "Auto-rotate".', 'The game is bigger and easier to control sideways. If it does not turn, switch on "Auto-rotate".')}</small><button class="pk-btn" type="button">${L('Main menegak juga', 'Play upright anyway')}</button>`;
+    el.querySelector('button').addEventListener('click', (e) => { e.stopPropagation(); PORTRAIT_OK = true; el.remove(); });
+    root.appendChild(el);
+  }
   // ---------------- "Cara Main" coach: step-by-step hints in the first level (shared with Kancil Kilat) ----------------
   // steps: [{ icon, ms, en, kb: [keys], touch: [labels], t: [touch button ids], done: (t) => bool, min }]
   function makeCoach(root, steps, onEnd) {
@@ -1319,7 +1344,7 @@
   function fit() {
     if (!G || !G.cv) return; const st = ROOT.querySelector('.pk-stage'); if (!st) return;
     const r = st.getBoundingClientRect(), H = VH * TS, asp = Math.max(1, r.width / Math.max(1, r.height));
-    G.vw = clamp(Math.round(H * asp), 256, 420); G.cv.width = G.vw; G.cv.height = H;
+    G.vw = clamp(Math.round(H * asp), 256, 540); G.cv.width = G.vw; G.cv.height = H;
     const sc = Math.min(r.width / G.vw, r.height / H); G.cv.style.width = Math.floor(G.vw * sc) + 'px'; G.cv.style.height = Math.floor(H * sc) + 'px';
     G.ctx.imageSmoothingEnabled = false;
   }
@@ -1414,9 +1439,10 @@
   function loop(ts) {
     RAF = requestAnimationFrame(loop);
     if (!ROOT || !document.body.contains(ROOT)) { destroy(); return; }
+    rotateCard(ROOT, SCREEN === 'game');
     if (!G || SCREEN !== 'game' || !G.ctx) return;
     const dt = Math.min(100, ts - (LAST || ts)); LAST = ts;
-    if (!G.paused && !G.modal) { ACC += dt; let n = 0; while (ACC >= 1000 / 60 && n < 4) { step(); ACC -= 1000 / 60; n++; if (!G) return; } if (n === 4) ACC = 0; if (G.coach) G.coach.tick(); }
+    if (!G.paused && !G.modal && !(blocked() && !G.online)) { ACC += dt; let n = 0; while (ACC >= 1000 / 60 && n < 4) { step(); ACC -= 1000 / 60; n++; if (!G) return; } if (n === 4) ACC = 0; if (G.coach) G.coach.tick(); }
     render(); if (G.time % 6 === 0) hud();
   }
   let bound = false;
@@ -1426,9 +1452,10 @@
     ROOT = document.createElement('div'); ROOT.className = 'pk-root'; document.body.appendChild(ROOT); document.documentElement.classList.add('pk-open');
     ROOT.addEventListener('click', onClick); ROOT.addEventListener('change', onChange);
     if (!bound) { bound = true; window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKey); window.addEventListener('blur', () => KEYS.clear()); window.addEventListener('resize', () => fit()); window.addEventListener('hashchange', () => { if (!/^#\/piksel/.test(location.hash)) destroy(); }); }
-    show('menu'); cancelAnimationFrame(RAF); RAF = requestAnimationFrame(loop);
+    show('menu'); cancelAnimationFrame(RAF); RAF = requestAnimationFrame(loop); landscape(true);
   }
   function destroy() {
+    landscape(false);
     cancelAnimationFrame(RAF); music(false); if (ON.code) onLeave(); G = null; KEYS.clear();
     if (ROOT) { ROOT.remove(); ROOT = null; } document.documentElement.classList.remove('pk-open');
   }
@@ -1535,6 +1562,13 @@ html.pk-open,html.pk-open body{overflow:hidden}
 .pk-qb button.ok{outline:4px solid #fff;animation:pkPop .3s}.pk-qb button.no{opacity:.5;text-decoration:line-through}.pk-qb button.dim{opacity:.35}
 .pk-chip.life{border-color:#ffd23f;padding:1px 10px}
 .pk-touch button.a{background:rgba(255,93,108,.6)}
+.pk-rotate{position:fixed;inset:0;z-index:6;background:rgba(15,10,35,.92);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center}
+.pk-rotate b{font-size:22px}.pk-rotate small{opacity:.85;max-width:320px}
+@media (orientation:landscape) and (max-height:520px){
+.pk-scr.pk-game{padding:2px 4px;gap:2px}.pk-hud{position:absolute;top:4px;left:6px;right:6px;z-index:3;pointer-events:none}.pk-hud .pk-ib,.pk-hud .pk-chip{pointer-events:auto}.pk-hud .pk-ib{width:34px;height:34px;font-size:15px}.pk-chip{font-size:11px;background:rgba(0,0,0,.45)}.pk-lv{display:none}
+.pk-game .pk-touch{position:absolute;left:0;right:0;bottom:6px;padding:0 10px;pointer-events:none;z-index:3}.pk-game .pk-touch button{pointer-events:auto;width:62px;height:62px;font-size:24px;background:rgba(255,255,255,.22);backdrop-filter:blur(2px)}
+.pk-game .pk-stage canvas{border-radius:0;box-shadow:none}}
+.pk-rot-ph{font-size:64px;animation:pkRot 1.8s ease-in-out infinite}@keyframes pkRot{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
 .pk-promo{display:grid;gap:8px;margin:8px 0 12px}
 .pk-pr{display:flex;align-items:center;gap:10px;border:0;border-radius:16px;padding:8px 12px;text-align:left;color:#2b2140;font:inherit;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.18)}
 .pk-pr b{display:block}.pk-pr small{display:block;opacity:.8}.pk-pr .pk-spr{width:58px;height:58px;flex:none}
@@ -1608,7 +1642,7 @@ html.pk-open,html.pk-open body{overflow:hidden}
   }
 
   // shared with ⚡ Kancil Kilat (same animals, skins, coins, sounds and painted worlds)
-  window.PIXCORE = { canUse, combos: () => combos(), fixSel: () => fixSel(), auraFx, skinFx, seasonState, SEASONS, RAR, bgLife, makeCoach, idleFrame, voice, countUp, worldPage, unlockQuiz, lvInfo, NLV, migrateTop, animalSprite, enemySprite, itemSprite, bossSprite, backgrounds, skyFX, shafts, ambient, liquid, WORLDS, ANIMALS, AN, skinOf, SND, beep, music, newQuestion, fmt: (h) => fmt(h), css, shade, rng, hash, clamp, esc, painter, grid, toCanvas,
+  window.PIXCORE = { landscape, blocked, rotateCard, canUse, combos: () => combos(), fixSel: () => fixSel(), auraFx, skinFx, seasonState, SEASONS, RAR, bgLife, makeCoach, idleFrame, voice, countUp, worldPage, unlockQuiz, lvInfo, NLV, migrateTop, animalSprite, enemySprite, itemSprite, bossSprite, backgrounds, skyFX, shafts, ambient, liquid, WORLDS, ANIMALS, AN, skinOf, SND, beep, music, newQuestion, fmt: (h) => fmt(h), css, shade, rng, hash, clamp, esc, painter, grid, toCanvas,
     useCfg: (c) => { CFG = Object.assign({}, CFG, c || {}); load(); return SAVE; }, save: () => save(), get SAVE() { return SAVE; } };
   window.PIKSEL = { view, mount, destroy, ANIMALS, WORLDS, LEVELS,
     _t: { buildLevel, animalSprite, enemySprite, bossSprite, itemSprite, answer: (i) => answer(i), givePower: (p, k) => givePower(p, k), RUN, newGame: (lv, r, o) => { load(); return newGame(lv, r, o); }, step: () => step(), render: () => render(), menQ, get G() { return G; }, set G(v) { G = v; }, KEYS, cfg: (c) => { CFG = Object.assign({}, CFG, c); load(); } } };

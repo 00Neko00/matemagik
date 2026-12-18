@@ -689,7 +689,7 @@
     [[1, 1], [1, 2], [2, 1], [2, 2], [3, 1], [1, 3], [4, 1], [1, 4]].forEach(([cols, rows]) => { if (cols * rows < n || (n === 1 && cols * rows > 1) || cols * rows - n > 1) return; const asp = (r.width / cols) / Math.max(1, r.height / rows), sc = -Math.abs(Math.log(asp / 1.6)) - (cols * rows - n) * 0.3; if (sc > bs) { bs = sc; best = { cols, rows }; } });
     G.layout = best;
     const asp = Math.max(0.9, (r.width / best.cols) / Math.max(1, r.height / best.rows));
-    G.vw = clamp(Math.round(VH * asp), n > 1 ? 240 : 300, 480); G.cv.width = G.vw * best.cols; G.cv.height = VH * best.rows; G.pat = null; G.vpat = null; G.vc = null;
+    G.vw = clamp(Math.round(VH * asp), n > 1 ? 240 : 300, 600); G.cv.width = G.vw * best.cols; G.cv.height = VH * best.rows; G.pat = null; G.vpat = null; G.vc = null;
     const sc = Math.min(r.width / G.cv.width, r.height / G.cv.height); G.cv.style.width = Math.floor(G.cv.width * sc) + 'px'; G.cv.style.height = Math.floor(G.cv.height * sc) + 'px'; G.ctx.imageSmoothingEnabled = false;
   }
   function hud() {
@@ -755,9 +755,10 @@
   function loop(ts) {
     RAF = requestAnimationFrame(loop);
     if (!ROOT || !document.body.contains(ROOT)) { destroy(); return; }
+    X().rotateCard(ROOT, SCREEN === 'game');
     if (!G || SCREEN !== 'game' || !G.ctx) return;
     const dt = Math.min(100, ts - (LAST || ts)); LAST = ts;
-    if (!G.paused) { ACC += dt; let n = 0; while (ACC >= 1000 / 60 && n < 4) { step(); ACC -= 1000 / 60; n++; if (!G) return; } if (n === 4) ACC = 0; if (G.coach) G.coach.tick(); }
+    if (!G.paused && !(X().blocked() && !G.online)) { ACC += dt; let n = 0; while (ACC >= 1000 / 60 && n < 4) { step(); ACC -= 1000 / 60; n++; if (!G) return; } if (n === 4) ACC = 0; if (G.coach) G.coach.tick(); }
     renderAll(); if (G.time % 6 === 0) hud();
   }
   function css() {
@@ -794,9 +795,10 @@
     ROOT = document.createElement('div'); ROOT.className = 'pk-root kk-root'; document.body.appendChild(ROOT); document.documentElement.classList.add('pk-open');
     ROOT.addEventListener('click', onClick); ROOT.addEventListener('change', onChange);
     if (!bound) { bound = true; window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKey); window.addEventListener('blur', () => KEYS.clear()); window.addEventListener('resize', () => fit()); window.addEventListener('hashchange', () => { if (!/^#\/kancil/.test(location.hash)) destroy(); }); }
-    show('menu'); cancelAnimationFrame(RAF); RAF = requestAnimationFrame(loop);
+    show('menu'); cancelAnimationFrame(RAF); RAF = requestAnimationFrame(loop); X().landscape(true);
   }
   function destroy() {
+    X() && X().landscape(false);
     if (ON.code) onLeave();
     cancelAnimationFrame(RAF); X() && X().music(false); G = null; KEYS.clear();
     if (ROOT) { ROOT.remove(); ROOT = null; } document.documentElement.classList.remove('pk-open');

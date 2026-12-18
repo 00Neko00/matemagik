@@ -1298,3 +1298,15 @@ html.lite .lv-phone.bg .bg-card-in{animation:none}
   .bg-mfx .vig,.bg-mfx .beam,.bg-flash:not(.bg-card .bg-flash){animation:none!important}
   .bg-mfx .beam{display:none!important}
 }
+/* mini-games: clearer feedback (tester comments) */
+.ghow{text-align:center;font-weight:800;margin:-4px 0 10px;opacity:.9}.ghow .gslot{display:inline-block;min-width:2.2em;padding:2px 8px;border-radius:10px;background:rgba(124,92,255,.12);border:2px dashed rgba(124,92,255,.45)}
+.jamctl{display:grid;gap:8px;max-width:520px;margin:10px auto}.jamrow{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:8px;align-items:center}.jamrow span{font-weight:800;font-size:14px}.jamrow .gopt{margin:0}
+@media (max-width:480px){.jamrow{grid-template-columns:1fr 1fr}.jamrow span{grid-column:1/-1}}
+.paid.bad,.pizzabox.bad{box-shadow:0 0 0 3px #e5484d;border-radius:14px;background:rgba(229,72,77,.08)}.paid.bad .tot{color:#e5484d}
+.cell.bad{background:#ffe1e1!important;border-color:#e5484d!important;color:#b42318}
+.cell.here small{display:block;font-size:13px;font-weight:900;line-height:1}
+.side.right{box-shadow:0 0 0 4px #36b37e;background:#e7f8ef}.side.wrong{box-shadow:0 0 0 4px #e5484d;background:#fff1ec}
+.tekawin{display:flex;flex-direction:column;align-items:center;gap:6px;padding:26px 10px;font-size:46px;animation:tekaPop .5s cubic-bezier(.3,1.6,.5,1)}.tekawin b{font-size:54px;color:#1f7a2e}.tekawin span{font-size:18px;font-weight:800}.tekawin small{font-size:15px;opacity:.8}
+@keyframes tekaPop{from{transform:scale(.5);opacity:0}to{transform:none;opacity:1}}
+.basket.oops{animation:bkOops .5s}@keyframes bkOops{25%{transform:translateX(-50%) rotate(-12deg);filter:drop-shadow(0 0 10px #e5484d)}75%{transform:translateX(-50%) rotate(12deg);filter:drop-shadow(0 0 10px #e5484d)}}
+.fly-bad{position:absolute;bottom:60px;transform:translateX(-50%);font-weight:900;color:#e5484d;font-size:20px;animation:flyUp .9s ease-out forwards;pointer-events:none}@keyframes flyUp{to{transform:translate(-50%,-50px);opacity:0}}

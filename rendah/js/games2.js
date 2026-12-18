@@ -130,9 +130,10 @@
       const nums = new Set([a, b]);
       while (nums.size < 8) nums.add(mul ? rnd(2, 12) : rnd(1, max));
       const arr = shuffle([...nums]); let sel = [];
-      api.stage.innerHTML = `<div class="gbig">🎯 ${L('Sasaran', 'Target')}: <b>${fmt(target)}</b> <small>(${mul ? '×' : '+'})</small></div><div class="gopts four">${arr.map((v, i) => `<button class="gopt" data-i="${i}">${fmt(v)}</button>`).join('')}</div>`;
+      api.stage.innerHTML = `<div class="gbig">🎯 ${L('Sasaran', 'Target')}: <b>${fmt(target)}</b></div><div class="ghow">${L('Pilih 2 nombor', 'Pick 2 numbers')}: <b class="gslot">?</b> ${mul ? '×' : '+'} <b class="gslot">?</b> = <b>${fmt(target)}</b></div><div class="gopts four">${arr.map((v, i) => `<button class="gopt" data-i="${i}">${fmt(v)}</button>`).join('')}</div>`;
       api.stage.querySelectorAll('.gopt').forEach((bt) => (bt.onclick = () => {
         if (bt.classList.contains('sel')) return; window.SFX && SFX.click(); bt.classList.add('sel'); sel.push(arr[+bt.dataset.i]);
+        const slot = api.stage.querySelectorAll('.gslot')[sel.length - 1]; if (slot) slot.textContent = fmt(arr[+bt.dataset.i]);
         if (sel.length < 2) return;
         api.stage.querySelectorAll('.gopt').forEach((x) => (x.disabled = true));
         const [x, y] = sel, r = mul ? x * y : x + y, op = mul ? '×' : '+';
@@ -147,12 +148,12 @@
     frame(el, done, { rounds: 6, intro: L('Ketik nombor satu per satu mengikut tertib.', 'Tap the numbers one at a time in order.') }, (api) => {
       const asc = Math.random() < 0.6, max = range(t);
       const s = new Set(); while (s.size < 5) s.add(rnd(Math.floor(max / 20), max));
-      const nums = [...s], sorted = [...nums].sort((a, b) => (asc ? a - b : b - a)); let k = 0;
+      const nums = [...s], sorted = [...nums].sort((a, b) => (asc ? a - b : b - a)); let k = 0, miss = 0;
       api.stage.innerHTML = `<div class="gbig">${asc ? L('Susun <b>menaik ⬆ (kecil → besar)</b>', 'Order <b>ascending ⬆ (small → big)</b>') : L('Susun <b>menurun ⬇ (besar → kecil)</b>', 'Order <b>descending ⬇ (big → small)</b>')}</div><div class="slots">${sorted.map(() => '<span>?</span>').join('')}</div><div class="gopts five">${shuffle(nums).map((v) => `<button class="gopt" data-v="${v}">${fmt(v)}</button>`).join('')}</div>`;
       api.stage.querySelectorAll('.gopt').forEach((b) => (b.onclick = () => {
         const v = +b.dataset.v;
-        if (v === sorted[k]) { window.SFX && SFX.combo(k + 1); b.disabled = true; b.classList.add('right'); api.stage.querySelectorAll('.slots span')[k].textContent = fmt(v); k++; if (k === 5) api.right(`${L('Tertib betul', 'Correct order')}: ${sorted.map(fmt).join(asc ? ' < ' : ' > ')}`); }
-        else { window.SFX && SFX.wrong(); b.classList.add('shake'); later(() => b.classList.remove('shake'), 400); api.msg(`💡 ${fmt(v)} ${asc ? L('lebih besar daripada', 'is bigger than') : L('lebih kecil daripada', 'is smaller than')} ${fmt(sorted[k])}. ${L('Bandingkan bilangan digit dahulu, kemudian digit dari kiri.', 'Compare the number of digits first, then the digits from the left.')}`, false); }
+        if (v === sorted[k]) { window.SFX && SFX.combo(k + 1); b.disabled = true; b.classList.add('right'); api.stage.querySelectorAll('.slots span')[k].textContent = fmt(v); k++; if (k === 5) { const ord = sorted.map(fmt).join(asc ? ' < ' : ' > '); if (!miss) api.right(`${L('Tertib betul', 'Correct order')}: ${ord}`); else api.wrong(`${L(`Siap, tetapi ${miss} kesilapan — tiada mata kali ini.`, `Done, but ${miss} mistake${miss > 1 ? 's' : ''} — no point this time.`)} ${ord}`); } }
+        else { window.SFX && SFX.wrong(); miss++; b.classList.add('shake', 'wrong'); later(() => b.classList.remove('shake', 'wrong'), 600); api.msg(`💡 ${fmt(v)} ${asc ? L('lebih besar daripada', 'is bigger than') : L('lebih kecil daripada', 'is smaller than')} ${fmt(sorted[k])}. ${L('Bandingkan bilangan digit dahulu, kemudian digit dari kiri.', 'Compare the number of digits first, then the digits from the left.')}`, false); }
       }));
     });
   };
@@ -164,7 +165,9 @@
       const th = rnd(1, 12), tm = step * rnd(0, 60 / step - 1); let h = 12, m = 0;
       const lbl = (H, M) => `${H}:${String(M).padStart(2, '0')}`;
       api.stage.innerHTML = `<div class="gbig">${L('Tunjukkan', 'Show')} <b>${lbl(th, tm)}</b></div><div class="clockbox"></div>
-        <div class="gopts five"><button class="gopt" data-a="h-">− 1 ${L('jam', 'hr')}</button><button class="gopt" data-a="h+">+ 1 ${L('jam', 'hr')}</button><button class="gopt" data-a="m-">− ${step} min</button><button class="gopt" data-a="m+">+ ${step} min</button><button class="gopt go" data-a="ok">✔ ${L('Semak', 'Check')}</button></div>`;
+        <div class="jamctl"><div class="jamrow"><span>🔹 ${L('Jarum <b>pendek</b> (jam)', '<b>Short</b> hand (hours)')}</span><button class="gopt" data-a="h-">◀ ${L('undur', 'back')}</button><button class="gopt" data-a="h+">${L('maju', 'forward')} ▶</button></div>
+        <div class="jamrow"><span>🔸 ${L('Jarum <b>panjang</b> (minit)', '<b>Long</b> hand (minutes)')}</span><button class="gopt" data-a="m-">◀ ${step} min</button><button class="gopt" data-a="m+">${step} min ▶</button></div></div>
+        <div class="gopts one"><button class="gopt go" data-a="ok">✔ ${L('Semak', 'Check')}</button></div>`;
       const draw = () => (api.stage.querySelector('.clockbox').innerHTML = V.clock(h, m) + `<div class="clockread">${lbl(h, m)}</div>`);
       draw();
       api.stage.querySelectorAll('[data-a]').forEach((b) => (b.onclick = () => {
@@ -189,17 +192,19 @@
     const items = () => L(['🍎 Epal', '🥛 Susu', '📒 Buku', '✏️ Pensel', '🧃 Jus', '🍞 Roti', '⚽ Bola', '🧸 Teddy', '🎒 Beg', '🍪 Biskut'], ['🍎 Apple', '🥛 Milk', '📒 Book', '✏️ Pencil', '🧃 Juice', '🍞 Bread', '⚽ Ball', '🧸 Teddy', '🎒 Bag', '🍪 Biscuits']);
     frame(el, done, { rounds: 6, intro: L('Ketik wang untuk membayar <b>tepat</b> harga barang.', 'Tap money to pay the <b>exact</b> price.') }, (api) => {
       const maxSen = [500, 2000, 10000, 20000, 20000, 20000][t - 1];
-      const price = rnd(2, maxSen / 10) * 10; let paid = [];
+      const price = rnd(2, maxSen / 10) * 10; let paid = [], tries = 0;
       const it = pick(items());
       api.stage.innerHTML = `<div class="gbig">${it} — <b>${RM(price)}</b></div><div class="paid">${L('Dibayar', 'Paid')}: <b class="tot">RM0.00</b><div class="tray"></div></div>
         <div class="gopts money">${money.map((v) => `<button class="gopt coin ${v >= 100 ? 'note' : ''}" data-v="${v}">${v >= 100 ? 'RM' + v / 100 : v + ' sen'}</button>`).join('')}</div>
         <div class="gopts two"><button class="gopt" data-a="undo">↺ ${L('Ambil balik', 'Take back')}</button><button class="gopt go" data-a="pay">✔ ${L('Bayar', 'Pay')}</button></div>`;
       const sum = () => paid.reduce((a, b) => a + b, 0);
       const draw = () => { api.stage.querySelector('.tot').textContent = `RM${(sum() / 100).toFixed(2)}`; api.stage.querySelector('.tray').innerHTML = paid.map((v) => `<span class="${v >= 100 ? 'note' : 'coinx'}">${v >= 100 ? 'RM' + v / 100 : v}</span>`).join(''); };
-      api.stage.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { window.SFX && SFX.coin(); paid.push(+b.dataset.v); draw(); }));
+      api.stage.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { window.SFX && SFX.coin(); paid.push(+b.dataset.v); api.stage.querySelector('.paid').classList.remove('bad'); draw(); }));
       api.stage.querySelector('[data-a=undo]').onclick = () => { paid.pop(); draw(); };
       api.stage.querySelector('[data-a=pay]').onclick = () => {
-        const s = sum(); api.stage.querySelectorAll('button').forEach((x) => (x.disabled = true));
+        const s = sum();
+        if (s !== price && tries < 1) { tries++; window.SFX && SFX.wrong(); const pd = api.stage.querySelector('.paid'); pd.classList.remove('bad'); void pd.offsetWidth; pd.classList.add('bad', 'shake'); later(() => pd.classList.remove('shake'), 500); api.msg(`❌ ${L(`RM${(s / 100).toFixed(2)} — ${s > price ? 'terlebih' : 'tidak cukup'}! Betulkan dan tekan Bayar lagi.`, `RM${(s / 100).toFixed(2)} — ${s > price ? 'too much' : 'not enough'}! Fix it and press Pay again.`)}`, false); return; }
+        api.stage.querySelectorAll('button').forEach((x) => (x.disabled = true));
         let rem = price; const way = []; [...money].reverse().forEach((v) => { while (rem >= v) { way.push(v >= 100 ? 'RM' + v / 100 : v + ' sen'); rem -= v; } });
         const diff = `RM${(Math.abs(s - price) / 100).toFixed(2)}`;
         if (s === price) api.right(L(`Tepat ${RM(price)}! Juruwang gembira 😊`, `Exactly ${RM(price)}! The cashier is happy 😊`));
@@ -214,13 +219,14 @@
       const dens = t === 1 ? [2, 4] : t === 2 ? [2, 3, 4, 6, 8] : [2, 3, 4, 5, 6, 8];
       const d = pick(dens); let n = rnd(1, d - 1); while (E.gcd(n, d) !== 1) n = rnd(1, d - 1);
       const k = t >= 3 && Math.random() < 0.5 ? pick([2, 3].filter((x) => d * x <= 12)) || 1 : 1;
-      const slices = d * k, need = n * k; const on = new Set();
+      const slices = d * k, need = n * k; const on = new Set(); let tries = 0;
       const ang = (i) => (i / slices) * 2 * Math.PI - Math.PI / 2;
       const svg = () => { let s = ''; for (let i = 0; i < slices; i++) { const a0 = ang(i), a1 = ang(i + 1); s += `<path data-s="${i}" d="M80 80 L${(80 + 70 * Math.cos(a0)).toFixed(1)} ${(80 + 70 * Math.sin(a0)).toFixed(1)} A70 70 0 0 1 ${(80 + 70 * Math.cos(a1)).toFixed(1)} ${(80 + 70 * Math.sin(a1)).toFixed(1)} Z" fill="${on.has(i) ? '#ff7a59' : '#ffe2a8'}" stroke="#b5651d" stroke-width="3" style="cursor:pointer"/>`; } return `<svg viewBox="0 0 160 160" class="pizza">${s}${[...Array(slices)].map((_, i) => `<circle cx="${(80 + 40 * Math.cos(ang(i + 0.5))).toFixed(1)}" cy="${(80 + 40 * Math.sin(ang(i + 0.5))).toFixed(1)}" r="5" fill="#c0392b" pointer-events="none"/>`).join('')}</svg>`; };
       api.stage.innerHTML = `<div class="gbig">${L('Warnakan', 'Colour')} <b>${math(n + '/' + d)}</b> ${L('daripada pizza', 'of the pizza')}</div><div class="pizzabox"></div><div class="gopts one"><button class="gopt go" data-a="ok">✔ ${L('Siap', 'Done')}</button></div>`;
       const draw = () => { api.stage.querySelector('.pizzabox').innerHTML = svg() + `<div class="clockread">${on.size}/${slices} ${L('potongan', 'slices')}</div>`; api.stage.querySelectorAll('[data-s]').forEach((p) => (p.onclick = () => { window.SFX && SFX.click(); const i = +p.dataset.s; on.has(i) ? on.delete(i) : on.add(i); draw(); })); };
       draw();
       api.stage.querySelector('[data-a=ok]').onclick = (e) => {
+        if (on.size !== need && tries < 1) { tries++; window.SFX && SFX.wrong(); const pb = api.stage.querySelector('.pizzabox'); pb.classList.remove('bad'); void pb.offsetWidth; pb.classList.add('bad', 'shake'); later(() => pb.classList.remove('shake'), 500); api.msg(`❌ ${L(`${on.size} potongan belum betul — ${on.size > need ? 'terlalu banyak' : 'terlalu sedikit'}. Cuba lagi!`, `${on.size} slices isn't right — ${on.size > need ? 'too many' : 'too few'}. Try again!`)}`, false); return; }
         e.target.disabled = true;
         if (on.size === need) api.right(`${math(n + '/' + d)} = ${math(need + '/' + slices)} 🍕${k > 1 ? L(' (pecahan setara!)', ' (equivalent fraction!)') : ''}`);
         else api.wrong(L(`Pizza ada ${slices} potongan sama besar. ${k > 1 ? `${math(n + '/' + d)} = ${math(n * k + '/' + d * k)} (darab atas & bawah dengan ${k}), jadi` : ''} warnakan <b>${need}</b> potongan, bukan ${on.size}.`, `The pizza has ${slices} equal slices. ${k > 1 ? `${math(n + '/' + d)} = ${math(n * k + '/' + d * k)} (multiply top & bottom by ${k}), so` : ''} colour <b>${need}</b> slices, not ${on.size}.`));
@@ -253,7 +259,8 @@
       api.stage.querySelectorAll('[data-c]').forEach((x) => (x.onclick = () => {
         api.stage.querySelectorAll('[data-c]').forEach((y) => (y.disabled = true));
         const exp = `${math(a.expr)} = ${fmt(a.ans)} ; ${math(b.expr)} = ${fmt(b.ans)} → ${fmt(a.ans)} ${ans === 'L' ? '>' : ans === 'R' ? '<' : '='} ${fmt(b.ans)}`;
-        x.dataset.c === ans ? api.right(exp, 1, 650) : api.wrong(exp);
+        const okb = api.stage.querySelector(`[data-c="${ans}"]`); if (okb) okb.classList.add('right'); if (x.dataset.c !== ans) x.classList.add('wrong');
+        x.dataset.c === ans ? api.right(exp, 1, 750) : api.wrong(exp);
       }));
     });
   };
@@ -267,15 +274,15 @@
       const onPath = new Set(path.map((p) => p.join(',')));
       const val = (rr, cc) => { if (onPath.has(`${rr},${cc}`)) return N * rnd(1, 12); let v; do v = rnd(2, N * 12); while (v % N === 0); return v; };
       const grid = [...Array(S)].map((_, rr) => [...Array(S)].map((_, cc) => val(rr, cc)));
-      let pos = [0, 0]; const visited = new Set();
+      let pos = [0, 0], miss = 0; const visited = new Set(), bad = new Set();
       const draw = () => {
-        api.stage.innerHTML = `<div class="maze">${grid.map((row, rr) => row.map((v, cc) => { const here = pos[0] === rr && pos[1] === cc, end = rr === S - 1 && cc === S - 1; return `<button class="cell ${here ? 'here' : ''} ${visited.has(rr + ',' + cc) ? 'visited' : ''}" data-r="${rr}" data-c="${cc}">${here ? '🐣' : end ? '🏁<small>' + v + '</small>' : v}</button>`; }).join('')).join('')}</div>`;
+        api.stage.innerHTML = `<div class="maze">${grid.map((row, rr) => row.map((v, cc) => { const here = pos[0] === rr && pos[1] === cc, end = rr === S - 1 && cc === S - 1; return `<button class="cell ${here ? 'here' : ''} ${visited.has(rr + ',' + cc) ? 'visited' : ''} ${bad.has(rr + ',' + cc) ? 'bad' : ''}" data-r="${rr}" data-c="${cc}">${here ? `🐣<small>${v}</small>` : end ? '🏁<small>' + v + '</small>' : v}</button>`; }).join('')).join('')}</div>`;
         api.stage.querySelectorAll('.cell').forEach((b) => (b.onclick = () => {
           const rr = +b.dataset.r, cc = +b.dataset.c;
           if (Math.abs(rr - pos[0]) + Math.abs(cc - pos[1]) !== 1) { api.msg(L('Langkah ke sel <b>bersebelahan</b> sahaja (atas, bawah, kiri, kanan).', 'Step to a <b>neighbouring</b> cell only (up, down, left, right).')); return; }
           const v = grid[rr][cc];
-          if (v % N === 0) { window.SFX && SFX.click(); visited.add(pos.join(',')); pos = [rr, cc]; api.msg(`✅ ${v} = ${N} × ${v / N}`, true); draw(); if (rr === S - 1 && cc === S - 1) { window.SFX && SFX.win(); api.score += 10; api.msg(L('🎉 Keluar dari labirin! +10', '🎉 You escaped the maze! +10'), true); later(() => api.next(), 1100); } }
-          else { window.SFX && SFX.wrong(); api.score = Math.max(0, api.score - 1); const lo = Math.floor(v / N) * N; api.msg(`💡 ${L(`${v} bukan gandaan ${N}`, `${v} is not a multiple of ${N}`)}: ${N} × ${lo / N} = ${lo}, ${N} × ${lo / N + 1} = ${lo + N}.`, false); b.classList.add('shake'); }
+          if (v % N === 0) { window.SFX && SFX.click(); visited.add(pos.join(',')); pos = [rr, cc]; api.msg(`✅ ${v} = ${N} × ${v / N}`, true); draw(); if (rr === S - 1 && cc === S - 1) { window.SFX && SFX.win(); const bonus = Math.max(2, 10 - 2 * miss); api.score += bonus; api.msg(L(`🎉 Keluar dari labirin! +${bonus}${miss ? ` (${miss} langkah salah)` : ' — sempurna!'}`, `🎉 You escaped the maze! +${bonus}${miss ? ` (${miss} wrong step${miss > 1 ? 's' : ''})` : ' — perfect!'}`), true); miss = 0; later(() => api.next(), 1100); } }
+          else { window.SFX && SFX.wrong(); miss++; bad.add(rr + ',' + cc); b.classList.add('bad'); api.score = Math.max(0, api.score - 1); const lo = Math.floor(v / N) * N; api.msg(`💡 ${L(`${v} bukan gandaan ${N}`, `${v} is not a multiple of ${N}`)}: ${N} × ${lo / N} = ${lo}, ${N} × ${lo / N + 1} = ${lo + N}.`, false); b.classList.add('shake'); }
         }));
       };
       draw();
@@ -299,7 +306,7 @@
         if (k === '⌫') { val = val.slice(0, -1); draw(); return; }
         if (k !== '✔') { if (val.length < 6) val += k; draw(); return; }
         const g = +val; if (!val) return; tries++; val = '';
-        if (g === secret) { window.SFX && SFX.correct(); const pts = Math.max(1, 10 - tries); api.score += pts; api.msg(L(`✅ Betul! ${fmt(secret)} dalam ${tries} cubaan (+${pts}).`, `✅ Correct! ${fmt(secret)} in ${tries} tries (+${pts}).`), true); later(() => api.next(), 1300); return; }
+        if (g === secret) { window.SFX && (SFX.win ? SFX.win() : SFX.correct()); const pts = Math.max(1, 10 - tries); api.score += pts; api.stage.innerHTML = `<div class="tekawin">🎉<b>${fmt(secret)}</b><span>${L('Betul! Kamu jumpa nombor rahsia', 'Right! You found the secret number')}</span><small>${tries} ${L('cubaan', 'tries')} · +${pts} ⭐</small></div>`; api.msg(L(`✅ Betul! ${fmt(secret)} dalam ${tries} cubaan (+${pts}).`, `✅ Correct! ${fmt(secret)} in ${tries} tries (+${pts}).`), true); later(() => api.next(), 2200); return; }
         window.SFX && SFX.wrong(); if (g < secret) lo = Math.max(lo, g + 1); else hi = Math.min(hi, g - 1);
         api.msg(`${g < secret ? L('⬆ Lebih besar daripada', '⬆ Bigger than') : L('⬇ Lebih kecil daripada', '⬇ Smaller than')} ${fmt(g)}. 💡 ${L('Strategi: teka nombor di <b>tengah</b> julat', 'Strategy: guess the <b>middle</b> of the range')} → (${fmt(lo)} + ${fmt(hi)}) ÷ 2 ≈ ${fmt(Math.floor((lo + hi) / 2))}`, false);
         draw();
@@ -371,7 +378,7 @@
           f.done = true; // decided once, at the rim: a fruit that passes beside the basket can't be caught later
           if (Math.abs((f.x / 100) * W - bx) <= bw * 0.5) {
             f.el.remove(); fruits.splice(i, 1);
-            if (ok(f.v)) { window.SFX && SFX.pop(); api.score += 1; api.msg(L(`✅ ${f.v} ialah ${rname}!`, `✅ ${f.v} fits: ${rname}!`), true); } else api.wrong(`${why(f.v)} — ${L('bukan', 'not')} ${rname}.`, false);
+            if (ok(f.v)) { window.SFX && SFX.pop(); api.score += 1; api.msg(L(`✅ ${f.v} ialah ${rname}!`, `✅ ${f.v} fits: ${rname}!`), true); } else { api.score = Math.max(0, api.score - 1); bk.classList.remove('oops'); void bk.offsetWidth; bk.classList.add('oops'); const fl = document.createElement('div'); fl.className = 'fly-bad'; fl.textContent = '−1 ❤️'; fl.style.left = x + '%'; orch.appendChild(fl); later(() => fl.remove(), 900); api.wrong(`❌ ${why(f.v)} — ${L('bukan', 'not')} ${rname}.`, false); }
             continue;
           }
           f.el.style.opacity = '0.45';

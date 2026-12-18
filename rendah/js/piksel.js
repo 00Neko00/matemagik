@@ -1445,6 +1445,7 @@
     if (!ROOT || !document.body.contains(ROOT)) { destroy(); return; }
     if (!G || SCREEN !== 'game' || !G.ctx) return;
     const dt = Math.min(100, ts - (LAST || ts)); LAST = ts;
+    if (!G.paused && dt > 0) { G.slow = dt > 25 ? (G.slow || 0) + 1 : Math.max(0, (G.slow || 0) - 2); if (G.slow > 90) { G.slow = -1e9; document.documentElement.classList.add('lite'); } } // phone can't keep up for ~2 s → lighter drawing
     if (!G.paused && !G.modal) { ACC += dt; let n = 0; while (ACC >= 1000 / 60 && n < 4) { step(); ACC -= 1000 / 60; n++; if (!G) return; } if (n === 4) ACC = 0; if (G.coach) G.coach.tick(); }
     render(); if (G.time % 6 === 0) hud();
   }

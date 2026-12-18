@@ -585,8 +585,8 @@
   }
   function onlineTick() { // send my position a few times a second; glide the others smoothly
     const p = G.p;
-    if (G.time % 8 === 0 && !p.fin) { const s = [Math.round(p.x), Math.round(p.y), p.spin || p.loop ? 1 : 0, p.face].join(); if (s !== ON.sent) { ON.sent = s; rref(ON.code).collection('p').doc(myId()).set({ x: Math.round(p.x), y: Math.round(p.y), s: p.spin || p.loop ? 1 : 0, d: p.face, m: Math.round(Math.abs(p.on ? p.gs : p.vx) * 10) / 10, at: Date.now() }, { merge: true }).catch(() => {}); } }
-    Object.values(G.ghosts).forEach((g) => { if (g.vx && G.time - (g.lt || 0) < 20) { g.tx += g.vx; if (!g.sp) g.ty = hAt(g.tx); } g.x += (g.tx - g.x) * 0.3; g.y += (g.ty - g.y) * 0.3; g.rot = (g.rot || 0) + 0.4; }); // friends keep running at their speed between updates, along the ground
+    if (G.time % 20 === 0 && !p.fin && !(ON.wip && Date.now() - ON.wip < 3000)) { const s = [Math.round(p.x), Math.round(p.y), p.spin || p.loop ? 1 : 0, p.face].join(); if (s !== ON.sent) { ON.sent = s; ON.wip = Date.now(); rref(ON.code).collection('p').doc(myId()).set({ x: Math.round(p.x), y: Math.round(p.y), s: p.spin || p.loop ? 1 : 0, d: p.face, m: Math.round(Math.abs(p.on ? p.gs : p.vx) * 10) / 10, at: Date.now() }, { merge: true }).catch(() => {}).then(() => { ON.wip = 0; }); } }
+    Object.values(G.ghosts).forEach((g) => { if (g.vx && G.time - (g.lt || 0) < 40) { g.tx += g.vx; if (!g.sp) g.ty = hAt(g.tx); } g.x += (g.tx - g.x) * 0.3; g.y += (g.ty - g.y) * 0.3; g.rot = (g.rot || 0) + 0.4; }); // friends keep running at their speed between updates, along the ground
   }
   function onlineFinish(p) { rref(ON.code).collection('p').doc(myId()).set({ fin: Math.max(1, Date.now() - G.startAt), x: Math.round(p.x), y: Math.round(p.y) }, { merge: true }).catch(() => {}); }
   function joinFromLink(code) {

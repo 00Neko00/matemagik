@@ -49,6 +49,47 @@
   ];
   const AN = Object.fromEntries(ANIMALS.map((a) => [a.id, a]));
   const skinOf = (a, k) => (AN[a] || ANIMALS[0]).skins.find((s) => s[0] === k) || (AN[a] || ANIMALS[0]).skins[0];
+  // ---------------- 30+ skins per animal: colours, outfits, Epic, Legendary and limited SEASON skins ----------------
+  // skin row: [id, ms, en, cost, main, light, dark, deco, rarity, season]; rarity: biasa · jarang · epik · lagenda · musim
+  // Malaysian festivals (dates by year; outside the table a typical window is used). Season skins are sold only in season, but stay yours forever.
+  const FEST = { cny: { 2026: '02-17', 2027: '02-06', 2028: '01-26', 2029: '02-13', 2030: '02-03' }, raya: { 2026: '03-21', 2027: '03-10', 2028: '02-26', 2029: '02-14', 2030: '02-04' }, deepa: { 2026: '11-08', 2027: '10-28', 2028: '10-17', 2029: '11-05', 2030: '10-25' } };
+  const DAY = 864e5, dt = (y, md) => new Date(y + '-' + md + 'T00:00:00+08:00').getTime();
+  const SEASONS = [
+    { id: 'tahunbaru', i: '🎆', ms: 'Tahun Baru', en: 'New Year', deco: 'party,glasses', win: (y) => [dt(y - 1, '12-26'), dt(y, '01-10') + DAY] },
+    { id: 'cny', i: '🧧', ms: 'Tahun Baru Cina', en: 'Chinese New Year', deco: 'cnycap,samfu', win: (y) => { const d = dt(y, (FEST.cny[y] || '02-05')); return [d - 14 * DAY, d + 16 * DAY]; } },
+    { id: 'raya', i: '🌙', ms: 'Hari Raya', en: 'Hari Raya', deco: 'songkok,samping', win: (y) => { const d = dt(y, (FEST.raya[y] || '03-01')); return [d - 14 * DAY, d + 31 * DAY]; } },
+    { id: 'durian', i: '🍈', ms: 'Musim Durian', en: 'Durian Season', deco: 'durian', win: (y) => [dt(y, '06-15'), dt(y, '08-31') + DAY] },
+    { id: 'merdeka', i: '🇲🇾', ms: 'Merdeka', en: 'Merdeka', deco: 'flag', win: (y) => [dt(y, '08-15'), dt(y, '09-20') + DAY] },
+    { id: 'deepa', i: '🪔', ms: 'Deepavali', en: 'Deepavali', deco: 'garland', win: (y) => { const d = dt(y, (FEST.deepa[y] || '10-28')); return y === 2028 ? [dt(y, '10-03'), dt(y, '11-25')] : [d - 14 * DAY, d + 11 * DAY]; } }, // 2028 sources differ (17 Oct / 15 Nov): wide window
+    { id: 'tengkujuh', i: '🌧️', ms: 'Musim Tengkujuh', en: 'Monsoon', deco: 'raincoat', win: (y) => [dt(y - 1, '11-01'), dt(y, '03-15') + DAY], win2: (y) => [dt(y, '11-01'), dt(y + 1, '03-15') + DAY] },
+    { id: 'krismas', i: '🎄', ms: 'Krismas', en: 'Christmas', deco: 'santa,scarf:#2fbf71', win: (y) => [dt(y, '12-01'), dt(y, '12-31') + DAY] },
+  ];
+  const SEA = Object.fromEntries(SEASONS.map((x) => [x.id, x]));
+  function seasonState(id, now = Date.now()) { // { on, left (ms), next (start ms) }
+    const S = SEA[id]; if (!S) return { on: false }; const y = new Date(now).getFullYear(); let next = Infinity;
+    for (const yy of [y - 1, y, y + 1, y + 2]) for (const w of [S.win, S.win2].filter(Boolean)) { const [a, b] = w(yy); if (now >= a && now < b) return { on: true, left: b - now }; if (a > now && a < next) next = a; }
+    return { on: false, next };
+  }
+  const COLOURS = [['pastel', 'Merah Jambu Pastel', 'Pastel Pink', 150, '#ffc6e0', '#fff0f6', '#d98fb0'], ['pudina', 'Pudina', 'Mint', 150, '#a8ecc9', '#ecfff5', '#5fb88b'], ['lavender', 'Lavender', 'Lavender', 200, '#c9b6ff', '#f3eeff', '#8e78d6'], ['langit', 'Biru Langit', 'Sky Blue', 200, '#9fd6ff', '#eef8ff', '#5a9fd6'], ['milo', 'Coklat Susu', 'Milk Chocolate', 200, '#a9744f', '#f0d7bf', '#6f4a2f'], ['senja', 'Oren Senja', 'Sunset Orange', 250, '#ff9a5a', '#ffe6d2', '#c9612a'], ['asap', 'Kelabu Asap', 'Smoky Grey', 250, '#8f97a3', '#e3e7ec', '#5c636e'], ['teh', 'Teh Tarik', 'Teh Tarik', 300, '#d8a96f', '#fff1dc', '#9c7040']];
+  const OUTFITS = [['kapten', 'Kapten Merah', 'Red Captain', 300, 'cap:#e53935'], ['dj', 'DJ Rentak', 'DJ Beats', 350, 'headphones'], ['jelajah', 'Penjelajah', 'Explorer', 350, 'glasses,scarf:#2f80ed'], ['riben', 'Riben Ungu', 'Purple Bow', 300, 'bow:#7c5cff'], ['beanie', 'Topi Bulu', 'Beanie', 300, 'beanie:#2fbf71'], ['bintang', 'Bintang Pentas', 'Stage Star', 450, 'glasses,scarf:#ff5dd8,bow:#ffd23f']];
+  const EPICS = [['galaksi', 'Galaksi', 'Galaxy', 1200, '#2b1d5c', '#4a3a8c', '#160f33', 'galaxy,aura:#9b6bff', 'epik'], ['pelangi', 'Pelangi', 'Rainbow', 1100, '#ff5d6c', '#fff6c8', '#a23a7a', 'rainbow,aura:#ffd23f', 'epik'], ['neon', 'Neon Malam', 'Neon Night', 1000, '#232338', '#3a3a5c', '#12121e', 'neon,glasses,aura:#7fe7ff', 'epik'],
+    ['emas', 'Emas Diraja', 'Royal Gold', 2500, '#f7c948', '#fff4c2', '#a87a10', 'gold,crown,aura:#ffd23f,spark', 'lagenda'], ['api', 'Api Lagenda', 'Legend Flame', 3000, '#e5484d', '#ffd23f', '#8a1c1c', 'flame,aura:#ff7a2e,spark', 'lagenda']];
+  ANIMALS.forEach((an) => {
+    an.skins.forEach((s) => { s[8] = s[0] === 'raja' ? 'lagenda' : s[3] >= 450 ? 'jarang' : 'biasa'; });
+    const b = an.skins[0], baseDeco = (b[7] || '').split(',').filter((d) => d === 'stripes' || d === 'tabby' || d === 'sunbear');
+    COLOURS.forEach(([id, ms, en, c, m, l, d]) => an.skins.push([id, ms, en, c, m, l, d, baseDeco.join(','), c >= 250 ? 'jarang' : 'biasa']));
+    OUTFITS.forEach(([id, ms, en, c, deco]) => an.skins.push([id, ms, en, c, b[4], b[5], b[6], baseDeco.concat(deco).join(','), 'jarang']));
+    EPICS.forEach(([id, ms, en, c, m, l, d, deco, r]) => an.skins.push([id, ms, en, c, m, l, d, deco, r]));
+    SEASONS.forEach((S) => an.skins.push(['m-' + S.id, S.ms, S.en, 400, b[4], b[5], b[6], baseDeco.concat(S.deco.split(',')).join(','), 'musim', S.id]));
+  });
+  const RAR = { biasa: { ms: 'Biasa', en: 'Common', c: '#9aa3ad' }, jarang: { ms: 'Jarang', en: 'Rare', c: '#2f80ed' }, epik: { ms: 'Epik', en: 'Epic', c: '#9b6bff' }, lagenda: { ms: 'Lagenda', en: 'Legendary', c: '#f0a020' }, musim: { ms: 'Musim', en: 'Season', c: '#ff5d8f' } };
+  // visual extras drawn around the animal (glow aura, sparkles)
+  const skinFx = (a, k) => { const d = (skinOf(a, k)[7] || '').split(','), au = d.find((x) => x.startsWith('aura:')); return { aura: au ? au.split(':')[1] : '', spark: d.includes('spark') }; };
+  function auraFx(c, a, k, x, y, r, t) {
+    const fx = skinFx(a, k); if (!fx.aura) return; const pul = 1 + Math.sin(t * 0.12) * 0.12, g = c.createRadialGradient(x, y, 1, x, y, r * pul);
+    g.addColorStop(0, fx.aura + 'aa'); g.addColorStop(1, fx.aura + '00'); c.fillStyle = g; c.fillRect(x - r * 1.3, y - r * 1.3, r * 2.6, r * 2.6);
+    if (fx.spark) for (let i = 0; i < 4; i++) { const a2 = t * 0.07 + i * 1.57, sx = x + Math.cos(a2) * r * 0.8, sy = y + Math.sin(a2 * 1.3) * r * 0.7; c.fillStyle = (t + i * 7) % 20 < 10 ? '#ffffff' : fx.aura; c.fillRect(Math.round(sx), Math.round(sy) - 2, 1, 5); c.fillRect(Math.round(sx) - 2, Math.round(sy), 5, 1); }
+  }
 
   // ---------------- pixel sprites (drawn on an 18×18 grid, cached) ----------------
   const SPR = new Map();
@@ -154,11 +195,28 @@
       if (s !== 'bear') { set(hx - 3, hy + 1, '#ffb3c7'); set(hx + 5, hy + 1, '#ffb3c7'); }
     }
     // patterns
+    const recol = (fn) => { for (let y = 0; y < 18; y++) for (let x = 0; x < 18; x++) { const v = G[y][x]; if (v === main || v === light) G[y][x] = fn(x, y, v === light) || v; } };
+    if (has('galaxy')) recol((x, y, lt) => ((x * 7 + y * 13) % 17 === 0 ? '#ffffff' : (x * 5 + y * 3) % 23 === 0 ? '#7fe7ff' : (x + y * 2) % 29 === 0 ? '#ff9fd6' : lt ? '#4a3a8c' : '#2b1d5c'));
+    if (has('rainbow')) recol((x, y, lt) => (lt ? null : ['#ff5d6c', '#ff9a3d', '#ffd23f', '#5cc04e', '#4c8dff', '#9b6bff'][Math.floor((y + bob) / 2.2) % 6]));
+    if (has('neon')) recol((x, y, lt) => ((x + y) % 2 && !lt ? '#2a2a44' : null));
+    if (has('gold')) recol((x, y, lt) => ((x * 3 + y) % 9 === 0 ? '#fffbe6' : null));
+    if (has('flame')) { [[hx - 2, hy - 5], [hx, hy - 6], [hx + 2, hy - 5], [hx - 1, hy - 7], [hx + 1, hy - 8]].forEach(([x, y], i) => set(x, y + (fr % 2), i < 3 ? '#ffd23f' : '#ff7a2e')); }
     if (has('tabby')) { set(hx - 1, hy - 3, dark); set(hx + 1, hy - 3, dark); set(hx + 3, hy - 3, dark); set(6, 10 + bob, dark); set(8, 9 + bob, dark); set(10, 10 + bob, dark); }
     if (has('stripes')) { set(hx, hy - 3, dark); set(hx + 2, hy - 3, dark); set(hx - 2, hy - 2, dark); set(hx - 4, hy, dark); [6, 8, 10].forEach((x) => { set(x, 10 + bob, dark); set(x, 11 + bob, dark); }); }
     if (has('calico')) { ell(6, 11 + bob, 1.6, 1.3, '#e08a3a'); ell(8.5, 5.5 + bob, 1.7, 1.2, '#2b2b2b'); ell(12.5, 4.5 + bob, 1.2, 1, '#e08a3a'); }
     if (has('sunbear')) { rect(9, 10 + bob, 3, 1, '#f2c94c'); set(8, 11 + bob, '#f2c94c'); set(12, 11 + bob, '#f2c94c'); ell(hx + 1.3, hy + 1.6, 2.3, 1.4, '#c9a27a'); set(hx + 1, hy + 1, eye); }
     // accessories
+    if (has('samping')) { rect(bx - 4, by + 0.5, 9, 2, '#1f7a4c'); for (let i = 0; i < 9; i += 2) set(bx - 4 + i, by + 1, '#f2c14e'); }
+    if (has('samfu')) { rect(bx - 3, by - 2.5, 7, 4, '#e5304d'); set(bx, by - 2, '#ffd23f'); set(bx, by, '#ffd23f'); }
+    if (has('garland')) [[-3, -3], [-2, -2], [-1, -1.5], [0, -1.2], [1, -1.5], [2, -2], [3, -3]].forEach(([dx, dy], i) => set(hx - 1 + dx, hy + 3 + dy + 2, i % 2 ? '#ffd23f' : '#ff8c1a'));
+    if (has('flag')) { rect(bx - 3, by - 3.5, 8, 2, '#e5304d'); for (let i = 0; i < 8; i += 2) set(bx - 3 + i, by - 2.5, '#ffffff'); rect(bx - 3, by - 3.5, 3, 1, '#1d3f9e'); set(bx - 2, by - 3.5, '#ffd23f'); }
+    if (has('raincoat')) { rect(hx - 4, hy - 5, 8, 2, '#ffd23f'); set(hx - 5, hy - 3, '#ffd23f'); set(hx + 4, hy - 3, '#ffd23f'); rect(bx - 4, by - 2, 9, 3, '#ffd23f'); set(bx, by - 1, '#e0a800'); }
+    if (has('songkok')) { rect(hx - 3, hy - 6, 7, 2, '#1d1726'); rect(hx - 3, hy - 4, 7, 1, '#3a2f45'); set(hx + 2, hy - 6, '#5a4a66'); }
+    if (has('cnycap')) { ell(hx, hy - 4.5, 3.4, 1.8, '#e5304d'); set(hx, hy - 7, '#ffd23f'); rect(hx - 3, hy - 3.5, 7, 1, '#ffd23f'); }
+    if (has('durian')) { ell(hx, hy - 4.5, 3.6, 2, '#7cb342'); [[-3, -6], [-1, -7], [1, -7], [3, -6], [0, -5], [-2, -5], [2, -5]].forEach(([dx, dy]) => set(hx + dx, hy + dy, '#4e7a2a')); set(hx, hy - 8, '#6b4a2b'); }
+    if (has('party')) { for (let i = 0; i < 5; i++) rect(hx - 2 + i * 0.5, hy - 4 - i, 5 - i, 1, i % 2 ? '#ffd23f' : '#ff5dd8'); set(hx, hy - 9, '#7fe7ff'); }
+    if (has('beanie')) { const c = arg('beanie'); ell(hx, hy - 4, 3.8, 2, c); rect(hx - 4, hy - 3, 9, 1, shade(c, -0.25)); set(hx, hy - 7, '#ffffff'); }
+    if (has('headphones')) { rect(hx - 3, hy - 6, 7, 1, '#26232b'); rect(hx - 5, hy - 2, 2, 3, '#ff5d6c'); rect(hx + 4, hy - 2, 2, 3, '#ff5d6c'); }
     if (has('scarf')) { const c = arg('scarf'); rect(bx - 3, by - 3.5, 7, 2, c); rect(bx - 3, by - 1.5, 2, 2, shade(c, -0.2)); }
     if (has('glasses')) { const gx = s === 'kancil' || s === 'bird' ? hx - 1 : hx - 2; rect(gx, hy - 1, s === 'kancil' || s === 'bird' ? 4 : 7, 1, '#15131c'); rect(gx, hy, 2, 1, '#15131c'); if (!(s === 'kancil' || s === 'bird')) rect(gx + 4, hy, 2, 1, '#15131c'); set(gx, hy - 1, '#7fd6ff'); }
     if (has('cap')) { const c = arg('cap'); rect(hx - 3, hy - 5, 6, 2, c); rect(hx + 2, hy - 3, 4, 1, shade(c, -0.25)); }
@@ -915,7 +973,7 @@
       if (p.dead) c.rotate(Math.PI);
       const sq = p.land > 0 ? 1 - p.land * 0.03 : 1; c.scale((p.face < 0 ? -1 : 1) * sc / sq, sc * sq);
       if (p.pow === 'wau') { c.fillStyle = '#ff5dd8'; c.beginPath(); c.moveTo(-8, -22); c.lineTo(-3, -16); c.lineTo(-8, -10); c.lineTo(-13, -16); c.fill(); c.fillStyle = '#ffd23f'; c.fillRect(-9, -17, 2, 2); }
-      c.drawImage(img, -9, -17);
+      auraFx(c, p.a, p.k, 0, -8, 18, t); c.drawImage(img, -9, -17);
       if (p.pow === 'magnet') { c.fillStyle = '#e5484d'; c.fillRect(-3, -24 + Math.sin(t / 6), 6, 3); c.fillRect(-3, -24 + Math.sin(t / 6), 2, 5); c.fillRect(1, -24 + Math.sin(t / 6), 2, 5); }
       c.restore();
       if (G.players.length > 1) tag(c, 'P' + (p.i + 1), p.x + p.w / 2, p.y - 9, PCOL[p.i]); else if (G.online) tag(c, String(CFG.name || L('Kamu', 'You')).slice(0, 10), p.x + p.w / 2, p.y - 9 - (p.big ? 12 : 0), PCOL[0]);
@@ -1060,7 +1118,7 @@
   const img = (a, k, fr, cls = '') => `<img class="pk-spr ${cls}" src="${spr(a, k, fr)}" alt="">`;
   const coinsChip = () => `<span class="pk-coins">🪙 <b>${SAVE.coins}</b></span>`;
   const owns = (a, k) => !!(SAVE.own[a] && (!k || SAVE.own[a].includes(k)));
-  const combos = () => ANIMALS.flatMap((an) => (SAVE.own[an.id] || []).map((k) => ({ a: an.id, k })));
+  const combos = () => ANIMALS.flatMap((an) => an.skins.filter((sk) => canUse(an.id, sk[0])).map((sk) => ({ a: an.id, k: sk[0] })));
   const toast = (m) => { const t = ROOT && ROOT.querySelector('.pk-toast'); if (!t) return; t.textContent = m; t.classList.add('on'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('on'), 2200); };
   const top = (back) => `<div class="pk-top">${back ? `<button class="pk-ib" data-pk="${back}">◀</button>` : `<button class="pk-ib" data-pk="exit" title="${L('Keluar', 'Exit')}">✕</button>`}${coinsChip()}<button class="pk-ib" data-pk="music">${SAVE.music ? '🎵' : '🔇'}</button></div>`;
 
@@ -1090,16 +1148,46 @@
     if (!MAPF) MAPF = Math.floor((topLv() - 1) / 10) + 1;
     return `<div class="pk-scr pk-map">${top('menu')}<h2>🗺️ ${L('Peta', 'Map')}</h2>${worldPage(MAPF, LEVELS, SAVE.lv, topLv(), 'pk')}</div>`;
   }
+  // ---- who can wear what: bought, on a 24-hour free trial, or this week's free featured skin ----
+  const WEEK = () => Math.floor((Date.now() / DAY + 3) / 7); // weeks start on Monday
+  const allSkins = () => ANIMALS.flatMap((an) => an.skins.map((s) => ({ a: an.id, s })));
+  const featured = () => { const pool = allSkins().filter((x) => x.s[8] === 'epik' || x.s[8] === 'lagenda'); const f = pool[hash('feat' + WEEK()) % pool.length]; return f ? { a: f.a, k: f.s[0] } : null; };
+  const deal = () => { const pool = allSkins().filter((x) => (x.s[8] === 'jarang' || x.s[8] === 'epik') && !owns(x.a, x.s[0])); const f = pool[hash('deal' + WEEK()) % Math.max(1, pool.length)]; return f ? { a: f.a, k: f.s[0] } : null; };
+  const isFeat = (a, k) => { const f = featured(); return !!f && f.a === a && f.k === k; };
+  const isDeal = (a, k) => { const f = deal(); return !!f && f.a === a && f.k === k; };
+  const priceOf = (a, k) => { const s = skinOf(a, k); return isDeal(a, k) ? Math.round(s[3] / 2) : s[3]; };
+  const trialLeft = (a, k) => Math.max(0, ((SAVE.trial || {})[a + '|' + k] || 0) - Date.now());
+  const canUse = (a, k) => owns(a, k) || trialLeft(a, k) > 0 || isFeat(a, k);
+  const weekLeft = () => (WEEK() + 1) * 7 * DAY - 3 * DAY - Date.now();
+  const fmtLeft = (ms) => (ms > 2 * DAY ? Math.ceil(ms / DAY) + ' ' + L('hari', 'days') : Math.max(1, Math.ceil(ms / 36e5)) + ' ' + L('jam', 'h'));
+  const MONTHS = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
+  function fixSel() { if (!canUse(SAVE.sel.a, SAVE.sel.k)) { const own = Object.keys(SAVE.own)[0] || 'kucing'; SAVE.sel = { a: own, k: (SAVE.own[own] || ['oren'])[0] }; } }
   function vShop() {
-    const an = AN[SHOP.a] || ANIMALS[0], have = owns(an.id), sel = SAVE.sel;
+    fixSel(); const an = AN[SHOP.a] || ANIMALS[0], have = owns(an.id), sel = SAVE.sel, F = SHOP.f || 'all';
     const shelf = (items) => `<div class="pk-shelfrow"><div class="pk-items">${items.join('')}</div><div class="pk-shelf"></div></div>`;
     const rows = []; for (let i = 0; i < ANIMALS.length; i += 3) rows.push(ANIMALS.slice(i, i + 3));
-    const skins = []; for (let i = 0; i < an.skins.length; i += 4) skins.push(an.skins.slice(i, i + 4));
+    const fe = featured(), de = deal(), live = SEASONS.filter((S) => seasonState(S.id).on);
+    const card = (a, s) => {
+      const k = s[0], o = owns(a, k), tl = trialLeft(a, k), ft = isFeat(a, k), dl = isDeal(a, k), on = sel.a === a && sel.k === k, rr = RAR[s[8]] || RAR.biasa;
+      const ss = s[9] ? seasonState(s[9]) : null, closed = ss && !ss.on && !o, tried = (SAVE.tried || {})[a + '|' + k];
+      let act = '';
+      if (on) act = `<span class="pk-own">⭐ ${L('Dipakai', 'Using')}</span>`;
+      else if (o || tl || ft) act = `<button class="pk-btn sm" data-pk="useK:${a}:${k}">${L('Pakai', 'Use')}</button>`;
+      if (!o && !closed) act += `<button class="pk-btn sm gold" data-pk="buyK:${a}:${k}">${dl ? `<s>${s[3]}</s> ` : ''}🪙 ${priceOf(a, k)}</button>${!tl && !ft && !tried ? `<button class="pk-btn sm" data-pk="tryK:${a}:${k}">🧪 ${L('Cuba 24 jam', 'Try 24h')}</button>` : ''}`;
+      const tags = [o ? `<em class="t-own">✅ ${L('Milik kamu', 'Yours')}</em>` : '', tl && !o ? `<em class="t-try">🧪 ${fmtLeft(tl)}</em>` : '', ft ? `<em class="t-feat">🎁 ${L('Percuma minggu ini', 'Free this week')}</em>` : '', dl && !o ? `<em class="t-deal">⏳ -50% ${fmtLeft(weekLeft())}</em>` : '', ss && ss.on && !o ? `<em class="t-sea">⏳ ${L('Tinggal', 'Ends in')} ${fmtLeft(ss.left)}</em>` : '', closed ? `<em class="t-off">🔒 ${L('Kembali', 'Back in')} ${MONTHS[new Date(ss.next).getMonth()]} ${new Date(ss.next).getFullYear()}</em>` : ''].join('');
+      return `<div class="pk-sk r-${s[8]} ${on ? 'on' : ''} ${closed ? 'closed' : ''}"><span class="pk-rar" style="--rc:${rr.c}">${s[9] ? SEA[s[9]].i + ' ' : ''}${L(rr.ms, rr.en)}</span>${img(a, k, s[8] === 'lagenda' || s[8] === 'epik' ? 1 : 0, o || tl || ft ? '' : 'dim2')}<b>${esc(L(s[1], s[2]))}</b><div class="pk-tags">${tags}</div><div class="pk-acts">${act}</div></div>`;
+    };
+    const list = an.skins.filter((s) => (F === 'all' ? true : F === 'musim' ? s[8] === 'musim' : F === 'epik' ? s[8] === 'epik' || s[8] === 'lagenda' : canUse(an.id, s[0])));
+    const order = { musim: 0, lagenda: 1, epik: 2, jarang: 3, biasa: 4 }; list.sort((x, y) => (canUse(an.id, y[0]) - canUse(an.id, x[0])) || ((x[9] && seasonState(x[9]).on ? -1 : 0) - (y[9] && seasonState(y[9]).on ? -1 : 0)) || (order[x[8]] - order[y[8]]));
     return `<div class="pk-scr pk-shop">${top('menu')}<div class="pk-sign">🐾 ${L('Kedai Haiwan', 'Animal Shop')} 🐾</div>
-      ${rows.map((r) => shelf(r.map((a) => `<button class="pk-item ${SHOP.a === a.id ? 'on' : ''}" data-pk="shopA:${a.id}">${img(a.id, (SAVE.own[a.id] || [a.skins[0][0]])[0], 0, owns(a.id) ? '' : 'dim')}<b>${esc(L(a.ms, a.en))}</b>${owns(a.id) ? `<span class="pk-own">✅</span>` : `<span class="pk-price">🪙 ${a.cost}</span>`}</button>`))).join('')}
-      <div class="pk-detail"><div class="pk-dh">${img(an.id, have ? (sel.a === an.id ? sel.k : SAVE.own[an.id][0]) : an.skins[0][0], 1, 'big')}<div><h3>${esc(L(an.ms, an.en))}</h3><p>✨ ${esc(L(an.pms, an.pen))}</p>${have ? '' : `<button class="pk-btn gold" data-pk="buyA:${an.id}">🔓 ${L('Buka', 'Unlock')} · 🪙 ${an.cost}</button>`}</div></div>
-      ${have ? `<h4>🎨 ${L('Skin', 'Skins')}</h4>${skins.map((r) => shelf(r.map((s) => { const o = SAVE.own[an.id].includes(s[0]), on = sel.a === an.id && sel.k === s[0]; return `<button class="pk-item ${on ? 'on' : ''}" data-pk="${o ? `useK:${an.id}:${s[0]}` : `buyK:${an.id}:${s[0]}`}">${img(an.id, s[0], 0, o ? '' : 'dim')}<b>${esc(L(s[1], s[2]))}</b>${on ? `<span class="pk-own">⭐ ${L('Dipakai', 'Using')}</span>` : o ? `<span class="pk-own">${L('Pakai', 'Use')}</span>` : `<span class="pk-price">🪙 ${s[3]}</span>`}</button>`; }))).join('')}` : ''}</div>
-      <p class="pk-help">🪙 ${L('Dapatkan syiling dengan mengutip syiling dan menamatkan peringkat — peringkat lebih tinggi beri lebih banyak.', 'Earn coins by collecting coins and finishing levels — higher levels give more.')}</p></div>`;
+      <div class="pk-promo">${live.length ? `<div class="pk-pr sea">${live.map((S) => S.i).join(' ')} <b>${L('Musim sekarang', 'In season now')}: ${live.map((S) => esc(L(S.ms, S.en))).join(' · ')}</b><small>${L('Skin musim hanya dijual sekarang — beli, ia kekal milik kamu!', 'Season skins are only sold now — buy one and it is yours forever!')}</small></div>` : ''}
+        ${fe ? `<button class="pk-pr feat" data-pk="shopA:${fe.a}">${img(fe.a, fe.k, 1)}<span><b>🎁 ${L('Percuma minggu ini', 'Free this week')}</b>${esc(L(skinOf(fe.a, fe.k)[1], skinOf(fe.a, fe.k)[2]))} · ${esc(L(AN[fe.a].ms, AN[fe.a].en))}<small>${L('Sesiapa boleh pakai sehingga', 'Anyone can wear it for')} ${fmtLeft(weekLeft())}</small></span></button>` : ''}
+        ${de ? `<button class="pk-pr deal" data-pk="shopA:${de.a}">${img(de.a, de.k, 0)}<span><b>⏳ ${L('Tawaran terhad -50%', 'Limited deal -50%')}</b>${esc(L(skinOf(de.a, de.k)[1], skinOf(de.a, de.k)[2]))} · ${esc(L(AN[de.a].ms, AN[de.a].en))}<small>🪙 <s>${skinOf(de.a, de.k)[3]}</s> ${priceOf(de.a, de.k)} · ${fmtLeft(weekLeft())}</small></span></button>` : ''}</div>
+      ${rows.map((r) => shelf(r.map((a) => `<button class="pk-item ${SHOP.a === a.id ? 'on' : ''}" data-pk="shopA:${a.id}">${img(a.id, (SAVE.own[a.id] || [a.skins[0][0]])[0], 0, owns(a.id) ? '' : 'dim')}<b>${esc(L(a.ms, a.en))}</b>${owns(a.id) ? `<span class="pk-own">✅ ${(SAVE.own[a.id] || []).length}/${a.skins.length}</span>` : `<span class="pk-price">🪙 ${a.cost}</span>`}</button>`))).join('')}
+      <div class="pk-detail"><div class="pk-dh">${img(an.id, sel.a === an.id ? sel.k : have ? SAVE.own[an.id][0] : an.skins[0][0], 1, 'big')}<div><h3>${esc(L(an.ms, an.en))}</h3><p>✨ ${esc(L(an.pms, an.pen))}</p>${have ? `<small>🎨 ${(SAVE.own[an.id] || []).length} / ${an.skins.length} ${L('skin', 'skins')}</small>` : `<button class="pk-btn gold" data-pk="buyA:${an.id}">🔓 ${L('Buka', 'Unlock')} · 🪙 ${an.cost}</button><small>${L('Belum ada haiwan ini? Kamu masih boleh cuba skinnya 24 jam!', "Don't have this animal yet? You can still try its skins for 24 hours!")}</small>`}</div></div>
+      <div class="pk-tabs">${[['all', '🎨 ' + L('Semua', 'All')], ['musim', '🎉 ' + L('Musim', 'Season')], ['epik', '💎 ' + L('Epik & Lagenda', 'Epic & Legend')], ['mine', '✅ ' + L('Boleh dipakai', 'Wearable')]].map(([f, t]) => `<button class="pk-btn sm ${F === f ? 'on' : ''}" data-pk="shopF:${f}">${t}</button>`).join('')}</div>
+      <div class="pk-skgrid">${list.map((s) => card(an.id, s)).join('') || `<p class="pk-help">${L('Tiada skin di sini lagi.', 'No skins here yet.')}</p>`}</div></div>
+      <p class="pk-help">🧪 ${L('Setiap skin boleh dicuba percuma sekali selama 24 jam.', 'Every skin can be tried free once for 24 hours.')} 🪙 ${L('Dapatkan syiling dengan menamatkan peringkat — peringkat lebih tinggi beri lebih banyak.', 'Earn coins by finishing levels — higher levels give more.')}</p></div>`;
   }
   function vLocal() {
     const cs = combos(); while (SAVE.party.length < 4) { const c = cs[SAVE.party.length % cs.length]; SAVE.party.push({ a: c.a, k: c.k }); }
@@ -1287,8 +1375,10 @@
     if (a === 'play') { startSolo(x, y === 'keep'); return; }
     if (a === 'shopA') { SHOP.a = x; show('shop'); return; }
     if (a === 'buyA') { const an = AN[x]; if (SAVE.coins < an.cost) { toast(`🪙 ${L('Perlu', 'Need')} ${an.cost - SAVE.coins} ${L('syiling lagi', 'more coins')}`); return; } SAVE.coins -= an.cost; SAVE.own[x] = [an.skins[0][0]]; SAVE.sel = { a: x, k: an.skins[0][0] }; save(); SND.power(); show('shop'); toast('🎉 ' + L(an.ms, an.en) + '!'); return; }
-    if (a === 'buyK') { const s = skinOf(x, y); if (SAVE.coins < s[3]) { toast(`🪙 ${L('Perlu', 'Need')} ${s[3] - SAVE.coins} ${L('syiling lagi', 'more coins')}`); return; } SAVE.coins -= s[3]; SAVE.own[x].push(y); SAVE.sel = { a: x, k: y }; save(); SND.power(); show('shop'); return; }
-    if (a === 'useK') { SAVE.sel = { a: x, k: y }; save(); SND.coin(); show('shop'); return; }
+    if (a === 'shopF') { SHOP.f = x; show('shop'); return; }
+    if (a === 'tryK') { const key = x + '|' + y; SAVE.tried = SAVE.tried || {}; SAVE.trial = SAVE.trial || {}; if (SAVE.tried[key]) return; SAVE.tried[key] = 1; SAVE.trial[key] = Date.now() + DAY; SAVE.sel = { a: x, k: y }; save(); SND.unlock(); show('shop'); toast('🧪 ' + L('Cuba percuma 24 jam!', 'Free for 24 hours!')); return; }
+    if (a === 'buyK') { const s = skinOf(x, y), pr = priceOf(x, y); if (!owns(x)) { toast('🔓 ' + L('Buka haiwan ini dahulu', 'Unlock this animal first')); return; } if (s[9] && !seasonState(s[9]).on) return; if (SAVE.coins < pr) { toast(`🪙 ${L('Perlu', 'Need')} ${pr - SAVE.coins} ${L('syiling lagi', 'more coins')}`); return; } SAVE.coins -= pr; SAVE.own[x].push(y); SAVE.sel = { a: x, k: y }; save(); SND.power(); show('shop'); return; }
+    if (a === 'useK') { if (!canUse(x, y)) return; SAVE.sel = { a: x, k: y }; save(); SND.coin(); show('shop'); return; }
     if (a === 'np') { LOCAL.n = +x; show('local'); return; }
     if (a === 'pc') { const cs = combos(), cur = SAVE.party[+x], j = cs.findIndex((c) => c.a === cur.a && c.k === cur.k); SAVE.party[+x] = cs[(j + +y + cs.length) % cs.length]; save(); show('local'); return; }
     if (a === 'lstart') { startLocal(); return; }
@@ -1332,7 +1422,7 @@
   let bound = false;
   function mount(cfg) {
     if (ROOT && document.body.contains(ROOT)) return;
-    CFG = Object.assign({}, CFG, cfg || {}); load(); css();
+    CFG = Object.assign({}, CFG, cfg || {}); load(); fixSel(); SHOP.a = SAVE.sel.a; css();
     ROOT = document.createElement('div'); ROOT.className = 'pk-root'; document.body.appendChild(ROOT); document.documentElement.classList.add('pk-open');
     ROOT.addEventListener('click', onClick); ROOT.addEventListener('change', onChange);
     if (!bound) { bound = true; window.addEventListener('keydown', onKey); window.addEventListener('keyup', onKey); window.addEventListener('blur', () => KEYS.clear()); window.addEventListener('resize', () => fit()); window.addEventListener('hashchange', () => { if (!/^#\/piksel/.test(location.hash)) destroy(); }); }
@@ -1445,6 +1535,21 @@ html.pk-open,html.pk-open body{overflow:hidden}
 .pk-qb button.ok{outline:4px solid #fff;animation:pkPop .3s}.pk-qb button.no{opacity:.5;text-decoration:line-through}.pk-qb button.dim{opacity:.35}
 .pk-chip.life{border-color:#ffd23f;padding:1px 10px}
 .pk-touch button.a{background:rgba(255,93,108,.6)}
+.pk-promo{display:grid;gap:8px;margin:8px 0 12px}
+.pk-pr{display:flex;align-items:center;gap:10px;border:0;border-radius:16px;padding:8px 12px;text-align:left;color:#2b2140;font:inherit;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.18)}
+.pk-pr b{display:block}.pk-pr small{display:block;opacity:.8}.pk-pr .pk-spr{width:58px;height:58px;flex:none}
+.pk-pr.sea{background:linear-gradient(135deg,#ffe3f0,#fff6c8);cursor:default;display:block;text-align:center}.pk-pr.feat{background:linear-gradient(135deg,#efe6ff,#d9f7ff)}.pk-pr.deal{background:linear-gradient(135deg,#fff1d6,#ffe0e0)}
+.pk-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 8px}.pk-btn.sm{font-size:13px;padding:6px 10px;margin:2px;border-radius:10px;box-shadow:0 3px 0 rgba(0,0,0,.25)}
+.pk-skgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.pk-sk{position:relative;background:#fff;border-radius:16px;padding:22px 8px 8px;text-align:center;border:3px solid #eadbc6;box-shadow:0 4px 0 rgba(0,0,0,.1)}
+.pk-sk .pk-spr{width:76px;height:76px}.pk-sk b{display:block;font-size:13px;margin:2px 0}.pk-sk.on{border-color:#ffd23f;box-shadow:0 0 0 3px #ffd23f}
+.pk-sk.r-jarang{border-color:#a9c8ff}.pk-sk.r-epik{border-color:#c9b0ff;background:linear-gradient(#fff,#f3ecff)}.pk-sk.r-lagenda{border-color:#ffd27a;background:linear-gradient(#fffaf0,#ffefc6);animation:pkLeg 2.4s ease-in-out infinite}.pk-sk.r-musim{border-color:#ffb3cf;background:linear-gradient(#fff,#fff0f6)}
+@keyframes pkLeg{50%{box-shadow:0 0 18px rgba(255,190,60,.8)}}
+.pk-sk.closed{opacity:.6}.pk-spr.dim2{filter:saturate(.35) brightness(.9)}
+.pk-rar{position:absolute;top:6px;left:50%;transform:translateX(-50%);background:var(--rc);color:#fff;font-size:11px;font-weight:900;border-radius:999px;padding:1px 9px;white-space:nowrap}
+.pk-tags{display:flex;flex-wrap:wrap;gap:3px;justify-content:center;min-height:4px}.pk-tags em{font-style:normal;font-size:11px;font-weight:800;border-radius:8px;padding:1px 6px;background:#f1ece4}
+.pk-tags .t-own{background:#dff5df;color:#1f7a2e}.pk-tags .t-try{background:#e3f1ff;color:#1a5fb0}.pk-tags .t-feat{background:#efe6ff;color:#6a3fd6}.pk-tags .t-deal{background:#ffe0e0;color:#b3263a}.pk-tags .t-sea{background:#ffe3f0;color:#b02a6b}.pk-tags .t-off{background:#eee;color:#666}
+.pk-acts{display:flex;flex-wrap:wrap;justify-content:center;margin-top:4px}.pk-acts s{opacity:.6}
 .pk-share{text-align:center;border:3px dashed #ffd23f}.pk-share b{display:block;margin-bottom:6px}
 .pk-link{width:100%;font-family:"Courier New",monospace;font-size:13px;padding:8px 10px;border-radius:10px;border:0;margin:4px 0;text-align:center}
 .pk-btn.wa{background:#25d366;color:#fff;text-decoration:none;display:inline-block;box-shadow:0 5px 0 #128c4a}
@@ -1503,7 +1608,7 @@ html.pk-open,html.pk-open body{overflow:hidden}
   }
 
   // shared with ⚡ Kancil Kilat (same animals, skins, coins, sounds and painted worlds)
-  window.PIXCORE = { bgLife, makeCoach, idleFrame, voice, countUp, worldPage, unlockQuiz, lvInfo, NLV, migrateTop, animalSprite, enemySprite, itemSprite, bossSprite, backgrounds, skyFX, shafts, ambient, liquid, WORLDS, ANIMALS, AN, skinOf, SND, beep, music, newQuestion, fmt: (h) => fmt(h), css, shade, rng, hash, clamp, esc, painter, grid, toCanvas,
+  window.PIXCORE = { canUse, combos: () => combos(), fixSel: () => fixSel(), auraFx, skinFx, seasonState, SEASONS, RAR, bgLife, makeCoach, idleFrame, voice, countUp, worldPage, unlockQuiz, lvInfo, NLV, migrateTop, animalSprite, enemySprite, itemSprite, bossSprite, backgrounds, skyFX, shafts, ambient, liquid, WORLDS, ANIMALS, AN, skinOf, SND, beep, music, newQuestion, fmt: (h) => fmt(h), css, shade, rng, hash, clamp, esc, painter, grid, toCanvas,
     useCfg: (c) => { CFG = Object.assign({}, CFG, c || {}); load(); return SAVE; }, save: () => save(), get SAVE() { return SAVE; } };
   window.PIKSEL = { view, mount, destroy, ANIMALS, WORLDS, LEVELS,
     _t: { buildLevel, animalSprite, enemySprite, bossSprite, itemSprite, answer: (i) => answer(i), givePower: (p, k) => givePower(p, k), RUN, newGame: (lv, r, o) => { load(); return newGame(lv, r, o); }, step: () => step(), render: () => render(), menQ, get G() { return G; }, set G(v) { G = v; }, KEYS, cfg: (c) => { CFG = Object.assign({}, CFG, c); load(); } } };

@@ -481,7 +481,7 @@
     if (p.dead && !ghost) { c.translate(0, -16); c.rotate(PI); c.drawImage(X().animalSprite(p.a, p.k, 3), -18, -18, 36, 36); c.restore(); return; }
     if (spin) {
       c.translate(0, -13); c.rotate((q.rot || 0) * (p.face || 1));
-      const sk = X().skinOf(p.a, p.k); c.fillStyle = sk[6]; c.beginPath(); c.arc(0, 0, 13, 0, 7); c.fill();
+      if (!ghost) X().auraFx(c, p.a, p.k, 0, 0, 28, t); const sk = X().skinOf(p.a, p.k); c.fillStyle = sk[6]; c.beginPath(); c.arc(0, 0, 13, 0, 7); c.fill();
       c.save(); c.beginPath(); c.arc(0, 0, 12, 0, 7); c.clip(); c.drawImage(X().animalSprite(p.a, p.k, 3), -16, -17, 32, 32); c.restore();
       c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 11, 0, 1.2); c.stroke(); c.beginPath(); c.arc(0, 0, 11, PI, PI + 1.2); c.stroke();
     } else {
@@ -489,7 +489,7 @@
       if (p.on && !p.plat && Math.abs(q.ang || 0) > 0.15) c.rotate(q.ang);
       if (p.loop) c.rotate(q.ang);
       c.scale(q.face < 0 ? -1 : 1, 1); if (p.skid) c.rotate(-0.25);
-      c.drawImage(X().animalSprite(p.a, p.k, fr), -18, -34, 36, 36);
+      if (!ghost) X().auraFx(c, p.a, p.k, 0, -17, 30, t); c.drawImage(X().animalSprite(p.a, p.k, fr), -18, -34, 36, 36);
       if (sp > 5.5 && p.on && !ghost) { c.strokeStyle = 'rgba(255,255,255,.55)'; c.lineWidth = 1; for (let k = 0; k < 3; k++) { c.beginPath(); c.moveTo(-18 - k * 6, -24 + k * 7); c.lineTo(-30 - k * 6 - (t % 4) * 3, -24 + k * 7); c.stroke(); } }
     }
     c.restore();
@@ -630,7 +630,7 @@
   const img = (a, k, fr = 0, cls = '') => `<img class="pk-spr ${cls}" src="${sprURL(a, k, fr)}" alt="">`;
   const strip = (a, k) => { const key = 'strip' + a + k; if (!spr.has(key)) { const cv = document.createElement('canvas'), f0 = X().animalSprite(a, k, 5); cv.width = f0.width * 6; cv.height = f0.height; const c = cv.getContext('2d'); for (let i = 0; i < 6; i++) c.drawImage(X().animalSprite(a, k, 5 + i), i * f0.width, 0); spr.set(key, cv.toDataURL()); } return spr.get(key); };
   const fmtT = (f) => { const s = Math.floor(f / 60); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-  function chars() { const out = [], an = X().ANIMALS; an.forEach((a) => { const own = (SAVE.own[a.id] || []).slice(); if (a.id === 'kancil' && !own.includes('coklat')) own.unshift('coklat'); own.forEach((k) => out.push({ a: a.id, k })); }); return out; }
+  function chars() { const out = X().combos(); if (!out.some((o) => o.a === 'kancil' && o.k === 'coklat')) out.unshift({ a: 'kancil', k: 'coklat' }); return out; }
   const top = (back) => `<div class="pk-top">${back ? `<button class="pk-ib" data-kk="${back}">◀</button>` : `<button class="pk-ib" data-kk="exit" title="${L('Keluar', 'Exit')}">✕</button>`}<span class="pk-coins">🪙 <b>${SAVE.coins}</b></span><button class="pk-ib" data-kk="music">${SAVE.music ? '🎵' : '🔇'}</button></div>`;
   let MAPW = 0;
   function show(s) {
@@ -789,7 +789,7 @@
     CFG = Object.assign({}, CFG, cfg || {}); SAVE = X().useCfg(cfg); SAVE.kk = SAVE.kk || {};
     if (!LEVELS.length) LEVELS = Array.from({ length: X().NLV }, (_, i) => X().lvInfo(i + 1));
     X().migrateTop(SAVE.kk, 'ktop');
-    if (!SAVE.ksel || !X().AN[SAVE.ksel.a]) SAVE.ksel = { a: 'kancil', k: 'coklat' };
+    if (!SAVE.ksel || !X().AN[SAVE.ksel.a] || !(X().canUse(SAVE.ksel.a, SAVE.ksel.k) || (SAVE.ksel.a === 'kancil' && SAVE.ksel.k === 'coklat'))) SAVE.ksel = { a: 'kancil', k: 'coklat' };
     css();
     ROOT = document.createElement('div'); ROOT.className = 'pk-root kk-root'; document.body.appendChild(ROOT); document.documentElement.classList.add('pk-open');
     ROOT.addEventListener('click', onClick); ROOT.addEventListener('change', onChange);

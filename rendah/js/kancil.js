@@ -294,6 +294,13 @@
     for (const m of G.E.mons) { if (m.open || p.dead) continue; if (touch(m.x, m.y - 13, 20, 22)) { m.open = true; if (!p.on) p.vy = Math.min(p.vy, -4); X().SND.pop(); burst(m.x, m.y - 13, '#c8ccd6', 10, 2.5); G.stats.qAll++; givePow(p); } }
     for (const l of G.E.lamps) { if (!l.on && p.x > l.x && !p.dead) { l.on = true; G.cp = { x: l.x }; X().SND.cp(); say(L('Titik semak! ✨', 'Checkpoint! ✨'), 90); } }
     if (G.sign && !p.fin && !p.dead && p.x > G.sign.x) finish(p);
+    if (!p.lg) p.lg = X().legOf(p.a, p.k);
+    if ((p.spin || p.loop) && !p.dead) {
+      const sp = Math.abs(p.on ? p.gs : p.vx), back = -(p.on ? Math.sign(p.gs) : Math.sign(p.vx)) || -p.face;
+      if (p.on && sp > 1.5 && G.time % 2 === 0) G.parts.push({ x: p.x + back * 8, y: p.y - 2, vx: back * (0.6 + Math.random()), vy: -0.6 - Math.random() * 0.8, t: 16, col: 'rgba(235,225,205,.9)', s: 3 }); // rolling dust
+      const fancy = p.lg.r === 'lagenda' ? 1 : p.lg.r === 'epik' ? 2 : 0;
+      if (fancy && G.time % fancy === 0) G.parts.push({ x: p.x + (Math.random() - 0.5) * 16, y: p.y - 13 + (Math.random() - 0.5) * 16, vx: back * (1 + Math.random() * 1.5), vy: -0.5 - Math.random() * 0.6, t: fancy === 1 ? 24 : 14, col: G.time % 4 < 2 ? '#ffffff' : p.lg.aura, s: fancy === 1 ? 3 : 2 });
+    }
     if (Math.abs(p.on ? p.gs : p.vx) > 6.5 || p.loop) { p.trail.push({ x: p.x, y: p.y, ang: p.ang, rot: p.rot, spin: p.spin || p.loop, face: p.face }); if (p.trail.length > 4) p.trail.shift(); } else if (p.trail.length) p.trail.shift();
     if (p.star > 0 && G.time % 3 === 0) G.parts.push({ x: p.x + (Math.random() - 0.5) * 24, y: p.y - 16 + (Math.random() - 0.5) * 24, vx: 0, vy: -0.4, t: 20, col: `hsl(${(G.time * 12) % 360},100%,70%)`, s: 2 });
     // camera for this player's view
@@ -484,6 +491,10 @@
       if (!ghost) X().auraFx(c, p.a, p.k, 0, 0, 28, t); const sk = X().skinOf(p.a, p.k); c.fillStyle = sk[6]; c.beginPath(); c.arc(0, 0, 13, 0, 7); c.fill();
       c.save(); c.beginPath(); c.arc(0, 0, 12, 0, 7); c.clip(); c.drawImage(X().animalSprite(p.a, p.k, 3), -16, -17, 32, 32); c.restore();
       c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = 2; c.beginPath(); c.arc(0, 0, 11, 0, 1.2); c.stroke(); c.beginPath(); c.arc(0, 0, 11, PI, PI + 1.2); c.stroke();
+      // rolling: swirl lines around the ball; Legendary adds a glowing ring in its aura colour
+      const lg = p.lg || X().legOf(p.a, p.k);
+      c.lineWidth = 2; c.strokeStyle = 'rgba(255,255,255,.45)'; for (let k = 0; k < 3; k++) { const a0 = t * 0.35 + k * 2.1; c.beginPath(); c.arc(0, 0, 16 + k, a0, a0 + 0.9); c.stroke(); }
+      if (!ghost && (lg.r === 'lagenda' || lg.r === 'epik')) { c.strokeStyle = lg.aura; c.globalAlpha = 0.55 + 0.35 * Math.sin(t * 0.3); c.lineWidth = lg.r === 'lagenda' ? 3 : 2; c.beginPath(); c.arc(0, 0, 15.5, 0, 7); c.stroke(); c.globalAlpha = 1; }
     } else {
       const sp = Math.abs(p.on ? p.gs : p.vx), fr = !p.on ? 3 : p.skid ? 0 : sp > 0.3 ? 5 + (Math.floor(t / (sp > 5 ? 1.5 : sp > 2.5 ? 2.5 : 4)) % 6) : p.fin ? (t >> 3) % 2 ? 3 : 0 : X().idleFrame(t);
       if (p.on && !p.plat && Math.abs(q.ang || 0) > 0.15) c.rotate(q.ang);
@@ -662,7 +673,7 @@
   }
   function setupGame() {
     const cv = ROOT.querySelector('#kkCv'); G.cv = cv; G.ctx = cv.getContext('2d'); fit(); hud();
-    X().bindTouch(ROOT, TOUCH);
+    X().bindTouch(ROOT, TOUCH); if (G.ps[0]) X().touchFx(ROOT, G.ps[0].a, G.ps[0].k);
     G.ps.forEach((p) => { p.cam = Math.max(0, p.x - G.vw * 0.4); });
     music(true); LAST = 0; ACC = 0;
     G.coach = null;

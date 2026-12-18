@@ -94,6 +94,13 @@
   const RAR = { biasa: { ms: 'Biasa', en: 'Common', c: '#9aa3ad' }, jarang: { ms: 'Jarang', en: 'Rare', c: '#2f80ed' }, epik: { ms: 'Epik', en: 'Epic', c: '#9b6bff' }, lagenda: { ms: 'Lagenda', en: 'Legendary', c: '#f0a020' }, musim: { ms: 'Musim', en: 'Season', c: '#ff5d8f' } };
   // visual extras drawn around the animal (glow aura, sparkles)
   const skinFx = (a, k) => { const d = (skinOf(a, k)[7] || '').split(','), au = d.find((x) => x.startsWith('aura:')); return { aura: au ? au.split(':')[1] : '', spark: d.includes('spark') }; };
+  // rarity of a skin + its glow colour — Legendary (and a lighter version for Epic) get extra effects in both games
+  const legOf = (a, k) => { const sk = skinOf(a, k), fx = skinFx(a, k); return { r: sk[8] || 'biasa', aura: fx.aura || sk[5] || '#ffd23f' }; };
+  // phone buttons dressed in the animal's glow: shimmering gold-ish ring for Legendary, a soft ring for Epic
+  function touchFx(root, a, k) {
+    const t = root && root.querySelector('.pk-touch'); if (!t) return; const lg = legOf(a, k);
+    t.classList.toggle('leg', lg.r === 'lagenda'); t.classList.toggle('epic', lg.r === 'epik'); t.style.setProperty('--aura', lg.aura);
+  }
   function auraFx(c, a, k, x, y, r, t) {
     const fx = skinFx(a, k); if (!fx.aura) return; const pul = 1 + Math.sin(t * 0.12) * 0.12, g = c.createRadialGradient(x, y, 1, x, y, r * pul);
     g.addColorStop(0, fx.aura + 'aa'); g.addColorStop(1, fx.aura + '00'); c.fillStyle = g; c.fillRect(x - r * 1.3, y - r * 1.3, r * 2.6, r * 2.6);
@@ -748,6 +755,8 @@
     const an = p.an;
     if (p.dead) { p.vy += 0.35; p.y += p.vy; if (--p.dead <= 0) { if (G.online || RUN.lives > 0) revive(p); else { p.dead = 1; p.gone = 1; } } return; }
     if (p.inv > 0) p.inv--; if (p.land > 0) p.land--; if (p.star > 0) p.star--; if (p.cool > 0) p.cool--;
+    if (!p.lg) p.lg = legOf(p.a, p.k);
+    if ((p.lg.r === 'lagenda' || (p.lg.r === 'epik' && G.time % 2 === 0)) && G.time % 3 === 0 && (Math.abs(p.vx) > 0.8 || !p.on)) G.parts.push({ x: p.x + p.w / 2 + (Math.random() - 0.5) * 10, y: p.y + p.h - 2 - Math.random() * (p.on ? 6 : 14), vx: -p.vx * 0.15, vy: -0.25 - Math.random() * 0.5, life: p.lg.r === 'lagenda' ? 26 : 16, col: (G.time / 3) % 3 < 1 ? '#ffffff' : p.lg.aura, s: 2 }); // Legendary sparkle trail
     if (p.fin) { p.vx *= 0.9; if (p.on && G.time % 40 === 0) p.vy = -4; }
     else {
       const inp = readInput(p), jE = inp.j && !p.pj, dE = inp.d && !p.pd, aE = inp.a && !p.pa; p.pj = inp.j; p.pd = inp.d; p.pa = inp.a;
@@ -758,7 +767,7 @@
       else { p.vx *= p.on ? 0.8 : 0.96; if (Math.abs(p.vx) < 0.05) p.vx = 0; }
       if (jE) p.buf = 7; else if (p.buf > 0) p.buf--;
       if (p.on) { p.coy = 7; p.jumps = 0; p.fly = 90; } else if (p.coy > 0) p.coy--;
-      if (p.buf > 0 && p.coy > 0) { p.vy = -(7.1 + Math.abs(p.vx) * 0.3) * an.jmp; p.coy = 0; p.buf = 0; p.jumps = 1; p.on = 0; SND.jump(); voice(p.a, 'jump'); puff(p.x + 5, p.y + p.h, '#ffffff', 4, 0.8); }
+      if (p.buf > 0 && p.coy > 0) { p.vy = -(7.1 + Math.abs(p.vx) * 0.3) * an.jmp; p.coy = 0; p.buf = 0; p.jumps = 1; p.on = 0; SND.jump(); if (p.lg && p.lg.r === 'lagenda') puff(p.x + p.w / 2, p.y + p.h, p.lg.aura, 10, 2); voice(p.a, 'jump'); puff(p.x + 5, p.y + p.h, '#ffffff', 4, 0.8); }
       else if (jE && !p.on && an.pw === 'double' && p.jumps < 2 && p.pow !== 'wau') { p.vy = -6.6; p.jumps = 2; p.buf = 0; SND.djump(); puff(p.x + 5, p.y + p.h - 2, '#fff6c8', 6, 1.2); }
       if (!inp.j && p.vy < -3 && !p.spring) p.vy = -3;
       p.glide = !p.on && inp.j && p.vy > 0.6 && (an.pw === 'glide' || (p.pow === 'wau' && p.fly <= 0));
@@ -804,7 +813,7 @@
     if (p.y > VH * TS + 24) die(p);
   }
   function landing(p, wasOn) {
-    if (!wasOn && p.vy > 3.5) p.land = 6;
+    if (!wasOn && p.vy > 3.5) { p.land = 6; if (p.lg && p.lg.r === 'lagenda') { puff(p.x + p.w / 2, p.y + p.h, p.lg.aura, 8, 2); puff(p.x + p.w / 2, p.y + p.h, '#ffffff', 4, 1.5); } }
     if (p.pound) {
       p.pound = 0; G.shake = 9; SND.brick(); const cy = Math.floor((p.y + p.h + 2) / TS);
       for (let cx = Math.floor(p.x / TS) - 1; cx <= Math.floor((p.x + p.w) / TS) + 1; cx++) if (tAt(cx, cy) === 'B') { G.T[cy][cx] = '.'; puff(cx * TS + 8, cy * TS + 8, '#c8643b', 6, 2); }
@@ -1307,7 +1316,7 @@
   }
   function setupGame() {
     const cv = ROOT.querySelector('#pkCv'); G.cv = cv; G.ctx = cv.getContext('2d'); fit(); modalHud(); hud();
-    bindTouch(ROOT, TOUCH);
+    bindTouch(ROOT, TOUCH); if (G.players[0]) touchFx(ROOT, G.players[0].a, G.players[0].k);
     music(true, G.lv.world, null, G.lv.kind === 'boss' ? 'pikselBoss' : 'piksel'); LAST = 0; ACC = 0;
     G.coach = null;
     if (G.lv.n === 1 && G.players.length === 1 && !G.online) {
@@ -1599,6 +1608,13 @@ html.pk-open,html.pk-open body{overflow:hidden;background:#1b1530}
 .pk-touch button{width:70px;height:70px;border-radius:50%;border:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;background:rgba(255,255,255,.18);color:#fff;font-size:28px;box-shadow:0 4px 0 rgba(0,0,0,.4);touch-action:none}
 .pk-touch button.j{background:rgba(255,210,63,.6);width:84px;height:84px}
 .pk-touch button{zoom:var(--pkbs,1.2)}
+.pk-touch.leg button{position:relative;overflow:hidden;background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.45),color-mix(in srgb,var(--aura) 55%,transparent) 70%);box-shadow:0 0 0 3px var(--aura),0 0 16px 3px var(--aura),0 4px 0 rgba(0,0,0,.4);animation:pkLeg 2.2s ease-in-out infinite}
+.pk-touch.leg button::after{content:"";position:absolute;inset:-40%;background:linear-gradient(115deg,transparent 42%,rgba(255,255,255,.6) 50%,transparent 58%);animation:pkShine 2.6s linear infinite;pointer-events:none}
+.pk-touch.leg button.on{box-shadow:0 0 0 4px #fff,0 0 30px 10px var(--aura);transform:translateY(3px) scale(.96)}
+.pk-touch.epic button{box-shadow:0 0 0 2px var(--aura),0 0 12px 1px var(--aura),0 4px 0 rgba(0,0,0,.4)}
+@keyframes pkLeg{50%{box-shadow:0 0 0 3px var(--aura),0 0 28px 7px var(--aura),0 4px 0 rgba(0,0,0,.4)}}
+@keyframes pkShine{from{transform:translateX(-65%)}to{transform:translateX(65%)}}
+@media (prefers-reduced-motion:reduce){.pk-touch.leg button,.pk-touch.leg button::after{animation:none}}
 .pk-game:has(.pk-pause:not([hidden])) .pk-touch,.pk-game:has(.pk-q:not([hidden])) .pk-touch{visibility:hidden}
 .pk-pause{overflow:auto}
 .pk-bsize{display:flex;align-items:center;gap:6px;margin-top:8px;font-weight:800;font-size:14px}.pk-bsize button{min-width:44px;height:38px;border-radius:10px;border:2px solid rgba(255,255,255,.5);background:rgba(255,255,255,.12);color:#fff;font-weight:900;cursor:pointer}.pk-bsize button.on{background:#ffd23f;color:#4a3000;border-color:#ffd23f}.pk-touch button.on{transform:translateY(3px);background:rgba(255,255,255,.38)}
@@ -1651,7 +1667,7 @@ html.pk-open,html.pk-open body{overflow:hidden;background:#1b1530}
   const bsizeRow = () => `<div class="pk-bsize"><span>🔘 ${L('Saiz butang', 'Button size')}</span>${BSIZES.map(([v, t]) => `<button class="${v === bsize() ? 'on' : ''}" data-pkbs="${v}">${t}</button>`).join('')}</div>`;
   document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('[data-pkbs]'); if (!b) return; try { localStorage.setItem('mm_pk_bsize', b.dataset.pkbs); } catch (x) { /* */ } applyBsize(); b.parentNode.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); });
   applyBsize();
-  window.PIXCORE = { bsizeRow, bindTouch, canUse, combos: () => combos(), fixSel: () => fixSel(), auraFx, skinFx, seasonState, SEASONS, RAR, bgLife, makeCoach, idleFrame, voice, countUp, worldPage, unlockQuiz, lvInfo, NLV, migrateTop, animalSprite, enemySprite, itemSprite, bossSprite, backgrounds, skyFX, shafts, ambient, liquid, WORLDS, ANIMALS, AN, skinOf, SND, beep, music, newQuestion, fmt: (h) => fmt(h), css, shade, rng, hash, clamp, esc, painter, grid, toCanvas,
+  window.PIXCORE = { legOf, touchFx, bsizeRow, bindTouch, canUse, combos: () => combos(), fixSel: () => fixSel(), auraFx, skinFx, seasonState, SEASONS, RAR, bgLife, makeCoach, idleFrame, voice, countUp, worldPage, unlockQuiz, lvInfo, NLV, migrateTop, animalSprite, enemySprite, itemSprite, bossSprite, backgrounds, skyFX, shafts, ambient, liquid, WORLDS, ANIMALS, AN, skinOf, SND, beep, music, newQuestion, fmt: (h) => fmt(h), css, shade, rng, hash, clamp, esc, painter, grid, toCanvas,
     useCfg: (c) => { CFG = Object.assign({}, CFG, c || {}); load(); return SAVE; }, save: () => save(), get SAVE() { return SAVE; } };
   window.PIKSEL = { view, mount, destroy, ANIMALS, WORLDS, LEVELS,
     _t: { buildLevel, animalSprite, enemySprite, bossSprite, itemSprite, answer: (i) => answer(i), givePower: (p, k) => givePower(p, k), RUN, newGame: (lv, r, o) => { load(); return newGame(lv, r, o); }, step: () => step(), render: () => render(), menQ, get G() { return G; }, set G(v) { G = v; }, KEYS, TOUCH, cfg: (c) => { CFG = Object.assign({}, CFG, c); load(); } } };

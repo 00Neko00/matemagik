@@ -683,13 +683,13 @@
   function music(on, boss) { X().music(on && SCREEN === 'game', G ? G.lv.world : 1, () => G && !G.paused, boss || (G && G.lock && G.boss && !G.boss.gone) ? 'kancilBoss' : 'kancil'); }
   function fit() {
     if (!G || !G.cv) return; const st = ROOT.querySelector('.pk-stage'); if (!st) return;
-    const r = st.getBoundingClientRect(), n = G.ps.length;
+    const r = { width: st.clientWidth, height: st.clientHeight }, n = G.ps.length; // layout size (also right when the game is turned sideways)
     // choose the split (1×2, 2×1, 2×2 …) that gives each player the widest, most comfortable view
     let best = { cols: 1, rows: 1 }, bs = -1;
     [[1, 1], [1, 2], [2, 1], [2, 2], [3, 1], [1, 3], [4, 1], [1, 4]].forEach(([cols, rows]) => { if (cols * rows < n || (n === 1 && cols * rows > 1) || cols * rows - n > 1) return; const asp = (r.width / cols) / Math.max(1, r.height / rows), sc = -Math.abs(Math.log(asp / 1.6)) - (cols * rows - n) * 0.3; if (sc > bs) { bs = sc; best = { cols, rows }; } });
     G.layout = best;
     const asp = Math.max(0.9, (r.width / best.cols) / Math.max(1, r.height / best.rows));
-    G.vw = clamp(Math.round(VH * asp), n > 1 ? 240 : 300, 480); G.cv.width = G.vw * best.cols; G.cv.height = VH * best.rows; G.pat = null; G.vpat = null; G.vc = null;
+    G.vw = clamp(Math.round(VH * asp), n > 1 ? 240 : 300, document.documentElement.classList.contains('mm-land') ? 640 : 480); G.cv.width = G.vw * best.cols; G.cv.height = VH * best.rows; G.pat = null; G.vpat = null; G.vc = null;
     const sc = Math.min(r.width / G.cv.width, r.height / G.cv.height); G.cv.style.width = Math.floor(G.cv.width * sc) + 'px'; G.cv.style.height = Math.floor(G.cv.height * sc) + 'px'; G.ctx.imageSmoothingEnabled = false;
   }
   function hud() {

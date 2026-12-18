@@ -1318,8 +1318,8 @@
   }
   function fit() {
     if (!G || !G.cv) return; const st = ROOT.querySelector('.pk-stage'); if (!st) return;
-    const r = st.getBoundingClientRect(), H = VH * TS, asp = Math.max(1, r.width / Math.max(1, r.height));
-    G.vw = clamp(Math.round(H * asp), 256, 420); G.cv.width = G.vw; G.cv.height = H;
+    const r = { width: st.clientWidth, height: st.clientHeight }, H = VH * TS, asp = Math.max(1, r.width / Math.max(1, r.height)); // layout size (also right when the game is turned sideways)
+    G.vw = clamp(Math.round(H * asp), 256, document.documentElement.classList.contains('mm-land') ? 600 : 420); G.cv.width = G.vw; G.cv.height = H; // phone in landscape: fill the whole width
     const sc = Math.min(r.width / G.vw, r.height / H); G.cv.style.width = Math.floor(G.vw * sc) + 'px'; G.cv.style.height = Math.floor(H * sc) + 'px';
     G.ctx.imageSmoothingEnabled = false;
   }

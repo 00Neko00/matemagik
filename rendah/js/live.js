@@ -88,6 +88,8 @@
   }
   // children: keyed ones (data-k / id) are matched by key, the rest in order by tag — so the Blackgate card is
   // kept even when the buttons above it change, and nodes that stay are never moved (moving restarts animations)
+  // update one element's contents in place (the lobby player list changes every few seconds — no re-pop of every chip)
+  function patch(el, html) { const t = document.createElement('div'); t.innerHTML = html; morphChildren(el, t); }
   const keyOf = (n) => (n.nodeType === 1 ? n.getAttribute('data-k') || (n.id ? '#' + n.id : '') : '');
   function morphChildren(a, b) {
     const ac = [...a.childNodes], bc = [...b.childNodes], keyed = new Map(), used = new Set(), out = [];
@@ -108,7 +110,10 @@
     for (const o of out) { if (o === cur) cur = cur.nextSibling; else a.insertBefore(o, cur); }
   }
   function draw() {
-    if (!isLive()) return; const y = window.scrollY, app = document.getElementById('app');
+    if (!isLive()) return; const app = document.getElementById('app');
+    // a new step of the game (night → morning → vote…) starts at the top; any other redraw keeps your place
+    const gg = (LV.p && LV.p.g) || (LV.h && LV.h.g) || {}, step = (gg.state || '') + ':' + (gg.i || '') + ':' + (gg.round || '') + ':' + !!(LV.p && LV.p.g && LV.p.sent && LV.p.sent[LV.p.g.i]);
+    const y = LV.lastStep && LV.lastStep !== step ? 0 : window.scrollY; LV.lastStep = step;
     const old = app ? [...app.childNodes] : [];
     M().render();
     if (app && old.length) {
@@ -209,15 +214,15 @@
   }
   function updLobby() {
     const h = LV.h; if (!h || !h.g) return;
-    if (h.g.state === 'lobby') { const el = $('#lvPlayers'); if (el) { el.innerHTML = playerChips(h.players, true); const c = $('#lvPc'); if (c) c.textContent = Object.keys(h.players).length; const sb = $('#lvStartWrap'); if (sb) sb.innerHTML = startBtn(); } else draw(); }
-    else { updCount(); const pl = $('#lvPlist'); if (pl) pl.innerHTML = playerChips(h.players, true); }
+    if (h.g.state === 'lobby') { const el = $('#lvPlayers'); if (el) { patch(el, playerChips(h.players, true)); const c = $('#lvPc'); if (c) c.textContent = Object.keys(h.players).length; const sb = $('#lvStartWrap'); if (sb) sb.innerHTML = startBtn(); } else draw(); }
+    else { updCount(); const pl = $('#lvPlist'); if (pl) patch(pl, playerChips(h.players, true)); }
   }
   // 🟢 online = this player's phone checked in during the last 20 s; ✅ = pressed "Ready". Demo players are always both.
   const ONLINE_MS = 20000;
   const isOn = (id) => isBot(id) || !!(LV.h && LV.h.seen && LV.h.seen[id] && Date.now() - LV.h.seen[id] < ONLINE_MS);
   const isReady = (id) => isBot(id) || !!(LV.h && LV.h.players[id] && LV.h.players[id].ready);
   const notReady = () => Object.keys(LV.h.players).filter((id) => !(isOn(id) && isReady(id)));
-  const playerChips = (P, kick) => Object.entries(P).sort((a, b) => (a[1].at || 0) - (b[1].at || 0)).map(([id, p]) => `<span class="lv-chip ${p.status || ''} ${isOn(id) ? '' : 'off'}" title="${isOn(id) ? L('Dalam talian', 'Online') : L('Luar talian', 'Offline')}">${isOn(id) ? '🟢' : '🔴'} ${avatar(id)} ${esc(p.name)}${LV.h && LV.h.g && LV.h.g.state === 'lobby' ? (isReady(id) ? ' ✅' : ' ⏳') : ''}${kick ? ` <button data-lv="kick" data-id="${esc(id)}" title="${L('Keluarkan', 'Remove')}">✕</button>` : ''}</span>`).join('') || `<p class="fine">${L('Menunggu pemain…', 'Waiting for players…')}</p>`;
+  const playerChips = (P, kick) => Object.entries(P).sort((a, b) => (a[1].at || 0) - (b[1].at || 0)).map(([id, p]) => `<span class="lv-chip ${p.status || ''} ${isOn(id) ? '' : 'off'}" data-k="c${esc(id)}" title="${isOn(id) ? L('Dalam talian', 'Online') : L('Luar talian', 'Offline')}">${isOn(id) ? '🟢' : '🔴'} ${avatar(id)} ${esc(p.name)}${LV.h && LV.h.g && LV.h.g.state === 'lobby' ? (isReady(id) ? ' ✅' : ' ⏳') : ''}${kick ? ` <button data-lv="kick" data-id="${esc(id)}" title="${L('Keluarkan', 'Remove')}">✕</button>` : ''}</span>`).join('') || `<p class="fine">${L('Menunggu pemain…', 'Waiting for players…')}</p>`;
   function startBtn() {
     const h = LV.h, n = Object.keys(h.players).length, wait = n ? notReady().length : 0;
     if (!n) return `<button class="btn primary big" disabled>⏳ ${L('Menunggu pemain…', 'Waiting for players…')}</button>`;

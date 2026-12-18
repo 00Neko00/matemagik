@@ -1288,3 +1288,13 @@ html.lite .fx,html.lite .fx *,html.lite .fx *::before{animation:none!important}
 html.lite .lv-phone.bg .bg-card-in{animation:none}
 .lv-hpctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;margin:14px auto 6px;padding:8px 10px;border-radius:14px;background:rgba(255,255,255,.06);border:1px dashed rgba(255,255,255,.25);max-width:520px}
 .lv-hpctl small{opacity:.75;font-weight:800}.lv-hpctl .btn{margin:0}.lv-hpclk{font-weight:800}
+/* Blackgate phone: while choosing, the card is small so the buttons fit; the host strip stays at the bottom */
+.bg-card.act{zoom:.5;margin:8px auto 4px}
+.bg-card.act .bg-card-in{animation:none}
+.lv-hpctl{position:sticky;bottom:8px;z-index:20;background:rgba(20,10,12,.92);backdrop-filter:none}
+.lv-phone.bg .bg-tgts,.lv-phone.bg .bg-btns{gap:8px}
+@media (pointer:coarse){
+  .lv-stage.bg.mature::after{display:none!important}
+  .bg-mfx .vig,.bg-mfx .beam,.bg-flash:not(.bg-card .bg-flash){animation:none!important}
+  .bg-mfx .beam{display:none!important}
+}

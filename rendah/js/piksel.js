@@ -24,12 +24,21 @@
   let CFG = { mode: 'r', grade: 3, pid: 'guest', name: 'Pemain', genQ: null, back: '#/' };
   let SAVE = null;
   const SKEY = () => 'mm_piksel_' + CFG.mode + '_' + CFG.pid;
+  // Progress is kept on this device AND in the player's cloud profile (CFG.cloud / CFG.sync from the app), so a new
+  // phone, a reinstalled app or a cleared browser gets coins, skins and levels back. The newer copy wins.
+  const prog = (x) => (x ? (+x.top || 0) * 1e6 + (+x.ktop || 0) * 1e3 + Object.values(x.own || {}).reduce((n, a) => n + (a ? a.length : 0), 0) + (+x.coins || 0) / 1e5 : -1);
+  let syncT = 0;
   function load() {
-    let s = null; try { s = JSON.parse(localStorage.getItem(SKEY()) || 'null'); } catch (e) { /* */ }
-    SAVE = Object.assign({ coins: 0, own: { kucing: ['oren'] }, sel: { a: 'kucing', k: 'oren' }, lv: {}, music: true, party: [] }, s || {});
+    let s = null, c = null; try { s = JSON.parse(localStorage.getItem(SKEY()) || 'null'); } catch (e) { /* */ }
+    try { c = CFG.cloud ? CFG.cloud() : null; c = c ? JSON.parse(JSON.stringify(c)) : null; } catch (e) { c = null; }
+    const useC = c && (!s || (s.t && c.t ? c.t > s.t : prog(c) > prog(s)));
+    SAVE = Object.assign({ coins: 0, own: { kucing: ['oren'] }, sel: { a: 'kucing', k: 'oren' }, lv: {}, music: true, party: [] }, (useC ? c : s) || {});
     migrateTop(SAVE.lv, 'top');
+    if (useC) { try { localStorage.setItem(SKEY(), JSON.stringify(SAVE)); } catch (e) { /* */ } }
+    else if (s && CFG.sync && (!c || !c.t || !s.t || s.t > c.t)) cloudSoon(); // first run after this update: copy this device's progress up
   }
-  function save() { try { localStorage.setItem(SKEY(), JSON.stringify(SAVE)); } catch (e) { /* */ } }
+  function cloudSoon() { if (!CFG.sync) return; clearTimeout(syncT); syncT = setTimeout(() => { try { CFG.sync(JSON.parse(JSON.stringify(SAVE))); } catch (e) { /* */ } }, 1500); }
+  function save() { SAVE.t = Date.now(); try { localStorage.setItem(SKEY(), JSON.stringify(SAVE)); } catch (e) { /* */ } cloudSoon(); }
 
   // ---------------- animals & skins ----------------
   // skin: [id, ms, en, cost, main, light, dark, deco]

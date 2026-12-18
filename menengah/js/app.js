@@ -1219,7 +1219,7 @@
       case 'spm': html = parts[1] === 'k1' ? viewK1() : parts[1] === 'k2' ? viewK2() : viewSpmHub(); break;
       case 'makmal': html = parts[1] ? viewLab(parts[1]) : viewLabs(); break;
       case 'main': html = parts[1] ? viewGame(parts[1]) : viewGames(params); break;
-      case 'piksel': case 'kancil': { const PX = parts[0] === 'kancil' ? (window.PIXCORE && window.KANCIL) : window.PIKSEL; html = PX ? PX.view(params, { mode: 'm', grade: S.p.form, pid: S.p.id, name: S.p.name, back: '#/main', onWin: (r) => { S.p.xp = (S.p.xp || 0) + 10 * r.stars; touchStreak(); Store.put(S.p); } }) : viewGames(params); break; }
+      case 'piksel': case 'kancil': { const PX = parts[0] === 'kancil' ? (window.PIXCORE && window.KANCIL) : window.PIKSEL; html = PX ? PX.view(params, { cloud: () => (S.p.pk || {})['m'], sync: ((id) => (sv) => { if (!S.p || S.p.id !== id) return; S.p.pk = Object.assign({}, S.p.pk, { ['m']: sv }); Store.put(S.p); })(S.p.id), mode: 'm', grade: S.p.form, pid: S.p.id, name: S.p.name, back: '#/main', onWin: (r) => { S.p.xp = (S.p.xp || 0) + 10 * r.stars; touchStreak(); Store.put(S.p); } }) : viewGames(params); break; }
       case 'laporan': html = viewReport(); break;
       case 'album': html = viewAlbum(); break;
       case 'sijil': html = viewCerts(); break;

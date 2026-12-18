@@ -300,6 +300,22 @@
       document.querySelector('#apkBanner [data-x]').addEventListener('click', () => localStorage.setItem('mmm_apk_seen', info.version));
     } catch (e) { /* offline */ }
   }
+  function watchVersion() {
+    const cur = CFG.webVersion; if (!cur || !location.protocol.startsWith('http')) return; let shown = false;
+    const check = async () => {
+      if (S.reloading || shown) return;
+      try {
+        const t = await (await fetch('config.js?v=' + Date.now(), { cache: 'no-store' })).text(), m = t.match(/webVersion:\s*'([^']+)'/);
+        if (!m || m[1] === cur) return;
+        const busy = /^#\/(latihan|kbat|ujian\/jalan|spm\/k[12]|main\/|live|piksel|kancil)/.test(location.hash) || !!(S.session || S.test || (S.paper && S.paper.begun)) || document.documentElement.classList.contains('pk-open');
+        const go2 = () => { S.reloading = true; try { if (S.p && window.Sync && Sync.flush) Sync.flush(S.p.id, S.p); } catch (e) { /* */ } setTimeout(() => location.reload(), 300); };
+        if (!busy) { go2(); return; }
+        shown = true; banner('webBanner', `🆕 ${L('Versi baharu sudah sedia!', 'A new version is ready!')}`, `🔄 ${L('Muat semula', 'Refresh')}`, go2);
+      } catch (e) { /* offline */ }
+    };
+    setTimeout(check, 8000); setInterval(check, 4 * 60e3);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+  }
   function watchWebUpdate() {
     const c0 = navigator.serviceWorker.controller; const had = !!(c0 && /\/sw\.js$/.test(c0.scriptURL) && new URL(c0.scriptURL).pathname === new URL('sw.js', location.href).pathname); // ignore the parent Tahun 1–6 worker handing over
     navigator.serviceWorker.addEventListener('controllerchange', () => {
@@ -1497,6 +1513,7 @@
   } else if (!window.AndroidBridge && 'serviceWorker' in navigator && location.protocol.startsWith('http') && !/claudeusercontent|claude\.ai/.test(location.host)) {
     navigator.serviceWorker.register('sw.js').then(() => watchWebUpdate()).catch(() => {}); setTimeout(checkWebApk, 3000);
   }
+  try { watchVersion(); } catch (e) { /* */ }
   window.__MM = { S, checkAns, genTest, parseCode, Store }; // for testing
   window.MMAPP = { S, genOne, math, esc, toast, confetti, FORMS, T, render: () => render(), save: (p) => { Store.put(p); if (window.Sync && Sync.push) Sync.push(p); } };
 })();

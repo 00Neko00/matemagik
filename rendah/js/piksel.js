@@ -1111,8 +1111,12 @@
   // ---- online race (rooms: races/{code}, players: races/{code}/p/{uid}) ----
   const ON = { code: '', room: null, ps: {}, offs: [], err: '', busy: false, sent: '', pending: '' };
   const roomLink = (code) => location.origin + location.pathname + '#/piksel?room=' + code;
-  const sy = () => window.Sync, myId = () => sy() && sy().user && sy().user.uid;
-  const rref = (c) => sy().db.collection('races').doc(c);
+  // racers with an account use it; anyone else can race as a guest (anonymous login on a separate app, never touches a real account)
+  const GUEST = { on: false, db: null, uid: null };
+  const sy = () => window.Sync, myId = () => (GUEST.on ? GUEST.uid : sy() && sy().user && sy().user.uid);
+  const rref = (c) => (GUEST.on ? GUEST.db : sy().db).collection('races').doc(c);
+  const canGuest = () => !!(sy() && sy().liveApp);
+  async function asGuest() { const g = await sy().liveApp(); Object.assign(GUEST, { on: true, db: g.db, uid: g.uid }); }
   const FV = () => window.firebase.firestore.FieldValue;
   function onOff() { ON.offs.forEach((f) => { try { f(); } catch (e) { /* */ } }); ON.offs = []; }
   function pset(extra) { return rref(ON.code).collection('p').doc(myId()).set(Object.assign({ name: CFG.name, a: SAVE.sel.a, k: SAVE.sel.k, at: Date.now() }, extra || {}), { merge: true }); }
@@ -1166,7 +1170,11 @@
   }
   function vOnline() {
     const S = sy();
-    if (!S || !S.user || !S.db) return `<div class="pk-scr pk-online">${top('menu')}<h2>🌐 ${L('Lumba Dalam Talian', 'Online Race')}</h2><div class="pk-card"><p>🔑 ${L('Log masuk dahulu (akaun murid atau ibu bapa) untuk berlumba dengan kawan di peranti masing-masing.', 'Log in first (student or parent account) to race friends on their own devices.')}</p>${ON.pending ? `<p>🔗 ${L('Kod bilik dari pautan disimpan:', 'Room code from the link is saved:')} <span class="pk-codebig">${esc(ON.pending)}</span><br>${L('Selepas log masuk, buka semula pautan ini atau tekan Lumba Dalam Talian.', 'After logging in, open the link again or tap Online Race.')}</p>` : ''}</div></div>`;
+    if (!myId()) return `<div class="pk-scr pk-online">${top('menu')}<h2>🌐 ${L('Lumba Dalam Talian', 'Online Race')}</h2>
+      ${ON.err ? `<div class="pk-err">⚠️ ${esc(ON.err)}</div>` : ''}
+      <div class="pk-card center">${ON.pending ? `<p>🔗 ${L('Kamu dijemput ke bilik', 'You are invited to room')} <span class="pk-codebig">${esc(ON.pending)}</span></p>` : ''}
+        ${canGuest() ? `<button class="pk-btn big gold" data-pk="oguest" ${ON.busy ? 'disabled' : ''}>🎮 ${L('Main sebagai tetamu', 'Play as a guest')}</button><p class="pk-help">${L('Tidak perlu akaun — nama dari profil peranti ini digunakan.', 'No account needed — the name from this device\'s profile is used.')}</p>` : ''}
+        <p>🔑 ${L('Atau log masuk (akaun murid / ibu bapa) untuk guna akaun sendiri.', 'Or log in (student / parent account) to use your own account.')}</p></div></div>`;
     const r = ON.room;
     if (!r) return `<div class="pk-scr pk-online">${top('menu')}<h2>🌐 ${L('Lumba Dalam Talian', 'Online Race')}</h2>
       ${ON.err ? `<div class="pk-err">⚠️ ${esc(ON.err)}</div>` : ''}
@@ -1180,7 +1188,7 @@
       ${ON.err ? `<div class="pk-err">⚠️ ${esc(ON.err)}</div>` : ''}
       ${r.state === 'lobby' && (r.seats || []).length < 4 ? `<div class="pk-card pk-share"><b>🔗 ${L('Jemput kawan dengan pautan', 'Invite friends with a link')}</b><input class="pk-link" readonly value="${esc(link)}" onclick="this.select()">
         <div class="pk-row"><button class="pk-btn gold" data-pk="ocopy">📋 ${L('Salin pautan', 'Copy link')}</button><a class="pk-btn wa" href="https://wa.me/?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">💬 WhatsApp</a>${navigator.share ? `<button class="pk-btn" data-pk="oshare">📤 ${L('Kongsi', 'Share')}</button>` : ''}</div>
-        <small>${L('Kawan buka pautan, log masuk, dan terus masuk bilik ini.', 'Friends open the link, log in, and land straight in this room.')}</small></div>` : ''}
+        <small>${L('Kawan buka pautan dan terus masuk bilik ini — akaun tidak diperlukan (masuk sebagai tetamu).', 'Friends open the link and land straight in this room — no account needed (they join as a guest).')}</small></div>` : ''}
       <div class="pk-card"><p>${L('Kongsi kod ini. Maksimum 4 pemain.', 'Share this code. Up to 4 players.')}</p>
       <div class="pk-plist">${ids.map((id, i) => { const v = ON.ps[id] || {}; return `<div class="pk-pl" style="--c:${PCOL[i % 4]}">${v.a ? img(v.a, v.k, 0) : '⏳'}<b>${esc(v.name || '…')}${id === r.host ? ' 👑' : ''}${id === myId() ? ' (' + L('kamu', 'you') + ')' : ''}</b><span>${id === r.host ? L('Hos', 'Host') : v.ready ? '✅ ' + L('Sedia', 'Ready') : '⏳ ' + L('Belum sedia', 'Not ready')}</span>${host && id !== myId() ? `<button class="pk-x" data-pk="ok:${id}" title="${L('Keluarkan', 'Remove')}">✕</button>` : ''}</div>`; }).join('')}</div>
       ${host ? `<label class="pk-lsel">${L('Peringkat', 'Level')}: <select data-pk-change="olv">${lvls.map((l) => `<option value="${l.key}" ${l.key === r.level ? 'selected' : ''}>${esc(levelName(l))}</option>`).join('')}</select></label>
@@ -1287,6 +1295,7 @@
     if (a === 'ok') { rref(ON.code).update({ seats: FV().arrayRemove(x) }).then(() => rref(ON.code).collection('p').doc(x).delete()).catch((er) => { ON.err = er.message; show('online'); }); return; }
     if (a === 'ocopy') { const link = roomLink(ON.code); (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(() => toast('📋 ' + L('Pautan disalin!', 'Link copied!'))).catch(() => { const i = ROOT.querySelector('.pk-link'); if (i) { i.select(); try { document.execCommand('copy'); toast('📋 ' + L('Pautan disalin!', 'Link copied!')); } catch (e) { /* */ } } }); SND.notify(); return; }
     if (a === 'oshare') { navigator.share({ title: 'Geng Haiwan Piksel', text: L('Jom lumba dengan saya! Kod bilik: ', 'Race me! Room code: ') + ON.code, url: roomLink(ON.code) }).catch(() => {}); return; }
+    if (a === 'oguest') { if (ON.busy) return; ON.busy = true; ON.err = ''; show('online'); asGuest().then(() => { ON.busy = false; const c = ON.pending; ON.pending = ''; if (c) onJoin(c); else show('online'); }).catch((e) => { ON.busy = false; ON.err = e.message; show('online'); }); return; }
     if (a === 'oleave') { onLeave().then(() => show('online')); return; }
     if (a === 'olobby') { rref(ON.code).update({ state: 'lobby' }).catch(() => {}); return; }
     if (a === 'ans') { answer(+x); return; }
@@ -1332,8 +1341,10 @@
   function joinFromLink(code) {
     code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); if (code.length !== 6) return;
     ON.pending = code; if (ON.code === code) { show('online'); return; }
-    const go = () => { if (myId()) { ON.pending = ''; if (ON.code) onLeave().then(() => onJoin(code)); else onJoin(code); } else show('online'); };
-    go();
+    const go = () => { ON.pending = ''; if (ON.code) onLeave().then(() => onJoin(code)); else onJoin(code); };
+    if (myId()) go();
+    else if (canGuest()) { ON.busy = true; show('online'); asGuest().then(() => { ON.busy = false; go(); }).catch((e) => { ON.busy = false; ON.pending = code; ON.err = e.message; show('online'); }); } // invited by link: join as a guest straight away
+    else show('online');
   }
   function view(params, cfg) { const room = params && params.get && params.get('room'); setTimeout(() => { mount(cfg); if (room) joinFromLink(room); }, 0); if (room && ROOT && document.body.contains(ROOT)) return ''; return `<div class="pk-holder">🐾 ${L('Memuatkan Geng Haiwan Piksel…', 'Loading Pixel Animal Crew…')}</div>`; }
 

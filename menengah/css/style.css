@@ -1249,3 +1249,5 @@ html.lite .fx,html.lite .fx *,html.lite .fx *::before{animation:none!important}
 @keyframes pkBan{to{transform:translateY(-4px)}}
 @media (prefers-reduced-motion:reduce){.pk-banner-m>span{animation:none}}
 .pk-banner-m.kk-banner-m{background:linear-gradient(135deg,#0b3d91,#2f80ed 50%,#00c2d1);box-shadow:0 14px 30px -12px rgba(47,128,237,.7),inset 0 -6px 0 rgba(0,0,0,.18)}
+.pk-banners{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;margin:6px 0 16px}.pk-banners .pk-banner-m{margin:0}
+.pk-banner-m.shop-banner-m{background:linear-gradient(135deg,#f0a020,#ffd23f 60%,#ffe98a);color:#4a3000;box-shadow:0 14px 30px -12px rgba(240,160,32,.7),inset 0 -6px 0 rgba(0,0,0,.12)}.pk-banner-m.shop-banner-m b{text-shadow:none}

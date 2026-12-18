@@ -649,7 +649,7 @@
       <div class="pk-menubtns"><button class="pk-big c4" data-kk="map">▶ ${L('Mula Berlari', 'Start Running')}<small>${L('1000 peringkat · 8 tema Malaysia · bos setiap 10', '1000 levels · 8 Malaysian themes · a boss every 10')} · 🏆 ${topLv()}</small></button>
       <button class="pk-big c3" data-kk="online">👥 ${L('Main Bersama Dalam Talian', 'Play Together Online')}<small>${L('2–4 pemain, setiap orang di telefon sendiri — jemput dengan pautan', '2–4 players, each on their own phone — invite with a link')}</small></button>
       <button class="pk-big c6" data-kk="play:1">❓ ${L('Cara Main', 'How to Play')}<small>${L('Belajar langkah demi langkah di Peringkat 1', 'Learn step by step in Level 1')}</small></button>
-      <button class="pk-big c5" data-kk="shop">🛒 ${L('Kedai Haiwan & Skin', 'Animal & Skin Shop')}<small>${L('Syiling dikongsi dengan Geng Haiwan Piksel', 'Coins are shared with Pixel Animal Crew')}</small></button></div>
+</div>
       <p class="pk-help">⌨️ ${L('← →: lari · ↑ / Space: lompat berpusing · ↓: berguling · ↓ + lompat berulang, lepas ↓: pecut pusing!', '← →: run · ↑ / Space: spin jump · ↓: roll · hold ↓ + tap jump, release ↓: spin dash!')}<br>💍 ${L('Kumpul cincin — bila dilanggar, cincin bertabur (kutip semula!). Tiada cincin = hilang nyawa.', 'Collect rings — when hit, they scatter (grab them back!). No rings = lose a life.')}<br>🔓 ${L('Habis peringkat? Jawab soalan matematik untuk buka peringkat seterusnya.', 'Finished a level? Answer a maths question to unlock the next one.')}</p></div>`;
   }
   function vMap() { if (!MAPW) MAPW = Math.floor((topLv() - 1) / 10) + 1; return `<div class="pk-scr pk-map">${top('menu')}<h2>⚡ ${L('Peta Larian', 'Run Map')}</h2>${X().worldPage(MAPW, LEVELS, rec(), topLv(), 'kk')}</div>`; }

@@ -1050,6 +1050,7 @@
     };
   }
   // ---------------- screens ----------------
+  let SHOPONLY = false;
   let ROOT = null, SCREEN = 'menu', RAF = 0, LAST = 0, ACC = 0, SHOP = { a: 'kucing' }, LOCAL = { n: 2, lv: '1' }, RES = null, MAPF = '';
   const URLS = new Map();
   const spr = (a, k, fr = 0) => { const key = a + k + fr; if (!URLS.has(key)) URLS.set(key, animalSprite(a, k, fr).toDataURL()); return URLS.get(key); };
@@ -1076,10 +1077,8 @@
       <div class="pk-hero">${img(sel.a, sel.k, 0, 'big')}<div><b>${esc(L(skinOf(sel.a, sel.k)[1], skinOf(sel.a, sel.k)[2]))}</b><small>✨ ${esc(L(AN[sel.a].pms, AN[sel.a].pen))}</small></div></div>
       <div class="pk-menubtns">
         <button class="pk-big c1" data-pk="map">▶ ${L('Pengembaraan', 'Adventure')}<small>${L('1000 peringkat · 8 tema Malaysia · bos setiap 10', '1000 levels · 8 Malaysian themes · a boss every 10')} · 🏆 ${topLv()}</small></button>
-        <button class="pk-big c2" data-pk="kancil">⚡ ${L('Kancil Kilat', 'Kancil Kilat')} ↗<small>${L('Permainan laju gaya lain: lereng, gelung & cincin!', 'Our other game: speed, slopes, loops & rings!')}</small></button>
         <button class="pk-big c4" data-pk="online">👥 ${L('Main Bersama Dalam Talian', 'Play Together Online')}<small>${L('2–4 pemain, setiap orang di telefon sendiri — jemput dengan pautan', '2–4 players, each on their own phone — invite with a link')}</small></button>
         <button class="pk-big c6" data-pk="play:1">❓ ${L('Cara Main', 'How to Play')}<small>${L('Belajar langkah demi langkah di Peringkat 1', 'Learn step by step in Level 1')}</small></button>
-        <button class="pk-big c5" data-pk="shop">🛒 ${L('Kedai Haiwan', 'Animal Shop')}<small>${L('Buka haiwan baharu & skin dengan syiling', 'Unlock animals & skins with coins')}</small></button>
       </div>
       <p class="pk-help">⌨️ ${L('← →: gerak · ↑ / Space: lompat · X / Shift: lari & tembak · ↓: hentak (beruang)', '← →: move · ↑ / Space: jump · X / Shift: run & shoot · ↓: pound (bear)')} · 🎮 ${L('Gamepad disokong', 'Gamepads supported')}</p>
       <p class="pk-help">✨ ${L('Hantuk Kotak Kuasa untuk kuasa (🥭 besar, 🌶️ bola api, ⭐ kebal, 🪁 terbang, ❄️ ais, 🧲 magnet). Pijak musuh, elak lubang, kalahkan bos dengan pijak kepalanya 3 kali. 🔓 Habis peringkat? Jawab soalan matematik untuk buka peringkat seterusnya.', 'Bump Power Blocks for power-ups (🥭 big, 🌶️ fireballs, ⭐ star, 🪁 fly, ❄️ ice, 🧲 magnet). Stomp enemies, avoid pits, stomp the boss 3 times. 🔓 Finished a level? Answer a maths question to unlock the next one.')}</p></div>`;
@@ -1277,7 +1276,7 @@
     const [a, x, y] = b.dataset.pk.split(':');
     if (a === 'exit') { destroy(); location.hash = CFG.back || '#/'; return; }
     if (a === 'music') { SAVE.music = !SAVE.music; save(); music(SCREEN === 'game' && SAVE.music, G && G.lv.world, null, G && G.lv.kind === 'boss' ? 'pikselBoss' : 'piksel'); b.textContent = SAVE.music ? '🎵' : '🔇'; return; }
-    if (a === 'menu') { show('menu'); return; }
+    if (a === 'menu') { if (SHOPONLY) { destroy(); location.hash = CFG.back || '#/'; return; } show('menu'); return; }
     if (a === 'map') { MAPF = 0; show('map'); return; }
     if (a === 'wpage') { MAPF = clamp(+x, 1, NLV / 10); show('map'); return; }
     if (a === 'unlock') { const n = +x; unlockQuiz(ROOT, n, () => { SAVE.top = Math.max(topLv(), n); save(); }, (play) => { if (play) startSolo(String(n), false); else show(SCREEN); }); return; }
@@ -1348,7 +1347,7 @@
     else if (canGuest()) { ON.busy = true; show('online'); asGuest().then(() => { ON.busy = false; go(); }).catch((e) => { ON.busy = false; ON.pending = code; ON.err = e.message; show('online'); }); } // invited by link: join as a guest straight away
     else show('online');
   }
-  function view(params, cfg) { const room = params && params.get && params.get('room'); setTimeout(() => { mount(cfg); if (room) joinFromLink(room); }, 0); if (room && ROOT && document.body.contains(ROOT)) return ''; return `<div class="pk-holder">🐾 ${L('Memuatkan Geng Haiwan Piksel…', 'Loading Pixel Animal Crew…')}</div>`; }
+  function view(params, cfg) { const room = params && params.get && params.get('room'), shopOnly = !!(params && params.get && params.get('shop')); setTimeout(() => { SHOPONLY = shopOnly; mount(cfg); if (room) joinFromLink(room); else if (shopOnly) show('shop'); }, 0); if (room && ROOT && document.body.contains(ROOT)) return ''; return `<div class="pk-holder">🐾 ${L('Memuatkan Geng Haiwan Piksel…', 'Loading Pixel Animal Crew…')}</div>`; }
 
   function css() {
     if (document.getElementById('pkCss')) return;

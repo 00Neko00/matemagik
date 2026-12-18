@@ -8,13 +8,18 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: 'Commit the signed APK to download/MateMagik.apk on this branch (not main)'
+        type: boolean
+        default: false
   push:
     paths:
       - 'android-app/**'
       - '.github/workflows/build-apk.yml'
 
 permissions:
-  contents: read
+  contents: write   # only used by the opt-in "publish" step below
 
 jobs:
   apk:
@@ -81,3 +86,15 @@ jobs:
           name: MateMagik-apk
           path: ${{ runner.temp }}/out/
           retention-days: 30
+
+      - name: Put the signed APK in download/ (only when asked)
+        if: (github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-apk]'))
+        run: |
+          test -f "$RUNNER_TEMP/out/MateMagik.apk" || { echo "::error::The release APK is not signed, so nothing was published."; exit 1; }
+          if [ "$GITHUB_REF_NAME" = "main" ]; then echo "::error::Publish on a branch, then merge it to main."; exit 1; fi
+          cp "$RUNNER_TEMP/out/MateMagik.apk" download/MateMagik.apk
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add download/MateMagik.apk
+          git commit -m "Signed MateMagik.apk from build $GITHUB_RUN_ID"
+          git push origin "HEAD:$GITHUB_REF_NAME"

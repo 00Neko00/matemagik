@@ -1158,6 +1158,7 @@
 
   function show(s) {
     SCREEN = s; if (!ROOT) return;
+    document.documentElement.classList.toggle('pk-free', s === 'shop'); // the shop follows the phone (portrait or landscape); games stay landscape
     if (s !== 'game') { music(false); }
     const H = { menu: vMenu, map: vMap, shop: vShop, local: vLocal, online: vOnline, game: vGame, result: vResult }[s] || vMenu;
     ROOT.innerHTML = H() + '<div class="pk-toast"></div>';
@@ -1463,7 +1464,7 @@
   }
   function destroy() {
     cancelAnimationFrame(RAF); music(false); if (ON.code) onLeave(); G = null; KEYS.clear();
-    if (ROOT) { ROOT.remove(); ROOT = null; } document.documentElement.classList.remove('pk-open');
+    if (ROOT) { ROOT.remove(); ROOT = null; } document.documentElement.classList.remove('pk-open', 'pk-free');
   }
   function joinFromLink(code) {
     code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6); if (code.length !== 6) return;
@@ -1570,6 +1571,7 @@ html.pk-open,html.pk-open body{overflow:hidden;background:#1b1530}
 .pk-chip.life{border-color:#ffd23f;padding:1px 10px}
 .pk-touch button.a{background:rgba(255,93,108,.6)}
 .pk-promo{display:grid;gap:8px;margin:8px 0 12px}
+@media (orientation:landscape) and (min-width:640px){.pk-promo{grid-template-columns:1fr 1fr}.pk-promo .pk-pr.sea{grid-column:1/-1}.pk-shop .pk-sign{margin-top:2px}}
 .pk-pr{display:flex;align-items:center;gap:10px;border:0;border-radius:16px;padding:8px 12px;text-align:left;color:#2b2140;font:inherit;cursor:pointer;box-shadow:0 4px 0 rgba(0,0,0,.18)}
 .pk-pr b{display:block}.pk-pr small{display:block;opacity:.8}.pk-pr .pk-spr{width:58px;height:58px;flex:none}
 .pk-pr.sea{background:linear-gradient(135deg,#ffe3f0,#fff6c8);cursor:default;display:block;text-align:center}.pk-pr.feat{background:linear-gradient(135deg,#efe6ff,#d9f7ff)}.pk-pr.deal{background:linear-gradient(135deg,#fff1d6,#ffe0e0)}

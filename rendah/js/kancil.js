@@ -660,6 +660,7 @@
   const top = (back) => `<div class="pk-top">${back ? `<button class="pk-ib" data-kk="${back}">◀</button>` : `<button class="pk-ib" data-kk="exit" title="${L('Keluar', 'Exit')}">✕</button>`}<span class="pk-coins">🪙 <b>${SAVE.coins}</b></span><button class="pk-ib" data-kk="music">${SAVE.music ? '🎵' : '🔇'}</button></div>`;
   let MAPW = 0;
   function show(s) {
+    document.documentElement.classList.remove('pk-free');
     SCREEN = s; if (!ROOT) return; if (s !== 'game') music(false);
     ROOT.innerHTML = ({ menu: vMenu, map: vMap, online: vOnline, game: vGame, result: vResult }[s] || vMenu)() + '<div class="pk-toast"></div>';
     if (s === 'game') setupGame();

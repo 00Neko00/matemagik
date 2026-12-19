@@ -14,7 +14,7 @@
 
   const isPhone = () => Math.min(screen.width || 0, screen.height || 0) < 600 && (matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window);
   const native = () => !!(window.AndroidBridge && typeof window.AndroidBridge.setLandscape === 'function');
-  const gameOpen = () => de.classList.contains('pk-open') && !!document.querySelector('.pk-root');
+  const gameOpen = () => de.classList.contains('pk-open') && !de.classList.contains('pk-free') && !!document.querySelector('.pk-root'); // pk-free: the Animal Shop may turn either way
 
   function css() {
     if (document.getElementById('mmLandCss')) return;
@@ -135,7 +135,7 @@ html.mm-land .pk-online>.pk-card:not(.center){grid-column:auto}
   }
   function check() { if (gameOpen()) enter(); else exit(); tablet(); }
 
-  new MutationObserver(() => { if (de.classList.contains('pk-open') !== on || (on && !gameOpen())) check(); else tablet(); }).observe(de, { attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(() => { if (gameOpen() !== on) check(); else tablet(); }).observe(de, { attributes: true, attributeFilter: ['class'] });
   window.addEventListener('resize', () => { update(); tablet(); });
   window.addEventListener('orientationchange', () => setTimeout(update, 120));
   document.addEventListener('focusin', update); document.addEventListener('focusout', () => setTimeout(update, 60));

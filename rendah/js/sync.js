@@ -637,6 +637,21 @@
     async adminDel(col, id) { await this.init(); try { await this.db.collection(col).doc(id).delete(); } catch (e) { throw nice(e); } },
     async adminUpdate(col, id, x) { await this.init(); try { await this.db.collection(col).doc(id).update(x); } catch (e) { throw nice(e); } },
 
+    // Kancil Kilat / Geng Haiwan Piksel progress (pk.r = Tahun 1–6, pk.m = Menengah). Same rule as mergeSave in rendah/js/piksel.js:
+    // highest level in both games, every skin and level record kept; coins and the chosen animal come from the newer game save.
+    mergePk(x, y) {
+      if (!x || !y) return x || y;
+      const one = (a, b) => {
+        if (!a || !b) return a || b;
+        const nw = (+a.t || 0) >= (+b.t || 0) ? a : b, od = nw === a ? b : a, m = JSON.parse(JSON.stringify(nw));
+        ['top', 'ktop'].forEach((k) => { const v = Math.max(+a[k] || 0, +b[k] || 0); if (v) m[k] = v; });
+        m.own = m.own || {}; Object.entries(od.own || {}).forEach(([an, ks]) => { m.own[an] = [...new Set([...(m.own[an] || []), ...(ks || [])])]; });
+        ['lv', 'kk'].forEach((f) => { Object.entries(od[f] || {}).forEach(([k, r]) => { m[f] = m[f] || {}; const q = m[f][k]; if (!q) m[f][k] = r; else if (r && typeof r === 'object' && typeof q === 'object') { m[f][k] = { ...r, ...q, done: !!(q.done || r.done), stars: Math.max(q.stars || 0, r.stars || 0) }; if (q.best || r.best) m[f][k].best = Math.min(q.best || 1e9, r.best || 1e9); } }); });
+        ['seen', 'tried', 'trial'].forEach((f) => { if (od[f]) m[f] = { ...od[f], ...(m[f] || {}) }; });
+        return m;
+      };
+      const o = { ...x }; Object.keys(y).forEach((k) => { o[k] = one(x[k], y[k]); }); return o;
+    },
     merge(local, remote) {
       if (!remote) return local;
       if (!local) return remote;
@@ -664,6 +679,7 @@
       const tm = { ...(local.time || {}) }; // seconds used per day: keep the larger count from each device
       Object.entries(remote.time || {}).forEach(([k, v]) => { tm[k] = Math.max(tm[k] || 0, v); });
       base.time = tm;
+      const pk = this.mergePk(local.pk, remote.pk); if (pk) base.pk = pk;
       return base;
     },
   };

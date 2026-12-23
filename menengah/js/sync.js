@@ -349,6 +349,21 @@
     },
     profileLimit() { const r = (this.acct && this.acct.role) || 'student'; return r === 'parent' ? 5 : 1; },
     isIdEmail,
+    // Kancil Kilat / Geng Haiwan Piksel progress (pk.r = Tahun 1–6, pk.m = Menengah). Same rule as mergeSave in rendah/js/piksel.js:
+    // highest level in both games, every skin and level record kept; coins and the chosen animal come from the newer game save.
+    mergePk(x, y) {
+      if (!x || !y) return x || y;
+      const one = (a, b) => {
+        if (!a || !b) return a || b;
+        const nw = (+a.t || 0) >= (+b.t || 0) ? a : b, od = nw === a ? b : a, m = JSON.parse(JSON.stringify(nw));
+        ['top', 'ktop'].forEach((k) => { const v = Math.max(+a[k] || 0, +b[k] || 0); if (v) m[k] = v; });
+        m.own = m.own || {}; Object.entries(od.own || {}).forEach(([an, ks]) => { m.own[an] = [...new Set([...(m.own[an] || []), ...(ks || [])])]; });
+        ['lv', 'kk'].forEach((f) => { Object.entries(od[f] || {}).forEach(([k, r]) => { m[f] = m[f] || {}; const q = m[f][k]; if (!q) m[f][k] = r; else if (r && typeof r === 'object' && typeof q === 'object') { m[f][k] = { ...r, ...q, done: !!(q.done || r.done), stars: Math.max(q.stars || 0, r.stars || 0) }; if (q.best || r.best) m[f][k].best = Math.min(q.best || 1e9, r.best || 1e9); } }); });
+        ['seen', 'tried', 'trial'].forEach((f) => { if (od[f]) m[f] = { ...od[f], ...(m[f] || {}) }; });
+        return m;
+      };
+      const o = { ...x }; Object.keys(y).forEach((k) => { o[k] = one(x[k], y[k]); }); return o;
+    },
     merge(local, remote) {
       if (!remote) return local;
       if (!local) return remote;
@@ -369,6 +384,7 @@
       base.xp = Math.max(local.xp || 0, remote.xp || 0);
       base.qTotal = Math.max(local.qTotal || 0, remote.qTotal || 0);
       base.kbatRight = Math.max(local.kbatRight || 0, remote.kbatRight || 0);
+      const pk = this.mergePk(local.pk, remote.pk); if (pk) base.pk = pk;
       return base;
     },
   };

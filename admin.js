@@ -38,7 +38,7 @@
   ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((k) => addEventListener(k, () => { if (Date.now() - last < IDLE) last = Date.now(); }, { passive: true, capture: true }));
   async function idleCheck() { if (!Sync || !Sync.user || Date.now() - last < IDLE) return; document.querySelectorAll('.gover').forEach((d) => d.remove()); S.A = null; S.fresh = 0; S.show = false; await Sync.signOut(); last = Date.now(); viewLogin(L('Anda dilog keluar kerana tiada aktiviti selama 15 minit.', 'You were signed out after 15 minutes without activity.')); }
   setInterval(idleCheck, 15e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) idleCheck(); });
-  const gProv = () => { const p = new firebase.auth.GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return p; };
+  const gProv = () => { const p = new firebase.auth.GoogleAuthProvider(); p.addScope('email'); p.setCustomParameters({ prompt: 'select_account' }); return p; };
   function askPw(err) {
     return new Promise((res) => { const d = document.createElement('div'); d.className = 'gover modal'; d.innerHTML = `<form class="gover-c" autocomplete="off"><p><b>🔐 ${L('Sahkan ini anda', 'Confirm it is you')}</b></p><p class="fine">${L('Masukkan kata laluan admin. Tidak ditanya lagi selama 10 minit.', 'Enter the admin password. Not asked again for 10 minutes.')}</p><input name="pw" type="password" required autocomplete="current-password" aria-label="${L('Kata laluan', 'Password')}"><p class="err">${esc(err || '')}</p><div class="actions-row center"><button class="btn primary">${L('Teruskan', 'Continue')}</button><button type="button" class="btn" data-n>${L('Batal', 'Cancel')}</button></div></form>`; document.body.appendChild(d); const f = d.querySelector('form'); f.pw.focus(); f.onsubmit = (e) => { e.preventDefault(); e.stopPropagation(); const v = f.pw.value; d.remove(); res(v); }; d.querySelector('[data-n]').onclick = () => { d.remove(); res(null); }; });
   }
@@ -77,7 +77,7 @@
   const render = (inner) => { const y = window.scrollY; $('#app').innerHTML = shell(inner); window.scrollTo(0, y); };
 
   function viewLogin(err) {
-    err = err || S.msg; if (S.msg) setTimeout(() => { S.msg = ''; }, 5000); // kept while the sign-out redraws the page
+    err = err || S.msg; if (S.msg) setTimeout(() => { S.msg = ''; }, 8000); // kept while the sign-out redraws the page
     if (GOOGLE) return render(`<div class="adm-card adm-login"><div class="adm-lhero">🛠️</div><h2>${L('Log masuk Admin', 'Admin sign-in')}</h2><p class="fine">${L('Halaman ini untuk admin MateMagik sahaja. Gunakan akaun Google admin.', 'This page is for the MateMagik admin only. Use the admin Google account.')}</p><button class="btn primary" data-act="google">🔐 ${L('Log masuk dengan Google', 'Sign in with Google')}</button><div class="err" id="admErr">${esc(err || '')}</div></div>`);
     render(`<form class="adm-card adm-login" id="admLogin"><div class="adm-lhero">🛠️</div><h2>${L('Log masuk Admin', 'Admin sign-in')}</h2><p class="fine">${L('Halaman ini untuk admin MateMagik sahaja.', 'This page is for the MateMagik admin only.')}</p>
       <label>${L('E-mel atau ID admin', 'E-mail or admin ID')}<input name="email" type="text" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="${L('cth: admin', 'e.g. admin')}"></label>
@@ -92,6 +92,13 @@
   const plain = (x) => String(x || '').toLowerCase().replace(/@googlemail\.com$/, '@gmail.com').replace(/^[^@]+(?=@gmail\.com$)/, (y) => y.split('+')[0].replace(/\./g, ''));
   const likeAdmin = (em) => !!em && Sync.adminEmails().some((x) => plain(x) === plain(em));
   const hid = (em) => { const [n, dom] = String(em || '').split('@'); return `${n.slice(0, 3)}•••${n.length > 6 ? n.slice(-2) : ''}@${dom || ''}`; };
+  /** A Google sign-in that Firebase saved without an e-mail (and with no MateMagik data) can never be the admin: remove it so the next try starts clean. */
+  async function dropBlank() {
+    const u = Sync.user; if (!u || u.email || !(u.providerData || []).length || u.providerData.some((x) => x.providerId !== 'google.com')) return false;
+    try { if ((await Sync.db.collection('users').doc(u.uid).get({ source: 'server' })).exists) return false; } catch (e) { return false; }
+    S.msg = L('Google tidak menghantar e-mel kepada Firebase. Tukar tetapan “User account linking” dahulu, kemudian cuba lagi. Kata laluan masih boleh digunakan. (G2)', 'Google did not pass the e-mail to Firebase. Change the “User account linking” setting first, then try again. The password still works. (G2)');
+    try { await u.delete(); } catch (e) { await Sync.signOut().catch(() => {}); } Sync.user = null; return true;
+  }
   // which account is signed in (partly hidden), and a way to choose another one
   const notAdmin = () => {
     const u = Sync.user || {}, em = String(u.email || ((u.providerData || [])[0] || {}).email || '');
@@ -318,6 +325,7 @@
     if (a === 'theme') { try { localStorage.setItem('mm_adm_dark', dark() ? '0' : '1'); } catch (x) { /* */ } view(); return; }
     if (a === 'show') { S.show = !S.show; view(); return; }
     if (a === 'google') { try { const r = await Sync.auth.signInWithPopup(gProv()); Sync.user = r.user;
+      if (await dropBlank()) return viewLogin();
       if (!Sync.isAdmin() && !likeAdmin(r.user.email) && r.additionalUserInfo && r.additionalUserInfo.isNewUser) { S.msg = L('Akaun Google itu bukan admin: ', 'That Google account is not the admin: ') + hid(r.user.email); await r.user.delete().catch(() => {}); return viewLogin(); } // do not keep an empty account
       S.prov = 'google.com'; S.A = null; S.fresh = last = Date.now(); view(); } catch (err) { viewLogin(/popup-closed|cancelled/.test(err.code || '') ? '' : `${L('Log masuk Google gagal. Cuba lagi.', 'Google sign-in failed. Try again.')} (${String(err.code || '').replace('auth/', '')})`); } return; }
     if (a === 'export') {
@@ -353,7 +361,7 @@
     window.Sync.onAuth = async () => { await who(); S.A = null; view(); };
     render(`<div class="adm-skel"><i></i><i></i><i></i><i></i><i></i><i></i></div><p class="fine center">${L('Memuatkan data…', 'Loading data…')}</p>`);
     try { await Sync.init(); } catch (e) { return render(`<div class="notice">⚠️ ${esc(e.message)}</div>`); }
-    await who(); route();
+    await who(); await dropBlank(); route();
   };
   document.head.appendChild(s);
 })();

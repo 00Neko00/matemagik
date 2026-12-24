@@ -7,14 +7,27 @@ service cloud.firestore {
     function me() { return request.auth.uid; }
     function isAdmin() { return signedIn() && request.auth.token.email in ['amirul12mukminin@gmail.com']; }
     function userOf(uid) { return get(/databases/$(db)/documents/users/$(uid)).data; }
+    // pilot places count as Premium until the pilot's own end date (no date = no end)
+    function pilotOn() {
+      return !exists(/databases/$(db)/documents/meta/pilot)
+        || get(/databases/$(db)/documents/meta/pilot).data.get('until', null) == null
+        || get(/databases/$(db)/documents/meta/pilot).data.until > request.time.toMillis();
+    }
+    // game coins and XP: a sensible range only (the app itself stops at 99,999 coins)
+    function numOk(v, max) { return v == null || (v is number && v >= 0 && v <= max); }
+    function purseOk(g) { return g == null || (g is map && numOk(g.get('coins', null), 999999)); }
+    function progressOk(p) {
+      return p == null || (p is map && numOk(p.get('xp', null), 2000000)
+        && (p.get('pk', null) == null || (p.pk is map && purseOk(p.pk.get('r', null)) && purseOk(p.pk.get('m', null)))));
+    }
     function premiumOf(u) {
-      return u.get('pilot', false) == true
+      return (u.get('pilot', false) == true && pilotOn())
         || u.get('tempUntil', 0) > request.time.toMillis()
         || (u.get('plan', 'free') == 'premium' && (u.get('planUntil', null) == null || u.get('planUntil', 0) > request.time.toMillis()));
     }
     // which app(s) a class / family Premium covers must match the owner's own plan ('rendah' | 'menengah' | 'both')
     function appsOk(u, a) {
-      return a in ['rendah', 'menengah', 'both'] && (u.get('pilot', false) == true
+      return a in ['rendah', 'menengah', 'both'] && ((u.get('pilot', false) == true && pilotOn())
         || (u.get('plan', 'free') == 'premium' && (a == u.get('planApps', 'both') || u.get('planApps', 'both') == 'both'))
         || (u.get('tempUntil', 0) > request.time.toMillis() && (a == u.get('tempApps', 'both') || u.get('tempApps', 'both') == 'both'))
         || (a == 'both' && u.get('plan', 'free') == 'premium' && u.get('tempUntil', 0) > request.time.toMillis()
@@ -188,10 +201,11 @@ service cloud.firestore {
         && request.resource.data.get('planApps', null) == resource.data.get('planApps', null)
         && ((request.resource.data.get('tempUntil', null) == resource.data.get('tempUntil', null)
              && request.resource.data.get('tempApps', null) == resource.data.get('tempApps', null))
-            // 7-day temporary Premium, once, only together with a new payment receipt
+            // temporary Premium (2 days), once per account, only together with a new payment receipt
             || (resource.data.get('tempUntil', null) == null
                 && request.resource.data.tempUntil is int
-                && request.resource.data.tempUntil <= request.time.toMillis() + 8 * 86400000
+                && request.resource.data.tempUntil <= request.time.toMillis() + 3 * 86400000
+                && !exists(/databases/$(db)/documents/tempUsed/$(uid)) && existsAfter(/databases/$(db)/documents/tempUsed/$(uid))
                 && getAfter(/databases/$(db)/documents/upgrades/$(uid)).data.get('status', '') == 'menunggu'
                 && getAfter(/databases/$(db)/documents/upgrades/$(uid)).data.get('receipt', '') is string
                 && getAfter(/databases/$(db)/documents/upgrades/$(uid)).data.get('receipt', '').size() > 2000
@@ -200,12 +214,13 @@ service cloud.firestore {
 
       // MateMagik Menengah (Form 1–5) saves its own student profiles here
       match /menengah/{pid} {
-        allow read, write: if signedIn() && me() == uid;
+        allow read, delete: if signedIn() && me() == uid;
+        allow create, update: if signedIn() && me() == uid && progressOk(request.resource.data.get('profile', null));
       }
 
       match /profiles/{pid} {
         allow read: if signedIn() && (me() == uid || isAdmin() || isCoParent(uid));
-        allow create, update: if signedIn() && me() == uid
+        allow create, update: if signedIn() && me() == uid && progressOk(request.resource.data.get('profile', null))
           && (!exists(/databases/$(db)/documents/users/$(uid))
               || pid in getAfter(/databases/$(db)/documents/users/$(uid)).data.profiles);
         allow delete: if signedIn() && (me() == uid || isAdmin());
@@ -335,6 +350,11 @@ service cloud.firestore {
         && request.resource.data.get('receipt', '').size() < 950000);
       allow read, delete: if signedIn() && (me() == uid || isAdmin());
       allow list: if isAdmin();
+    }
+    // marks that an account has had its temporary Premium
+    match /tempUsed/{uid} {
+      allow create: if signedIn() && me() == uid && request.resource.data.keys().hasOnly(['at']) && request.resource.data.at is int;
+      allow read, delete: if isAdmin();
     }
     // record of admin actions: the admin can add and read, nobody can change or remove it
     match /adminLog/{id} {

@@ -276,12 +276,12 @@
   }
   /** The parent or teacher types the child's new password (or keeps the random suggestion). Resolves to the password or null. */
   function askKidPassword(name) {
-    const rnd = () => 'magik' + Math.floor(1000 + Math.random() * 9000);
+    const rnd = () => Sync.pwSuggest();
     return new Promise((res) => {
       const d = document.createElement('div'); d.className = 'gover modal';
       d.innerHTML = `<form class="gover-c" autocomplete="off"><p style="font-weight:800;font-size:17px">✏️ ${L('Tukar kata laluan', 'Change password')}${name ? ' — ' + esc(name) : ''}</p>
-        <label>${L('Kata laluan baharu', 'New password')}<input type="text" name="pw" required minlength="6" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" value="${rnd()}"></label>
-        <p class="fine">${L('Taip kata laluan yang mudah diingati anak (6–30 aksara, tanpa jarak), atau tekan 🎲 untuk cadangan rawak. Kata laluan lama tidak akan berfungsi lagi.', 'Type a password your child will remember (6–30 characters, no spaces), or tap 🎲 for a random one. The old password will stop working.')}</p>
+        <label>${L('Kata laluan baharu', 'New password')}<input type="text" name="pw" required minlength="8" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" value="${rnd()}"></label>
+        <p class="fine">${L('Taip kata laluan yang mudah diingati anak (8–30 aksara, tanpa jarak, bukan nombor sahaja), atau tekan 🎲 untuk cadangan rawak. Kata laluan lama tidak akan berfungsi lagi.', 'Type a password your child will remember (8–30 characters, no spaces, not only numbers), or tap 🎲 for a random one. The old password will stop working.')}</p>
         <p class="fine pwerr" style="color:#c0392b;font-weight:700" hidden></p>
         <div class="actions-row center"><button type="button" class="btn" data-r>🎲 ${L('Rawak', 'Random')}</button><button class="btn primary">${L('Tetapkan', 'Set it')}</button><button type="button" class="btn ghost" data-n>${L('Batal', 'Cancel')}</button></div></form>`;
       document.body.appendChild(d);
@@ -290,7 +290,7 @@
       f.pw.oninput = () => { er.hidden = true; };
       f.onsubmit = (e) => {
         e.preventDefault(); e.stopPropagation(); const v = f.pw.value.trim();
-        const bad = v.length < 6 ? L('Sekurang-kurangnya 6 aksara.', 'At least 6 characters.') : v.length > 30 ? L('Paling banyak 30 aksara.', 'At most 30 characters.') : /\s/.test(v) ? L('Jangan guna jarak (space).', 'No spaces, please.') : '';
+        const bad = v.length > 30 ? L('Paling banyak 30 aksara.', 'At most 30 characters.') : /\s/.test(v) ? L('Jangan guna jarak (space).', 'No spaces, please.') : Sync.pwCheck(v, name);
         if (bad) { er.textContent = '⚠️ ' + bad; er.hidden = false; f.pw.focus(); return; }
         d.remove(); res(v);
       };
@@ -635,8 +635,8 @@
           ${(S.signRole || 'parent') === 'parent' ? `<div class="whopick"><span>${L('Saya:', 'I am:')}</span>${[['ayah', '👨', L('Ayah', 'Dad')], ['ibu', '👩', L('Ibu', 'Mum')]].map(([k, i, l]) => `<label><input type="radio" name="ptype" value="${k}"><span>${i} ${l}</span></label>`).join('')}</div>` : ''}`}
           <div class="formsec">${S.upgrade ? '1' : '2'} · ${L('Akaun', 'Account')}</div>
           <label>${L('E-mel', 'Email')}<input type="email" name="email" required autocomplete="email" placeholder="nama@gmail.com"></label>
-          <label>${L('Kata laluan (sekurang-kurangnya 6 aksara)', 'Password (at least 6 characters)')}<input type="password" name="pw" required minlength="6" autocomplete="new-password"></label>
-          <label>${L('Ulang kata laluan', 'Repeat password')}<input type="password" name="pw2" required minlength="6" autocomplete="new-password"></label>
+          <label>${L('Kata laluan (sekurang-kurangnya 8 aksara, bukan nombor sahaja)', 'Password (at least 8 characters, not only numbers)')}<input type="password" name="pw" required minlength="8" autocomplete="new-password"></label>
+          <label>${L('Ulang kata laluan', 'Repeat password')}<input type="password" name="pw2" required minlength="8" autocomplete="new-password"></label>
           ${S.upgrade ? '' : (() => { const r = S.signRole || 'parent'; return r === 'teacher' ? `<div class="formsec">3 · ${L('Maklumat guru', 'Teacher details')}</div>
           <label>${L('Nama cikgu', 'Teacher\'s name')}<input name="name" required maxlength="40" placeholder="${L('cth: Cikgu Amirul', 'e.g. Mr Amirul')}"></label>
           <label>${L('Sekolah (pilihan)', 'School (optional)')}<input name="school" maxlength="60"></label>
@@ -753,7 +753,7 @@
       <div class="tahun-detect" id="tahunDetect"></div>
       <label>${L('Tahun', 'Year')}<select name="tahun"><option value="auto">${L('Automatik (ikut umur)', 'Automatic (by age)')}</option>${[1, 2, 3, 4, 5, 6].map((t) => `<option value="${t}">${T(t)}</option>`).join('')}</select></label>
       <label>🆔 ${L('ID log masuk (huruf kecil/nombor)', 'Login ID (small letters/numbers)')}<input name="lid" required minlength="4" maxlength="20" autocapitalize="none" spellcheck="false" placeholder="aiman.t3" data-idcheck><small class="idhint"></small></label>
-      <label>🔑 ${L('Kata laluan (min 6)', 'Password (min 6)')}<input name="pw" type="text" required minlength="6" maxlength="40" autocomplete="off" value="${esc(S.kidPw || (S.kidPw = 'magik' + Math.floor(1000 + Math.random() * 9000)))}"></label>
+      <label>🔑 ${L('Kata laluan (min 8)', 'Password (min 8)')}<input name="pw" type="text" required minlength="8" maxlength="40" autocomplete="off" value="${esc(S.kidPw || (S.kidPw = Sync.pwSuggest()))}"></label>
       <button class="btn primary" type="submit">🆔 ${L('Buat ID anak', 'Create child ID')}</button><div id="idKidErr" class="err"></div></form>`;
   }
   function helpCards() {
@@ -779,7 +779,7 @@
     return `<form class="credcard" id="convForm" autocomplete="off"><h3>🆔 ${L('Buat ID untuk', 'Make an ID for')} ${esc(k.name)}</h3>
       <p class="fine">${L('Semua kemajuan, pelekat dan bintang dipindahkan ke akaun ID anak ini. Selepas ini anak log masuk di telefonnya sendiri; anda masih nampak kemajuannya di papan keluarga.', 'All progress, stickers and stars move to this child\'s ID account. Your child then logs in on their own phone; you still see their progress on the family board.')}</p>
       <label>🆔 ${L('ID log masuk', 'Login ID')}<input name="lid" required minlength="4" maxlength="20" autocapitalize="none" spellcheck="false" placeholder="${esc(String(k.name || '').toLowerCase().split(/\s+/)[0].replace(/[^a-z0-9]/g, '').slice(0, 12) || 'anak')}.t${k.tahun || 1}" data-idcheck><small class="idhint"></small></label>
-      <label>🔑 ${L('Kata laluan (min 6)', 'Password (min 6)')}<input name="pw" type="text" required minlength="6" maxlength="40" autocomplete="off" value="${esc(S.kidPw || (S.kidPw = 'magik' + Math.floor(1000 + Math.random() * 9000)))}"></label>
+      <label>🔑 ${L('Kata laluan (min 8)', 'Password (min 8)')}<input name="pw" type="text" required minlength="8" maxlength="40" autocomplete="off" value="${esc(S.kidPw || (S.kidPw = Sync.pwSuggest()))}"></label>
       <input type="hidden" name="kid" value="${esc(id)}" data-norestore>
       <div class="actions-row center"><button class="btn primary" type="submit">🆔 ${L('Buat ID & pindah kemajuan', 'Make ID & move progress')}</button><button class="btn ghost" type="button" data-act="convclose">${L('Batal', 'Cancel')}</button></div>
       <div id="convErr" class="err"></div></form>`;
@@ -1098,7 +1098,7 @@
         <label class="rcpt-drop"><input type="file" name="file" accept="image/*" required><span id="rcptPrev">📷 ${L('Tekan untuk pilih gambar / tangkap layar resit', 'Tap to choose a photo / screenshot of the receipt')}</span></label>
         <label>${L('No. rujukan (pilihan)', 'Reference no. (optional)')}<input name="ref" maxlength="60"></label>
         <button class="btn primary big" type="submit">📨 ${L('Hantar resit', 'Send receipt')}</button>
-        <p class="fine">⚡ ${L('Premium sementara <b>7 hari</b> bermula serta-merta (sekali sahaja). AI menyemak resit, kemudian admin mengesahkan pelan penuh.', '<b>7-day</b> temporary Premium starts straight away (once only). AI checks the receipt, then the admin confirms the full plan.')}</p>
+        <p class="fine">⚡ ${L('Premium sementara <b>2 hari</b> bermula serta-merta (sekali sahaja). AI menyemak resit, kemudian admin mengesahkan pelan penuh.', '<b>2-day</b> temporary Premium starts straight away (once only). AI checks the receipt, then the admin confirms the full plan.')}</p>
         <div id="rcptErr" class="err"></div></form></div>`;
   }
   function compressImage(file) {
@@ -1225,7 +1225,7 @@
         <form id="clsIdForm" autocomplete="off" class="idgrid">
           <label>${L('Nama murid', 'Student name')}<input name="name" required maxlength="40"></label>
           <label>🆔 ID<input name="lid" required minlength="4" maxlength="20" autocapitalize="none" spellcheck="false" placeholder="${esc(((c.code || 'kelas') + '').toLowerCase().slice(0, 4))}.aiman" data-idcheck><small class="idhint"></small></label>
-          <label>🔑 ${L('Kata laluan', 'Password')}<input name="pw" type="text" required minlength="6" maxlength="40" autocomplete="off" value="${esc(S.kidPw || (S.kidPw = 'magik' + Math.floor(1000 + Math.random() * 9000)))}"></label>
+          <label>🔑 ${L('Kata laluan', 'Password')}<input name="pw" type="text" required minlength="8" maxlength="40" autocomplete="off" value="${esc(S.kidPw || (S.kidPw = Sync.pwSuggest()))}"></label>
           <button class="btn primary" type="submit" ${n >= 30 ? 'disabled' : ''}>🆔 ${L('Buat & masuk kelas', 'Create & add to class')}</button></form>
         <div id="clsIdErr" class="err"></div></div>
       <div class="card"><h3>➕ ${L('Tambah murid melalui e-mel', 'Add a student by email')}</h3>
@@ -1805,7 +1805,7 @@
       <div class="credrow"><span>ID</span><b class="noidb">📱 ${L('Tiada — profil di peranti ini sahaja', 'None — this device only')}</b></div>
       <p class="fine">${L(`Beri ${esc(p.name)} ID sendiri supaya boleh log masuk di telefon/tablet sendiri. Semua bintang, pelekat dan markah dipindahkan.`, `Give ${esc(p.name)} their own ID to log in on their own phone/tablet. All stars, stickers and scores move over.`)}</p>
       <label>🆔 ${L('ID baharu', 'New ID')}<input name="lid" required minlength="4" maxlength="20" autocapitalize="none" spellcheck="false" placeholder="${esc(String(p.name || '').toLowerCase().split(/\s+/)[0].replace(/[^a-z0-9]/g, '').slice(0, 12) || 'anak')}.t${p.tahun || 1}" data-idcheck><small class="idhint"></small></label>
-      <label>🔑 ${L('Kata laluan (min 6)', 'Password (min 6)')}<input name="pw" type="text" required minlength="6" maxlength="40" autocomplete="off" value="${esc(S.kidPw || (S.kidPw = 'magik' + Math.floor(1000 + Math.random() * 9000)))}"></label>
+      <label>🔑 ${L('Kata laluan (min 8)', 'Password (min 8)')}<input name="pw" type="text" required minlength="8" maxlength="40" autocomplete="off" value="${esc(S.kidPw || (S.kidPw = Sync.pwSuggest()))}"></label>
       <input type="hidden" name="kid" value="${esc(p.id)}" data-norestore>
       <button class="btn primary" type="submit">🆔 ${L('Buat ID & pindah kemajuan', 'Make ID & move progress')}</button><div id="convErr" class="err"></div></form>`;
   }
@@ -2183,7 +2183,7 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
         btn.textContent = L('Menghantar…', 'Sending…');
         await Sync.submitReceipt({ pkg: opt.id, apps: opt.apps, months: opt.months, amount: opt.amount, ref: (d.ref || '').trim(), receipt: img, ai });
         cachePlan(); S.myUpg = await Sync.myUpgrade(); confetti();
-        toast(L('✅ Resit dihantar! Premium sementara diaktifkan.', '✅ Receipt sent! Temporary Premium is on.')); render();
+        toast(Sync.plan && Sync.plan.premium ? L('✅ Resit dihantar! Premium sementara diaktifkan.', '✅ Receipt sent! Temporary Premium is on.') : L('✅ Resit dihantar! Premium bermula selepas admin mengesahkan.', '✅ Receipt sent! Premium starts once the admin confirms.')); render();
       } catch (e2) { er.textContent = e2.message; btn.disabled = false; btn.textContent = '📨 ' + L('Hantar resit', 'Send receipt'); }
       return;
     }

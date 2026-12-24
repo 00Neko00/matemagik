@@ -33,7 +33,7 @@
     return new Promise((res) => { const d = document.createElement('div'); d.className = 'gover modal'; d.innerHTML = `<div class="gover-c"><p>${msg}</p><div class="actions-row center"><button class="btn primary" data-y>${yes || L('Ya', 'Yes')}</button><button class="btn" data-n>${L('Batal', 'Cancel')}</button></div></div>`; document.body.appendChild(d); d.querySelector('[data-y]').onclick = () => { d.remove(); res(true); }; d.querySelector('[data-n]').onclick = () => { d.remove(); res(false); }; });
   }
   // ---------- protection: re-check before sensitive actions, sign-out when idle, record of actions ----------
-  const GOOGLE = !!CFG.adminGoogle, IDLE = 15 * 60e3, FRESH = 10 * 60e3;
+  const GOOGLE = CFG.adminGoogle === true, PICK = CFG.adminGoogle === 'pilih', IDLE = 15 * 60e3, FRESH = 10 * 60e3;
   let last = Date.now();
   ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach((k) => addEventListener(k, () => { if (Date.now() - last < IDLE) last = Date.now(); }, { passive: true, capture: true }));
   async function idleCheck() { if (!Sync || !Sync.user || Date.now() - last < IDLE) return; document.querySelectorAll('.gover').forEach((d) => d.remove()); S.A = null; S.fresh = 0; S.show = false; await Sync.signOut(); last = Date.now(); viewLogin(L('Anda dilog keluar kerana tiada aktiviti selama 15 minit.', 'You were signed out after 15 minutes without activity.')); }
@@ -45,7 +45,7 @@
   /** True when the admin has proved who they are in the last 10 minutes (asks if not). */
   async function sure() {
     if (Date.now() - (S.fresh || 0) < FRESH) return true;
-    if (GOOGLE) { try { await Sync.user.reauthenticateWithPopup(gProv()); S.fresh = Date.now(); return true; } catch (e) { toast('⚠️ ' + L('Pengesahan Google tidak selesai.', 'Google check was not completed.')); return false; } }
+    if (S.prov === 'google.com') { try { await Sync.user.reauthenticateWithPopup(gProv()); S.fresh = Date.now(); return true; } catch (e) { toast('⚠️ ' + L('Pengesahan Google tidak selesai.', 'Google check was not completed.')); return false; } }
     for (let i = 0, err = ''; i < 3; i++) {
       const pw = await askPw(err); if (pw == null) return false;
       try { await Sync.user.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(Sync.user.email, pw)); S.fresh = Date.now(); return true; } catch (e) { err = /network/.test(e.code || '') ? L('Tiada sambungan internet.', 'No internet connection.') : /too-many/.test(e.code || '') ? L('Terlalu banyak cubaan. Cuba lagi sebentar.', 'Too many tries. Try again shortly.') : L('Kata laluan salah.', 'Wrong password.'); }
@@ -82,6 +82,7 @@
       <label>${L('E-mel atau ID admin', 'E-mail or admin ID')}<input name="email" type="text" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="${L('cth: admin', 'e.g. admin')}"></label>
       <label>${L('Kata laluan', 'Password')}<span class="pwwrap"><input name="pw" type="password" required autocomplete="current-password"><button type="button" class="pweye" data-act="pweye" aria-label="${L('Tunjuk kata laluan', 'Show password')}">👁</button></span></label>
       <button class="btn primary" type="submit">🔐 ${L('Log masuk', 'Log in')}</button>
+      ${PICK ? `<button class="btn" type="button" data-act="google">${L('Log masuk dengan Google', 'Sign in with Google')}</button>` : ''}
       <p class="fine"><a href="#" data-act="forgot">🔑 ${L('Lupa kata laluan?', 'Forgot password?')}</a></p><div class="err" id="admErr">${esc(err || '')}</div></form>`);
   }
   // admin ID → e-mail: "admin" (or any ID set in config adminIds) logs in to the first admin e-mail
@@ -96,11 +97,15 @@
       let users;
       try { users = await Sync.adminUsers(); } catch (e1) { await new Promise((r) => setTimeout(r, 1500)); try { await Sync.user.getIdToken(true); } catch (e) { /* */ } try { users = await Sync.adminUsers(); } catch (e2) { throw new Error(`${e2.message} (${L('senarai pengguna', 'user list')} · ${esc((Sync.user && Sync.user.email) || '?')})`); } }
       const [reqs, fb, pilot, cls] = await Promise.all([Sync.adminList('upgrades').catch(() => []), Sync.adminList('feedback').catch(() => []), Sync.pilotInfo(), Sync.adminClasses()]);
+      const fams = await Sync.db.collection('families').where('premium', '==', true).get().then((q) => q.docs.map((d) => ({ id: d.id, ...d.data() }))).catch(() => []);
       const inCls = {}; cls.forEach((c) => (c.students || []).forEach((id) => { inCls[id] = { premium: c.premium !== false, apps: c.papps || 'both', teacher: c.teacherName }; }));
       const orphans = await Sync.adminOrphans(users.map((u) => u.id)).catch(() => []);
       if (!S.noted) { S.noted = true; await note('masuk', '', /Android|iPhone|iPad|Windows|Mac|Linux/.exec(navigator.userAgent) || ''); }
       const log = await Sync.db.collection('adminLog').orderBy('at', 'desc').limit(12).get().then((q) => q.docs.map((d) => d.data())).catch(() => null);
-      S.A = { users, reqs, fb, pilot, inCls, orphans, log };
+      // classes / families still marked Premium although the owner's own plan has ended
+      const own = (u) => (Sync.adminEmails().includes(String(u.email || '').toLowerCase())) || (u.pilot && !(pilot && pilot.until && pilot.until < Date.now())) || (u.plan === 'premium' && (!u.planUntil || u.planUntil > Date.now())) || u.tempUntil > Date.now();
+      const stale = [...cls.filter((c) => c.premium).map((c) => ['classes', c]), ...fams.map((f) => ['families', f])].map(([col, x]) => ({ col, id: x.id, n: (x.students || []).length, u: users.find((u) => u.id === x.id) })).filter((x) => x.u && !own(x.u));
+      S.A = { users, reqs, fb, pilot, inCls, orphans, log, stale };
     } catch (e) { S.A = { err: e.message }; }
     S.loading = false; view();
   }
@@ -146,7 +151,7 @@
     const appN = (a) => U.filter((u) => appsOf(u).includes(a)).length, P = A.pilot || { count: 0, max: 0 };
     const trend = week - prevWeek, kpi = (i, v, l, sub, cls, href) => `<a class="adm-kpi ${cls || ''}" ${href ? `href="${href}"` : ''}><span class="adm-ki">${i}</span><b>${v}</b><small>${l}</small>${sub ? `<em>${sub}</em>` : ''}</a>`;
     const openFb = A.fb.filter((f) => f.status !== 'selesai');
-    return `<section class="adm-kpis">
+    return `${(A.stale || []).length ? `<div class="adm-card"><div class="notice">⏰ ${L(`${A.stale.length} kelas atau keluarga masih ditanda Premium walaupun pelan pemiliknya sudah tamat (${A.stale.reduce((a, x) => a + x.n, 0)} murid).`, `${A.stale.length} classes or families are still marked Premium although the owner's plan has ended (${A.stale.reduce((a, x) => a + x.n, 0)} pupils).`)}<br><small>${A.stale.slice(0, 5).map((x) => esc(x.u.name || '-')).join(', ')}</small></div><button class="btn primary" data-act="stale">${L('Tukar kepada Percuma', 'Change to Free')}</button></div>` : ''}<section class="adm-kpis">
         ${kpi('👥', U.length, L('Jumlah pengguna', 'Total users'), `${trend >= 0 ? '▲' : '▼'} ${week} ${L('minggu ini', 'this week')}`, trend >= 0 ? 'up' : 'down', '#/admin?t=users')}
         ${kpi('⭐', prem, L('Akaun Premium', 'Premium accounts'), U.length ? Math.round((prem / U.length) * 100) + '%' : '', 'gold')}
         ${kpi('🧾', pend.length, L('Resit menunggu', 'Receipts waiting'), pend.length ? L('perlu disemak', 'need a check') : L('semua selesai ✅', 'all done ✅'), pend.length ? 'warn' : '', '#/admin?t=reqs')}
@@ -267,7 +272,7 @@
   });
   document.addEventListener('submit', async (e) => {
     e.preventDefault(); const f = e.target, d = Object.fromEntries(new FormData(f));
-    if (f.id === 'admLogin') { try { await Sync.signIn(adminLogin(d.email), d.pw); S.A = null; S.fresh = last = Date.now(); view(); } catch (err) { viewLogin(err.message); } return; }
+    if (f.id === 'admLogin') { try { await Sync.signIn(adminLogin(d.email), d.pw); S.prov = 'password'; S.A = null; S.fresh = last = Date.now(); view(); } catch (err) { viewLogin(err.message); } return; }
     if (f.classList.contains('orphfix')) {
       const o = S.A.orphans.find((x) => x.id === f.dataset.uid); if (!o || !(await sure())) return;
       try { await Sync.adminRepair(o, { email: d.email, role: d.role, pilot: !!d.pilot }); await note('lengkap', o.id); toast('✅ ' + L('Akaun dilengkapkan', 'Account finished') + (d.pilot ? ' · 🎉 ' + L('Perintis', 'Pilot') : '')); load(); } catch (err) { toast('⚠️ ' + esc(err.message)); }
@@ -292,13 +297,14 @@
       try { await Sync.resetPassword(em); er.innerHTML = '<span style="color:#18a46b">📧 ' + L('Pautan set semula dihantar ke ', 'A reset link was sent to ') + esc(em) + L('. Semak juga folder Spam.', '. Check the Spam folder too.') + '</span>'; } catch (err) { er.textContent = err.message; }
       return;
     }
+    if (a === 'stale') { if (!(await sure())) return; b.disabled = true; let n = 0; for (const x of A.stale || []) await Sync.db.collection(x.col).doc(x.id).update({ premium: false }).then(() => { n++; return note('pelan', x.id, x.col === 'classes' ? 'kelas: percuma' : 'keluarga: percuma'); }).catch(() => {}); toast(`✅ ${n}`); load(); return; }
     if (a === 'role') { S.role = b.dataset.r; view(); return; }
     if (a === 'premf') { S.prem = b.dataset.p; view(); return; }
     if (a === 'reqf') { S.reqf = b.dataset.f; view(); return; }
     if (a === 'fbf') { S.fbf = b.dataset.f; view(); return; }
     if (a === 'theme') { try { localStorage.setItem('mm_adm_dark', dark() ? '0' : '1'); } catch (x) { /* */ } view(); return; }
     if (a === 'show') { S.show = !S.show; view(); return; }
-    if (a === 'google') { try { const r = await Sync.auth.signInWithPopup(gProv()); Sync.user = r.user; S.prov = 'google.com'; S.A = null; S.fresh = last = Date.now(); view(); } catch (err) { viewLogin(/popup-closed|cancelled/.test(err.code || '') ? '' : L('Log masuk Google gagal. Cuba lagi.', 'Google sign-in failed. Try again.')); } return; }
+    if (a === 'google') { try { const r = await Sync.auth.signInWithPopup(gProv()); Sync.user = r.user; S.prov = 'google.com'; S.A = null; S.fresh = last = Date.now(); view(); } catch (err) { viewLogin(/popup-closed|cancelled/.test(err.code || '') ? '' : `${L('Log masuk Google gagal. Cuba lagi.', 'Google sign-in failed. Try again.')} (${String(err.code || '').replace('auth/', '')})`); } return; }
     if (a === 'export') {
       if (!(await sure())) return; note('eksport', '', `${A.users.length}`);
       const q = (v) => '"' + String(v == null ? '' : v).replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""') + '"', rows = [['Nama', 'E-mel', 'Peranan', 'App', 'Premium', 'Profil', 'Daftar'].map(q).join(',')];

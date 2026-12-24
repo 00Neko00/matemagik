@@ -617,7 +617,7 @@
           <label>${L('Nama pelajar', 'Student name')}<input name="name" required maxlength="40"></label>
           <label>${L('Tingkatan', 'Form')}<select name="form">${FORMS.map((f) => `<option value="${f}" ${f === (c.form || 4) ? 'selected' : ''}>${T(f)}</option>`).join('')}</select></label>
           <label>🆔 ID<input name="lid" required maxlength="20" autocapitalize="none" spellcheck="false" placeholder="${esc(String(c.code || 'kelas').toLowerCase().slice(0, 4))}.aiman" data-act="idcheckm"><small class="idhint" id="idHintM"></small></label>
-          <label>🔑 ${L('Kata laluan', 'Password')}<input name="pw" required minlength="6" maxlength="40" value="${esc(S.kmPw || (S.kmPw = 'magik' + Math.floor(1000 + Math.random() * 9000)))}"></label>
+          <label>🔑 ${L('Kata laluan', 'Password')}<input name="pw" required minlength="8" maxlength="40" value="${esc(S.kmPw || (S.kmPw = Sync.pwSuggest()))}"></label>
           <button class="btn primary" type="submit" ${n >= 30 ? 'disabled' : ''}>🆔 ${L('Buat & masuk kelas', 'Create & add to class')}</button></form>
         <div class="err" id="kmIdErr"></div></div>
       <div class="card"><h3>➕ ${L('Tambah pelajar melalui e-mel', 'Add a student by e-mail')}</h3>
@@ -639,7 +639,7 @@
         <label>${L('Nama anak', 'Child\'s name')}<input name="name" required maxlength="40"></label>
         ${dobPicker('')}
         <label>🆔 ${L('ID log masuk', 'Login ID')}<input name="lid" required maxlength="20" placeholder="${L('cth: aiman.t3', 'e.g. aiman.t3')}" autocapitalize="none" spellcheck="false" data-act="idcheckm"><small class="idhint" id="idHintM">${L('4–20 aksara: huruf kecil, nombor, titik, - atau _', '4–20 characters: small letters, numbers, dot, - or _')}</small></label>
-        <label>🔑 ${L('Kata laluan (min 6)', 'Password (min 6)')}<input name="pw" required minlength="6" maxlength="40" value="magik${Math.floor(1000 + Math.random() * 9000)}"></label>
+        <label>🔑 ${L('Kata laluan (min 8)', 'Password (min 8)')}<input name="pw" required minlength="8" maxlength="40" value="${esc(Sync.pwSuggest())}"></label>
         <button class="btn primary" type="submit">🆔 ${L('Buat ID', 'Make ID')}</button><div class="err" id="idErrM"></div></form>
       <div class="card"><h3>👨‍👩‍👧 ${L('Anak dengan ID', 'Children with an ID')}</h3><div id="idkList">${idkList()}</div></div>
       <p class="fine">${L('ID yang sama boleh digunakan juga dalam MateMagik Tahun 1–6 selepas anak daftar di sana (percuma).', 'The same ID also works in MateMagik Year 1–6 after the child signs up there (free).')}</p>`, '#/pantau');
@@ -707,7 +707,7 @@
           <label>${L('Nama murid', 'Pupil\'s name')}<input name="name" required maxlength="40" placeholder="${L('cth: Aisyah binti Amirul', 'e.g. Aisyah binti Amirul')}"></label>${dobPicker('')}
           <button class="btn big primary" type="submit">${L('Main sebagai Tetamu 🚀', 'Play as Guest 🚀')}</button>
           <p class="fine">${L('Tetamu: kemajuan disimpan dalam peranti ini sahaja.', 'Guest: progress is saved on this device only.')}${sync ? ' ' + L('Daftar akaun untuk menyimpannya di awan.', 'Sign up to keep it in the cloud.') : ''}</p></form>`;
-      const pwBox = (name, ac, ph = '') => `<span class="pw"><input name="${name}" type="password" required minlength="6" autocomplete="${ac}" ${ph}><button type="button" class="eye" data-act="eye" aria-label="${L('Tunjuk kata laluan', 'Show password')}">👁</button></span>`;
+      const pwBox = (name, ac, ph = '') => `<span class="pw"><input name="${name}" type="password" required minlength="${ac === 'new-password' ? 8 : 6}" autocomplete="${ac}" ${ph}><button type="button" class="eye" data-act="eye" aria-label="${L('Tunjuk kata laluan', 'Show password')}">👁</button></span>`;
       let auth;
       if (tab === 'up') {
         const r = S.signRole || 'parent';
@@ -720,7 +720,7 @@
           ${!S.linking && r === 'parent' ? `<div class="whopick"><span>${L('Saya:', 'I am:')}</span>${[['ayah', '👨', L('Ayah', 'Dad')], ['ibu', '👩', L('Ibu', 'Mum')]].map(([k, i, l]) => `<label><input type="radio" name="ptype" value="${k}"><span>${i} ${l}</span></label>`).join('')}</div>` : ''}
           <div class="formsec">${S.linking ? '1' : '2'} · ${L('Akaun', 'Account')}</div>
           <label>${L('E-mel', 'Email')}<input name="email" type="email" required autocomplete="email" inputmode="email" placeholder="nama@gmail.com"></label>
-          <label>${L('Kata laluan (sekurang-kurangnya 6 aksara)', 'Password (at least 6 characters)')}${pwBox('pw', 'new-password')}</label>
+          <label>${L('Kata laluan (sekurang-kurangnya 8 aksara, bukan nombor sahaja)', 'Password (at least 8 characters, not only numbers)')}${pwBox('pw', 'new-password')}</label>
           <label>${L('Ulang kata laluan', 'Repeat password')}${pwBox('pw2', 'new-password')}</label>
           ${S.linking ? '' : r === 'teacher' ? `<div class="formsec">3 · ${L('Maklumat guru', 'Teacher details')}</div>
           <label>${L('Nama cikgu', 'Teacher\'s name')}<input name="dname" required maxlength="40" placeholder="${L('cth: Cikgu Amirul', 'e.g. Mr Amirul')}"></label>

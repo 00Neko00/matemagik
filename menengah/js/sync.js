@@ -34,7 +34,7 @@
     'auth/invalid-credential': ['E-mel / ID atau kata laluan salah.', 'Wrong email / ID or password.'],
     'auth/invalid-login-credentials': ['E-mel atau kata laluan salah.', 'Wrong email or password.'],
     'auth/email-already-in-use': ['E-mel ini sudah didaftarkan (mungkin dalam app MateMagik yang lain). Sila log masuk dengan kata laluan yang sama.', 'This email is already registered (maybe in the other MateMagik app). Please log in with the same password.'],
-    'auth/weak-password': ['Kata laluan mesti sekurang-kurangnya 6 aksara.', 'Password must be at least 6 characters.'],
+    'auth/weak-password': ['Kata laluan mesti sekurang-kurangnya 8 aksara.', 'Password must be at least 8 characters.'],
     'auth/too-many-requests': ['Terlalu banyak cubaan. Cuba lagi sebentar.', 'Too many attempts. Try again shortly.'],
     'auth/network-request-failed': ['Tiada sambungan internet.', 'No internet connection.'],
     'auth/operation-not-allowed': ['Log masuk e-mel belum dihidupkan dalam Firebase (Authentication → Sign-in method → Email/Password).', 'Email sign-in is not enabled in Firebase (Authentication → Sign-in method → Email/Password).'],
@@ -42,6 +42,7 @@
   };
   const nice = (e) => { const m = ERR[e && e.code]; return new Error(m ? L(m[0], m[1]) : (e && e.message) || String(e)); };
 
+  const PW_COMMON = new Set('password pass passw passwd passcode katalaluan kata laluan rahsia rahasia qwerty qwertyuiop qwert qwer asdf asdfgh asdfghjkl zxcvbnm zxcv abc abcd abcde abcdef abcdefg abcdefgh test tes testing ujian contoh admin administrator welcome letmein login masuk user hello iloveyou love sayang sayangku sayangkamu cinta cintaku malaysia malaysiaku kualalumpur matemagik mate magik magic belajar belajarmagik matematik math maths murid pelajar student cikgu guru teacher sekolah school anak ibu ayah mama papa mak abah allah bismillah alhamdulillah princess football superman batman minecraft roblox pokemon naruto google facebook kucing bluecat kucingbiru'.split(' '));
   const Sync = {
     enabled: !!cfg.apiKey,
     ready: false,
@@ -71,7 +72,27 @@
       return initP;
     },
 
-    async signUp(email, pw) { await this.init(); try { const r = await this.auth.createUserWithEmailAndPassword(email, pw); this.user = r.user; return r.user; } catch (e) { throw nice(e); } },
+    // ---------- choosing a password (new accounts, new pupil IDs, changed passwords; old passwords still log in) ----------
+    PW_MIN: 8,
+    /** '' when the password is fine, otherwise what to fix. who = the ID, e-mail or name it must not simply repeat. */
+    pwCheck(pw, ...who) {
+      pw = String(pw || '');
+      if (pw.length < this.PW_MIN) return L('Kata laluan mesti sekurang-kurangnya 8 aksara.', 'The password must be at least 8 characters.');
+      if (/^[^\p{L}]+$/u.test(pw)) return L('Jangan guna nombor sahaja. Tambah perkataan, contohnya kucingbiru472.', 'Do not use numbers only. Add words, for example bluecat472.');
+      const letters = (x) => String(x || '').toLowerCase().split('@')[0].replace(/^[^\p{L}]+|[^\p{L}]+$/gu, '').replace(/[@4]/g, 'a').replace(/0/g, 'o').replace(/3/g, 'e').replace(/[1!]/g, 'i').replace(/[$5]/g, 's').replace(/[^\p{L}]/gu, '');
+      let t = letters(pw.replace(/@/g, 'a')).replace(/^(.+?)\1+$/u, '$1');
+      who.flatMap((w) => [letters(w), ...String(w || '').toLowerCase().split('@')[0].split(/[^\p{L}]+/u)]).filter((w) => w.length > 2).sort((a, b) => b.length - a.length).forEach((w) => { t = t.split(w).join(''); });
+      if (t.length < 3 || PW_COMMON.has(t)) return L('Kata laluan ini mudah diteka. Guna dua perkataan dan nombor, contohnya kucingbiru472.', 'This password is easy to guess. Use two words and a number, for example bluecat472.');
+      return '';
+    },
+    /** An easy-to-remember suggestion for a pupil: two words and three digits. */
+    pwSuggest() {
+      const r = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+      const A = 'kucing arnab kancil beruang harimau penyu itik ayam lembu kambing gajah zirafah monyet rama ikan udang ketam burung helang merak semut lebah katak siput kuda rusa tupai landak musang badak kapal roket'.split(' ');
+      const B = 'biru merah hijau kuning ungu putih hitam emas perak coklat jingga kelabu besar kecil laju comel gembira berani pandai rajin ceria tinggi bulat lembut manis baik cergas tenang wangi cantik hebat riang'.split(' ');
+      return A[r(A.length)] + B[r(B.length)] + (100 + r(900));
+    },
+    async signUp(email, pw) { const bad = this.pwCheck(pw, email); if (bad) throw new Error(bad); await this.init(); try { const r = await this.auth.createUserWithEmailAndPassword(email, pw); this.user = r.user; return r.user; } catch (e) { throw nice(e); } },
     shownLogin(em) { em = em || (this.user && this.user.email) || ''; return isIdEmail(em) ? '🆔 ' + em.split('@')[0] : em; },
     async signIn(email, pw) { await this.init(); email = toLogin(email); try { const r = await this.auth.signInWithEmailAndPassword(email, pw); this.user = r.user; return r.user; } catch (e) { throw nice(e); } },
     async signOut() { Object.keys(timers).forEach((k) => this.flush(k)); if (this.auth) await this.auth.signOut(); this.user = null; this.acct = null; this.classes = []; this.plan = { premium: false, source: null }; },
@@ -100,7 +121,9 @@
       try { const d = await this.col().doc(pid).get(); return d.exists ? d.data().profile : null; } catch (e) { throw nice(e); }
     },
     /** Save now (used when creating a profile). */
+    XP_MAX: 2e6,
     async saveNow(p) {
+      if (p && !(p.xp >= 0 && p.xp <= this.XP_MAX)) p.xp = Math.min(this.XP_MAX, Math.max(0, +p.xp || 0)); // the rules refuse anything outside this range
       await this.init(); if (!this.user || p.owner !== this.user.uid) return;
       try { await this.col().doc(p.id).set({ profile: JSON.parse(JSON.stringify(p)), updatedAt: Date.now() }); this.online = true; } catch (e) { this.online = false; throw nice(e); }
     },
@@ -318,7 +341,7 @@
     async createIdAccount(loginId, pw, prof, extra, link) {
       await this.init(); const id = String(loginId || '').trim().toLowerCase();
       if (!ID_RE.test(id)) throw new Error(L('ID mesti 4–20 aksara: huruf kecil, nombor, titik, - atau _ (contoh: aiman.t3).', 'The ID must be 4–20 characters: small letters, numbers, dot, - or _ (e.g. aiman.t3).'));
-      if (String(pw || '').length < 6) throw new Error(L('Kata laluan mesti sekurang-kurangnya 6 aksara.', 'The password must be at least 6 characters.'));
+      const bad = this.pwCheck(pw, id, prof && prof.name); if (bad) throw new Error(bad);
       const email = id + '@' + ID_DOMAIN;
       const app = firebase.apps.find((a) => a.name === 'mm-kid') || firebase.initializeApp(cfg, 'mm-kid');
       const kAuth = app.auth(), kDb = app.firestore();

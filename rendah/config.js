@@ -24,6 +24,9 @@ window.MM_CONFIG = {
   // Fail versi untuk semakan kemas kini APK (dalam repo GitHub, dipaparkan oleh GitHub Pages).
   versionUrl: 'https://00neko00.github.io/matemagik/version.json',
   schoolName: '', // contoh: 'SK Pangkalan TLDM Kota Kinabalu' (dipaparkan pada kertas cetakan)
+  // Alamat program tetapan semula kata laluan ID murid (folder pelayan/), cth. 'https://matemagik-kata-laluan.nama.workers.dev'.
+  // Kosong = cara lama (kata laluan disimpan). Diisi = kata laluan tidak lagi disimpan atau dipaparkan semula.
+  kataLaluanUrl: '',
   // Admin (boleh urus pelan pengguna). Mesti sama dengan e-mel dalam firestore.rules.
   adminEmails: ['amirul12mukminin@gmail.com'],
   // Had pelan Percuma

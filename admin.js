@@ -77,6 +77,7 @@
   const render = (inner) => { const y = window.scrollY; $('#app').innerHTML = shell(inner); window.scrollTo(0, y); };
 
   function viewLogin(err) {
+    err = err || S.msg; if (S.msg) setTimeout(() => { S.msg = ''; }, 5000); // kept while the sign-out redraws the page
     if (GOOGLE) return render(`<div class="adm-card adm-login"><div class="adm-lhero">🛠️</div><h2>${L('Log masuk Admin', 'Admin sign-in')}</h2><p class="fine">${L('Halaman ini untuk admin MateMagik sahaja. Gunakan akaun Google admin.', 'This page is for the MateMagik admin only. Use the admin Google account.')}</p><button class="btn primary" data-act="google">🔐 ${L('Log masuk dengan Google', 'Sign in with Google')}</button><div class="err" id="admErr">${esc(err || '')}</div></div>`);
     render(`<form class="adm-card adm-login" id="admLogin"><div class="adm-lhero">🛠️</div><h2>${L('Log masuk Admin', 'Admin sign-in')}</h2><p class="fine">${L('Halaman ini untuk admin MateMagik sahaja.', 'This page is for the MateMagik admin only.')}</p>
       <label>${L('E-mel atau ID admin', 'E-mail or admin ID')}<input name="email" type="text" required autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="${L('cth: admin', 'e.g. admin')}"></label>
@@ -87,7 +88,19 @@
   }
   // admin ID → e-mail: "admin" (or any ID set in config adminIds) logs in to the first admin e-mail
   const adminLogin = (v) => { v = String(v || '').trim(); if (v.includes('@')) return v; const ids = Object.assign({ admin: (CFG.adminEmails || [])[0] }, CFG.adminIds || {}); return ids[v.toLowerCase()] || v; };
-  const notAdmin = () => render(`<div class="adm-card adm-login"><div class="adm-lhero">⛔</div><p>⛔ <b>${L('Akses ditolak.', 'Access denied.')}</b> ${L('Akaun ini bukan admin.', 'This account is not an admin.')}</p><div class="actions-row"><button class="btn" data-act="logout">🚪 ${L('Log keluar', 'Log out')}</button><a class="btn" href="./">🏠 ${L('Laman utama', 'Home page')}</a></div></div>`);
+  // Gmail ignores dots and +tags: is this the admin address written another way?
+  const plain = (x) => String(x || '').toLowerCase().replace(/@googlemail\.com$/, '@gmail.com').replace(/^[^@]+(?=@gmail\.com$)/, (y) => y.split('+')[0].replace(/\./g, ''));
+  const likeAdmin = (em) => !!em && Sync.adminEmails().some((x) => plain(x) === plain(em));
+  const hid = (em) => { const [n, dom] = String(em || '').split('@'); return `${n.slice(0, 3)}•••${n.length > 6 ? n.slice(-2) : ''}@${dom || ''}`; };
+  // which account is signed in (partly hidden), and a way to choose another one
+  const notAdmin = () => {
+    const u = Sync.user || {}, em = String(u.email || ((u.providerData || [])[0] || {}).email || '');
+    const same = likeAdmin(em), via = S.prov === 'google.com' ? 'Google' : L('kata laluan', 'password');
+    render(`<div class="adm-card adm-login"><div class="adm-lhero">⛔</div><p><b>${L('Akaun ini bukan admin.', 'This account is not an admin.')}</b></p>
+      <p>${L('Anda log masuk sebagai', 'You are signed in as')}<br><b id="admWho">${em ? esc(hid(em)) : L('akaun tanpa e-mel', 'an account without an e-mail')}</b> <small>(${via})</small></p>
+      ${!u.email && Sync.adminEmails().includes(em.toLowerCase()) ? `<p class="notice">${L('Alamat ini betul, tetapi Firebase tidak menghantar e-melnya. Hantar gambar skrin ini kepada Claude.', 'The address is right, but Firebase did not send its e-mail. Send a screenshot of this to Claude.')} <small>${L('Kod', 'Code')}: G2</small></p>` : same ? `<p class="notice">${L('Alamat Gmail ini sama dengan admin tetapi ditulis berbeza (contohnya ada titik). Hantar gambar skrin ini kepada Claude.', 'This Gmail address is the admin one written differently (for example with dots). Send a screenshot of this to Claude.')} <small>${L('Kod', 'Code')}: G1</small></p>` : `<p class="fine">${L('Pilih akaun yang menggunakan e-mel admin.', 'Choose the account that uses the admin e-mail.')}</p>`}
+      ${GOOGLE || PICK ? `<button class="btn primary" data-act="google">${L('Pilih akaun Google lain', 'Choose another Google account')}</button>` : ''}<button class="btn" data-act="logout">${L('Guna akaun lain', 'Use another account')}</button><p class="fine"><a href="./">${L('Laman utama', 'Home page')}</a></p><div class="err" id="admErr"></div></div>`);
+  };
 
   async function load() {
     if (S.loading) return; S.loading = true;
@@ -304,7 +317,9 @@
     if (a === 'fbf') { S.fbf = b.dataset.f; view(); return; }
     if (a === 'theme') { try { localStorage.setItem('mm_adm_dark', dark() ? '0' : '1'); } catch (x) { /* */ } view(); return; }
     if (a === 'show') { S.show = !S.show; view(); return; }
-    if (a === 'google') { try { const r = await Sync.auth.signInWithPopup(gProv()); Sync.user = r.user; S.prov = 'google.com'; S.A = null; S.fresh = last = Date.now(); view(); } catch (err) { viewLogin(/popup-closed|cancelled/.test(err.code || '') ? '' : `${L('Log masuk Google gagal. Cuba lagi.', 'Google sign-in failed. Try again.')} (${String(err.code || '').replace('auth/', '')})`); } return; }
+    if (a === 'google') { try { const r = await Sync.auth.signInWithPopup(gProv()); Sync.user = r.user;
+      if (!Sync.isAdmin() && !likeAdmin(r.user.email) && r.additionalUserInfo && r.additionalUserInfo.isNewUser) { S.msg = L('Akaun Google itu bukan admin: ', 'That Google account is not the admin: ') + hid(r.user.email); await r.user.delete().catch(() => {}); return viewLogin(); } // do not keep an empty account
+      S.prov = 'google.com'; S.A = null; S.fresh = last = Date.now(); view(); } catch (err) { viewLogin(/popup-closed|cancelled/.test(err.code || '') ? '' : `${L('Log masuk Google gagal. Cuba lagi.', 'Google sign-in failed. Try again.')} (${String(err.code || '').replace('auth/', '')})`); } return; }
     if (a === 'export') {
       if (!(await sure())) return; note('eksport', '', `${A.users.length}`);
       const q = (v) => '"' + String(v == null ? '' : v).replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""') + '"', rows = [['Nama', 'E-mel', 'Peranan', 'App', 'Premium', 'Profil', 'Daftar'].map(q).join(',')];

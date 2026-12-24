@@ -11,13 +11,18 @@
   const fmtDate = (t) => (t ? new Date(t).toLocaleDateString(lang === 'en' ? 'en-GB' : 'ms-MY', { day: 'numeric', month: 'short', year: 'numeric' }) : '–');
   const money = (n) => 'RM' + Number(n || 0).toFixed(2);
   const appName = (a) => ({ rendah: L('Tahun 1–6', 'Year 1–6'), menengah: L('Tingkatan 1–5', 'Form 1–5'), both: L('Tahun 1–6 + Tingkatan 1–5', 'Year 1–6 + Form 1–5') }[a || 'both']);
-  const roleName = (r, pt) => (r === 'parent' ? ({ ayah: L('Ayah', 'Dad'), ibu: L('Ibu', 'Mum') }[pt] || L('Ibu bapa', 'Parent')) : { student: L('Murid', 'Student'), teacher: L('Guru', 'Teacher') }[r] || r || '–');
-  const pkgName = (r) => `${(r.pkg || '').endsWith('-y') ? L('Tahunan', 'Yearly') : L('Bulanan', 'Monthly')} · ${roleName((r.pkg || '').split('-')[0])} · ${appName(r.apps)}`;
+  const roleName = (r, pt) => (r === 'parent' ? ({ ayah: L('Ayah', 'Dad'), ibu: L('Ibu', 'Mum') }[pt] || L('Ibu bapa', 'Parent')) : { student: L('Murid', 'Student'), teacher: L('Guru', 'Teacher') }[r] || esc(r) || '–');
+  const picOf = (r) => (/^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(r.receipt || '') ? r.receipt : ''); // a receipt is only ever an uploaded picture
+  const pkgName = (r) => `${String(r.pkg || '').endsWith('-y') ? L('Tahunan', 'Yearly') : L('Bulanan', 'Monthly')} · ${roleName(String(r.pkg || '').split('-')[0])} · ${appName(r.apps)}`;
   const S = { tab: 'home', q: '', role: '', app: '', prem: '', sort: 'new', reqf: 'menunggu', fbf: 'open' };
 
   // ---- page shell: swap the public site for the admin page ----
   document.querySelectorAll('link[rel=stylesheet][href="site.css"]').forEach((l) => l.remove());
   ['rendah/css/style.css', 'rendah/css/theme.css', 'admin.css?v=2'].forEach((h) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = h; document.head.appendChild(l); });
+  // only this site's own scripts and Firebase may run here; scripts written inside the page are blocked
+  const csp = document.createElement('meta'); csp.httpEquiv = 'Content-Security-Policy';
+  csp.content = `default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.googleapis.com${window.MM_EMU ? ' http://127.0.0.1:* http://localhost:*' : ''}; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'none'`;
+  document.head.appendChild(csp);
   document.title = 'Admin · MateMagik';
   const mr = document.createElement('meta'); mr.name = 'robots'; mr.content = 'noindex'; document.head.appendChild(mr);
   document.body.className = 'admin-page';
@@ -125,7 +130,7 @@
         <div class="adm-card"><div class="adm-ch"><h3>🧑‍🤝‍🧑 ${L('Peranan', 'Roles')}</h3></div><div class="adm-dwrap">${donut(parts)}<ul class="adm-leg">${parts.map((p) => `<li><i style="background:${p.c}"></i>${p.l}<b>${p.n}</b></li>`).join('')}</ul></div>
           <div class="adm-split"><span>🧒 ${L('Tahun 1–6', 'Year 1–6')} <b>${appN('rendah')}</b></span><span>🎓 ${L('Tingkatan 1–5', 'Form 1–5')} <b>${appN('menengah')}</b></span></div></div>
         <div class="adm-card"><div class="adm-ch"><h3>⚡ ${L('Tindakan segera', 'Quick actions')}</h3></div>
-          ${pend.length ? pend.slice(0, 3).map((r) => `<div class="adm-qa"><span>🧾 <b>${esc(r.email || '')}</b><small>${esc(pkgName(r))} · ${money(r.amount)}</small></span><span>${r.receipt ? `<button class="btn sm" data-act="img" data-id="${esc(r.id)}">👁</button>` : ''}<button class="btn sm primary" data-act="ok" data-id="${esc(r.id)}">✅</button></span></div>`).join('') + (pend.length > 3 ? `<a class="adm-more" href="#/admin?t=reqs">+${pend.length - 3} ${L('lagi', 'more')} →</a>` : '') : `<p class="adm-empty">🎉 ${L('Tiada resit menunggu.', 'No receipts waiting.')}</p>`}
+          ${pend.length ? pend.slice(0, 3).map((r) => `<div class="adm-qa"><span>🧾 <b>${esc(r.email || '')}</b><small>${esc(pkgName(r))} · ${money(r.amount)}</small></span><span>${picOf(r) ? `<button class="btn sm" data-act="img" data-id="${esc(r.id)}">👁</button>` : ''}<button class="btn sm primary" data-act="ok" data-id="${esc(r.id)}">✅</button></span></div>`).join('') + (pend.length > 3 ? `<a class="adm-more" href="#/admin?t=reqs">+${pend.length - 3} ${L('lagi', 'more')} →</a>` : '') : `<p class="adm-empty">🎉 ${L('Tiada resit menunggu.', 'No receipts waiting.')}</p>`}
           ${A.orphans.length ? `<a class="adm-qa warn" href="#/admin?t=users"><span>⚠️ <b>${A.orphans.length} ${L('akaun belum lengkap', 'unfinished accounts')}</b><small>${L('Tekan untuk lengkapkan', 'Tap to finish them')}</small></span></a>` : ''}</div>
         <div class="adm-card"><div class="adm-ch"><h3>🆕 ${L('Pengguna terbaru', 'Newest users')}</h3><a href="#/admin?t=users">${L('Semua', 'All')} →</a></div>
           ${U.slice().sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)).slice(0, 5).map((u) => `<div class="adm-mini">${avatar(u)}<span><b>${esc(u.name || u.email || '—')}</b><small>${roleName(u.role, u.ptype)} · ${ago(u.createdAt)}</small></span>${isPrem(u) ? '<i>⭐</i>' : ''}</div>`).join('') || `<p class="adm-empty">${L('Belum ada pengguna.', 'No users yet.')}</p>`}</div>
@@ -160,11 +165,11 @@
     const A = S.A, st = (r) => r.status || 'menunggu', f = S.reqf || 'menunggu';
     const list = A.reqs.filter((r) => f === 'all' || st(r) === f), n = (k) => A.reqs.filter((r) => k === 'all' || st(r) === k).length;
     return `<div class="adm-chips">${[['menunggu', '⏳ ' + L('Menunggu', 'Pending')], ['lulus', '✅ ' + L('Diluluskan', 'Approved')], ['ditolak', '❌ ' + L('Ditolak', 'Rejected')], ['all', L('Semua', 'All')]].map(([k, l]) => `<button data-act="reqf" data-f="${k}" class="adm-chip ${f === k ? 'on' : ''}">${l} <small>${n(k)}</small></button>`).join('')}</div>
-      ${list.length ? list.map((r) => { const ai = r.ai; return `<div class="adm-card rcptrow ${r.status || ''}">
-        ${r.receipt ? `<button class="rcpt-thumb" data-act="img" data-id="${esc(r.id)}"><img src="${r.receipt}" alt="resit"></button>` : '<div class="rcpt-thumb none">🧾</div>'}
+      ${list.length ? list.map((r) => { const ai = r.ai; return `<div class="adm-card rcptrow ${esc(r.status || '')}">
+        ${picOf(r) ? `<button class="rcpt-thumb" data-act="img" data-id="${esc(r.id)}"><img src="${picOf(r)}" alt="resit"></button>` : '<div class="rcpt-thumb none">🧾</div>'}
         <div class="rcpt-info"><div class="adm-rhead"><b>${esc(r.email || '')}</b><span class="adm-status s-${esc(st(r))}">${{ menunggu: '⏳ ' + L('Menunggu', 'Pending'), lulus: '✅ ' + L('Diluluskan', 'Approved'), ditolak: '❌ ' + L('Ditolak', 'Rejected') }[st(r)]}</span></div>
           <div class="adm-rpkg">${esc(pkgName(r))}</div><div class="adm-ramt">${money(r.amount)}</div><small>${roleName(r.role)} · ${fmtDate(r.at)}${r.ref ? ` · ${L('Ruj', 'Ref')}: <code>${esc(r.ref)}</code>` : ''}</small>${r.note ? `<p class="fine">${esc(r.note)}</p>` : ''}
-          <div class="aibox">${ai ? `🤖 ${ai.isReceipt === false ? '⚠️ ' + L('Mungkin bukan resit', 'May not be a receipt') : ''} ${ai.amount != null ? 'RM' + ai.amount : ''} ${ai.amountMatches ? '✅' : '⚠️ ' + L('jumlah berbeza', 'amount differs')}${ai.payee ? ' · ' + esc(ai.payee) : ''}${ai.date ? ' · ' + esc(ai.date) : ''}${ai.summary_ms ? `<br><small>${esc(ai.summary_ms)}</small>` : ''}` : `🤖 ${L('Semakan AI belum tersedia — semak resit sendiri.', 'AI check not available — check the receipt yourself.')}`}</div></div>
+          <div class="aibox">${ai ? `🤖 ${ai.isReceipt === false ? '⚠️ ' + L('Mungkin bukan resit', 'May not be a receipt') : ''} ${ai.amount != null ? 'RM' + esc(ai.amount) : ''} ${ai.amountMatches ? '✅' : '⚠️ ' + L('jumlah berbeza', 'amount differs')}${ai.payee ? ' · ' + esc(ai.payee) : ''}${ai.date ? ' · ' + esc(ai.date) : ''}${ai.summary_ms ? `<br><small>${esc(ai.summary_ms)}</small>` : ''}` : `🤖 ${L('Semakan AI belum tersedia — semak resit sendiri.', 'AI check not available — check the receipt yourself.')}`}</div></div>
         <div class="rcpt-act">${st(r) === 'menunggu' ? `<button class="btn sm primary" data-act="ok" data-id="${esc(r.id)}">✅ ${L('Luluskan', 'Approve')}</button><button class="btn sm danger" data-act="no" data-id="${esc(r.id)}">❌ ${L('Tolak', 'Reject')}</button>` : ''}<button class="btn sm ghost" data-act="del" data-col="upgrades" data-id="${esc(r.id)}" title="${L('Padam', 'Delete')}">🗑️</button></div></div>`; }).join('') : `<div class="adm-card"><p class="adm-empty">${f === 'menunggu' ? '🎉 ' + L('Tiada resit menunggu.', 'No receipts waiting.') : L('Tiada permohonan.', 'No requests.')}</p></div>`}`;
   }
 
@@ -260,7 +265,7 @@
     if (a === 'fbf') { S.fbf = b.dataset.f; view(); return; }
     if (a === 'theme') { try { localStorage.setItem('mm_adm_dark', dark() ? '0' : '1'); } catch (x) { /* */ } view(); return; }
     if (a === 'export') {
-      const q = (v) => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"', rows = [['Nama', 'E-mel', 'Peranan', 'App', 'Premium', 'Profil', 'Daftar'].map(q).join(',')];
+      const q = (v) => '"' + String(v == null ? '' : v).replace(/^[=+\-@\t\r]/, "'$&").replace(/"/g, '""') + '"', rows = [['Nama', 'E-mel', 'Peranan', 'App', 'Premium', 'Profil', 'Daftar'].map(q).join(',')];
       A.users.forEach((u) => rows.push([u.name, u.email, roleName(u.role, u.ptype), appsOf(u).join(' + '), isPrem(u) ? 'Ya' : 'Tidak', (u.profiles || []).length, u.createdAt ? new Date(u.createdAt).toISOString().slice(0, 10) : ''].map(q).join(',')));
       const blob = new Blob(['\ufeff' + rows.join('\r\n')], { type: 'text/csv;charset=utf-8' }), link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = `MateMagik-pengguna-${new Date().toISOString().slice(0, 10)}.csv`; document.body.appendChild(link); link.click(); setTimeout(() => { URL.revokeObjectURL(link.href); link.remove(); }, 1000); return;
     }
@@ -272,7 +277,7 @@
       return;
     }
     if (a === 'no') { if (!(await ask(L('Tolak resit ini? Premium sementara pengguna akan tamat.', 'Reject this receipt? The user\'s temporary Premium ends.'), L('Tolak', 'Reject')))) return; try { await Sync.adminReject(b.dataset.id); toast(L('Resit ditolak.', 'Receipt rejected.')); load(); } catch (err) { toast('⚠️ ' + esc(err.message)); } return; }
-    if (a === 'img') { const r = A.reqs.find((x) => x.id === b.dataset.id); if (!r || !r.receipt) return; const d = document.createElement('div'); d.className = 'gover modal'; d.innerHTML = `<div class="gover-c rcpt-big"><img src="${r.receipt}" alt="resit"><div class="actions-row center"><button class="btn" data-n>${L('Tutup', 'Close')}</button></div></div>`; document.body.appendChild(d); d.onclick = (ev) => { if (ev.target === d || ev.target.closest('[data-n]')) d.remove(); }; return; }
+    if (a === 'img') { const r = A.reqs.find((x) => x.id === b.dataset.id); if (!r || !picOf(r)) return; const d = document.createElement('div'); d.className = 'gover modal'; d.innerHTML = `<div class="gover-c rcpt-big"><img src="${picOf(r)}" alt="resit"><div class="actions-row center"><button class="btn" data-n>${L('Tutup', 'Close')}</button></div></div>`; document.body.appendChild(d); d.onclick = (ev) => { if (ev.target === d || ev.target.closest('[data-n]')) d.remove(); }; return; }
     if (a === 'del') { if (!(await ask(L('Padam item ini?', 'Delete this item?'), L('Padam', 'Delete')))) return; try { await Sync.adminDel(b.dataset.col, b.dataset.id); load(); } catch (err) { toast('⚠️ ' + esc(err.message)); } return; }
     if (a === 'fbdone') { try { await Sync.adminUpdate('feedback', b.dataset.id, { status: 'selesai' }); load(); } catch (err) { toast('⚠️ ' + esc(err.message)); } return; }
     if (a === 'pilotsync') {

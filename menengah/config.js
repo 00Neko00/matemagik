@@ -20,6 +20,9 @@ window.MM_CONFIG = {
   primaryUrl: 'https://00neko00.github.io/matemagik/rendah/',
   schoolName: '', // contoh: 'SMK Taman Desa' (dipaparkan pada kertas cetakan / shown on printouts)
   // Projek Firebase yang sama dengan MateMagik Tahun 1–6. Data disimpan di users/{uid}/menengah.
+  // Alamat program tetapan semula kata laluan ID murid (folder pelayan/), cth. 'https://matemagik-kata-laluan.nama.workers.dev'.
+  // Kosong = cara lama (kata laluan disimpan). Diisi = kata laluan tidak lagi disimpan atau dipaparkan semula.
+  kataLaluanUrl: '',
   // Admin (same as Tahun 1–6) — sees every account; pilot/Premium is managed in the Tahun 1–6 admin page
   adminEmails: ['amirul12mukminin@gmail.com'],
   // Langganan Premium dibuat dalam app Tahun 1–6 (akaun yang sama)

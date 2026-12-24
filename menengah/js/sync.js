@@ -296,10 +296,33 @@
     clsRef(tid) { return this.db.collection('classes').doc(tid || this.user.uid); },
     async myFamily() { await this.init(); try { const d = await this.famRef().get(); return d.exists ? { id: d.id, ...clean(d.data()) } : null; } catch (e) { return null; } },
     async familyMembers(pid) { await this.init(); try { const q = await this.famRef(pid).collection('members').get(); return Object.fromEntries(q.docs.map((d) => [d.id, clean(d.data())])); } catch (e) { return {}; } },
-    async familyCreds(uid, pid) { await this.init(); try { const d = await this.famRef(pid).collection('creds').doc(uid).get(); return d.exists ? d.data() : null; } catch (e) { return null; } },
+    async familyCreds(uid, pid) { await this.init(); try { const d = await this.famRef(pid).collection('creds').doc(uid).get(); return d.exists ? this.credSeen(d.data()) : null; } catch (e) { return null; } },
     async familyCancel(email) { try { await this.famRef().update({ invites: firebase.firestore.FieldValue.arrayRemove(email) }); } catch (e) { /* */ } },
     async myClass() { await this.init(); try { const d = await this.clsRef().get(); return d.exists ? { id: d.id, ...clean(d.data()) } : null; } catch (e) { return null; } },
     async classMembers() { await this.init(); try { const q = await this.clsRef().collection('members').get(); return Object.fromEntries(q.docs.map((d) => [d.id, clean(d.data())])); } catch (e) { return {}; } },
+    // ---- pupil passwords: with config.kataLaluanUrl they are reset by the small server in pelayan/, never stored ----
+    pwReset() { return !!((window.MM_CONFIG || {}).kataLaluanUrl); },
+    /** What the parent / teacher keeps about a pupil ID. The password is kept only in the old way (no kataLaluanUrl). */
+    credOf(id, pw, name) { return { id, ...(this.pwReset() ? {} : { pw }), name, at: Date.now() }; },
+    credSeen(c) { if (c && this.pwReset()) { c = { ...c }; delete c.pw; } return c; },
+    async resetKidPassword(sid, newPw) {
+      const M = { masuk: ['Sila log masuk semula, kemudian cuba lagi.', 'Please log in again, then try once more.'], bukan: ['Hanya guru atau ibu bapa yang membuat ID ini boleh menukar kata laluannya, dan murid mesti masih dalam kelas atau keluarga itu.', 'Only the teacher or parent who made this ID can change its password, and the pupil must still be in that class or family.'], had: ['Terlalu banyak cubaan. Tunggu seminit.', 'Too many tries. Wait a minute.'], pw: ['Kata laluan mesti 8–30 aksara, tanpa jarak.', 'The password must be 8–30 characters, no spaces.'] };
+      let r, j = {};
+      try {
+        r = await fetch(window.MM_CONFIG.kataLaluanUrl.replace(/\/+$/, '') + '/tetapkan', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (await this.user.getIdToken()) }, body: JSON.stringify({ sid, pw: newPw }) });
+        j = await r.json();
+      } catch (e) { throw new Error(L('Tidak dapat menghubungi pelayan. Semak internet dan cuba lagi.', 'Could not reach the server. Check the internet and try again.')); }
+      if (!j.ok) throw new Error(L(...(M[j.kod] || ['Kata laluan tidak dapat ditukar sekarang. Cuba lagi sebentar.', 'The password could not be changed right now. Try again shortly.'])));
+    },
+    async setKidPassword(credsRef, newPw) {
+      await this.init(); const old = (await credsRef.get().catch(() => null)), who = (old && old.data()) || {}, bad = this.pwCheck(newPw, who.id, who.name); if (bad) throw new Error(bad);
+      await this.resetKidPassword(credsRef.id, newPw);
+      try { // the old stored password, if any, is removed and the "forgot password" alert is cleared
+        const c = (await credsRef.get()).data(); if (!c) return;
+        if ('pw' in c) await credsRef.update({ pw: firebase.firestore.FieldValue.delete(), at: Date.now() });
+        if (c.id) await this.db.collection('idHelp').doc(c.id).delete();
+      } catch (e) { console.warn('creds', e); } // the new password already works
+    },
     idRe: ID_RE,
     async saveClass(c) {
       await this.init();
@@ -319,7 +342,7 @@
     async classRequests() { await this.init(); try { const q = await this.clsRef().collection('requests').get(); return q.docs.map((d) => ({ id: d.id, ...clean(d.data()) })); } catch (e) { return []; } },
     async dropRequest(sid) { try { await this.clsRef().collection('requests').doc(sid).delete(); } catch (e) { /* */ } },
     async dropMember(sid) { try { await this.clsRef().collection('members').doc(sid).delete(); } catch (e) { /* */ } },
-    async classCreds(sid) { await this.init(); try { const d = await this.clsRef().collection('creds').doc(sid).get(); return d.exists ? d.data() : null; } catch (e) { return null; } },
+    async classCreds(sid) { await this.init(); try { const d = await this.clsRef().collection('creds').doc(sid).get(); return d.exists ? this.credSeen(d.data()) : null; } catch (e) { return null; } },
     async lookupEmail(email) { await this.init(); try { const d = await this.db.collection('emails').doc(email.toLowerCase().trim()).get(); return d.exists ? clean(d.data()) : null; } catch (e) { throw nice(e); } },
     async classCreateKid(loginId, pw, prof, c) {
       await this.init(); const tid = this.user.uid;
@@ -328,7 +351,7 @@
         try { await this.saveClass(c); } catch (e) { c.students = c.students.filter((x) => x !== uid); throw e; }
         await kDb.collection('classes').doc(tid).collection('members').doc(uid).set({ name: prof.name, lid: id, mm: this.summaryOf(prof), at: Date.now() }).catch(() => {});
       });
-      await this.clsRef().collection('creds').doc(r.uid).set({ id: r.id, pw, name: prof.name, at: Date.now() }).catch((e) => console.warn('creds', e));
+      await this.clsRef().collection('creds').doc(r.uid).set(this.credOf(r.id, pw, prof.name)).catch((e) => console.warn('creds', e));
       return r;
     },
     async idTaken(id) {
@@ -378,7 +401,7 @@
           await kDb.collection('families').doc(pUid).collection('members').doc(uid).set({ name: prof.name, lid: id, mm: this.summaryOf(prof), at: Date.now() }).catch(() => {});
         });
       } catch (e) { await this.familyCancel(email); throw e; }
-      await this.famRef().collection('creds').doc(r.uid).set({ id, pw, name: prof.name, at: Date.now() }).catch((e) => console.warn('creds', e));
+      await this.famRef().collection('creds').doc(r.uid).set(this.credOf(id, pw, prof.name)).catch((e) => console.warn('creds', e));
       await this.loadClasses();
       return r;
     },

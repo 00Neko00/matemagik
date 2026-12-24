@@ -98,7 +98,7 @@
     async signOut() { Object.keys(timers).forEach((k) => this.flush(k)); if (this.auth) await this.auth.signOut(); this.user = null; this.acct = null; this.classes = []; this.plan = { premium: false, source: null }; },
     async resetPassword(email) {
       await this.init();
-      if (isIdEmail(toLogin(email))) throw new Error(L('Akaun ID murid tiada e-mel. Minta ibu bapa semak kata laluan di halaman Pilih Anak (butang 🆔 pada kad anak).', 'A pupil ID account has no e-mail. Ask your parent to check the password on the Choose a Child page (the 🆔 button on the child\'s card).'));
+      if (isIdEmail(toLogin(email))) throw new Error(L('Akaun ID murid tiada e-mel. Minta ibu bapa atau guru anda berikan kata laluan baharu (butang 🆔 pada nama anda).', 'A pupil ID account has no e-mail. Ask your parent or teacher for a new password (the 🆔 button on your name).'));
       this.auth.languageCode = (window.LANG && window.LANG() === 'en') ? 'en' : 'ms';
       const back = ((window.MM_CONFIG && window.MM_CONFIG.siteUrl) || 'https://00neko00.github.io/matemagik/');
       try { await this.auth.sendPasswordResetEmail(email, { url: back }); }
@@ -488,7 +488,7 @@
         });
       } catch (e) { await this.familyCancel(email).catch(() => {}); throw e; }
       // the parent keeps the login so they can tell the child again later (only the parent can read it)
-      await this.famRef().collection('creds').doc(r.uid).set({ id, pw, name: prof.name, at: Date.now() }).catch((e) => console.warn('creds', e));
+      await this.famRef().collection('creds').doc(r.uid).set(this.credOf(id, pw, prof.name)).catch((e) => console.warn('creds', e));
       return r;
     },
     /** Teacher: make a login ID for a student and put them straight into the class (a teacher may add students). */
@@ -499,8 +499,22 @@
         try { await this.saveClass(c); } catch (e) { c.students = c.students.filter((x) => x !== uid); throw e; }
         await kDb.collection('classes').doc(tid).collection('members').doc(uid).set(this.summaryOf(prof, id)).catch(() => {});
       });
-      await this.clsRef().collection('creds').doc(r.uid).set({ id: r.id, pw, name: prof.name, at: Date.now() }).catch((e) => console.warn('creds', e));
+      await this.clsRef().collection('creds').doc(r.uid).set(this.credOf(r.id, pw, prof.name)).catch((e) => console.warn('creds', e));
       return r;
+    },
+    // ---- pupil passwords: with config.kataLaluanUrl they are reset by the small server in pelayan/, never stored ----
+    pwReset() { return !!((window.MM_CONFIG || {}).kataLaluanUrl); },
+    /** What the parent / teacher keeps about a pupil ID. The password is kept only in the old way (no kataLaluanUrl). */
+    credOf(id, pw, name) { return { id, ...(this.pwReset() ? {} : { pw }), name, at: Date.now() }; },
+    credSeen(c) { if (c && this.pwReset()) { c = { ...c }; delete c.pw; } return c; },
+    async resetKidPassword(sid, newPw) {
+      const M = { masuk: ['Sila log masuk semula, kemudian cuba lagi.', 'Please log in again, then try once more.'], bukan: ['Hanya guru atau ibu bapa yang membuat ID ini boleh menukar kata laluannya, dan murid mesti masih dalam kelas atau keluarga itu.', 'Only the teacher or parent who made this ID can change its password, and the pupil must still be in that class or family.'], had: ['Terlalu banyak cubaan. Tunggu seminit.', 'Too many tries. Wait a minute.'], pw: ['Kata laluan mesti 8–30 aksara, tanpa jarak.', 'The password must be 8–30 characters, no spaces.'] };
+      let r, j = {};
+      try {
+        r = await fetch(window.MM_CONFIG.kataLaluanUrl.replace(/\/+$/, '') + '/tetapkan', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (await this.user.getIdToken()) }, body: JSON.stringify({ sid, pw: newPw }) });
+        j = await r.json();
+      } catch (e) { throw new Error(L('Tidak dapat menghubungi pelayan. Semak internet dan cuba lagi.', 'Could not reach the server. Check the internet and try again.')); }
+      if (!j.ok) throw new Error(L(...(M[j.kod] || ['Kata laluan tidak dapat ditukar sekarang. Cuba lagi sebentar.', 'The password could not be changed right now. Try again shortly.'])));
     },
     // ---- pupil IDs: is it free? / forgot password / new password ----
     /** true = the ID is already used, false = free, null = could not check */
@@ -520,15 +534,27 @@
     async idHelpFor(credsCol) {
       try {
         const q = await credsCol.get(), out = [];
-        await Promise.all(q.docs.map(async (d) => { const c = d.data(); if (!c.id) return; const h = await this.db.collection('idHelp').doc(c.id).get().catch(() => null); if (h && h.exists) out.push({ uid: d.id, ...c, helpAt: h.data().at }); }));
+        await Promise.all(q.docs.map(async (d) => { const c = this.credSeen(d.data()); if (!c.id) return; const h = await this.db.collection('idHelp').doc(c.id).get().catch(() => null); if (h && h.exists) out.push({ uid: d.id, ...c, helpAt: h.data().at }); }));
         return out;
       } catch (e) { return []; }
+    },
+    async forgetOldPw(credsRef) {
+      try {
+        const c = (await credsRef.get()).data(); if (!c) return;
+        if ('pw' in c) await credsRef.update({ pw: firebase.firestore.FieldValue.delete(), at: Date.now() });
+        if (c.id) await this.clearIdHelp(c.id);
+      } catch (e) { console.warn('creds', e); } // the new password already works
     },
     async clearIdHelp(id) { try { await this.db.collection('idHelp').doc(id).delete(); } catch (e) { /* */ } },
     /** Parent / teacher sets a new password for a pupil ID they made (signs in as the pupil in the side app). */
     async setKidPassword(credsRef, newPw) {
       await this.init();
       const c = (await credsRef.get()).data(), bad = this.pwCheck(newPw, c && c.id, c && c.name); if (bad) throw new Error(bad);
+      if (this.pwReset()) { // the server checks who made the ID; the old stored password, if any, is removed
+        await this.resetKidPassword(credsRef.id, newPw);
+        await this.forgetOldPw(credsRef);
+        return;
+      }
       if (!c || !c.id || !c.pw) throw new Error(L('Kata laluan lama tidak disimpan — buat ID baharu.', 'The old password was not saved — make a new ID.'));
       const app = firebase.apps.find((a) => a.name === 'mm-kid') || firebase.initializeApp(cfg, 'mm-kid'), kAuth = app.auth();
       if (window.MM_EMU && !app._mmEmu) { kAuth.useEmulator('http://127.0.0.1:9099'); app.firestore().useEmulator('127.0.0.1', 8089); app._mmEmu = true; }
@@ -572,7 +598,7 @@
         }));
       } catch (e) { return []; }
     },
-    async classCreds(uid) { await this.init(); try { const d = await this.clsRef().collection('creds').doc(uid).get(); return d.exists ? d.data() : null; } catch (e) { return null; } },
+    async classCreds(uid) { await this.init(); try { const d = await this.clsRef().collection('creds').doc(uid).get(); return d.exists ? this.credSeen(d.data()) : null; } catch (e) { return null; } },
     /** Parent homework (optional): kept in the family record so children with their own ID see it too. */
     async familySaveTasks(tasks) {
       await this.init();
@@ -582,7 +608,7 @@
         else await this.famRef().set({ parent: this.user.uid, parentEmail: this.user.email, parentName: (this.acct && this.acct.name) || '', premium: false, papps: 'both', students: [], invites: [], tasks: tasks.slice(-20), at: Date.now() });
       } catch (e) { throw nice(e); }
     },
-    async familyCreds(uid, pid) { await this.init(); try { const d = await this.famRef(pid).collection('creds').doc(uid).get(); return d.exists ? d.data() : null; } catch (e) { return null; } },
+    async familyCreds(uid, pid) { await this.init(); try { const d = await this.famRef(pid).collection('creds').doc(uid).get(); return d.exists ? this.credSeen(d.data()) : null; } catch (e) { return null; } },
     async familyCancel(email) { try { await this.famRef().update({ invites: firebase.firestore.FieldValue.arrayRemove(email) }); } catch (e) { throw nice(e); } },
     async familyRemove(uid) { try { await this.famRef().update({ students: firebase.firestore.FieldValue.arrayRemove(uid) }); await this.famRef().collection('members').doc(uid).delete().catch(() => {}); await this.famRef().collection('creds').doc(uid).delete().catch(() => {}); } catch (e) { throw nice(e); } },
     async familySyncPremium() { try { const f = await this.famRef().get(); if (f.exists) { const x = this.famPrem(); if (f.data().premium !== x.premium || (f.data().papps || 'both') !== x.papps) await this.famRef().update(x); } } catch (e) { /* */ } },

@@ -1,0 +1,17 @@
+{
+  // Program kecil untuk menetapkan semula kata laluan ID murid. Lihat README.md dalam folder ini.
+  "name": "matemagik-kata-laluan",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "vars": {
+    "PROJECT_ID": "matemagic-45e80",
+    // The same public web key as in rendah/config.js (not a secret)
+    "API_KEY": "AIzaSyCTUenGNt_n02FvA226JezK9uT4HyOo_Xc",
+    // Sites that may call it. Add the new address when MateMagik moves.
+    "ORIGINS": "https://00neko00.github.io"
+  },
+  // 10 resets a minute for each teacher / parent
+  "ratelimits": [{ "name": "HAD", "namespace_id": "4501", "simple": { "limit": 10, "period": 60 } }]
+  // Secret (Cloudflare dashboard only): SERVICE_ACCOUNT
+}

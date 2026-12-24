@@ -606,7 +606,7 @@
     return ownPage(`<div class="page-th"><h2 class="page-t">🏫 ${esc(c.name)}</h2><div class="actions-row"><button class="btn sm" data-act="kmreload">🔄</button><a class="btn sm" href="#/pantau">📊 ${L('Pemantauan & laporan', 'Monitor & report')}</a></div></div>
       <div class="card kmhead"><div><small>${L('Kod kelas', 'Class code')}</small><div class="codebig">${esc(c.code)}</div><p class="fine">${L('Pelajar log masuk, buka Profil → Kelas saya, dan taip kod ini.', 'Students log in, open Profile → My class, and type this code.')}</p></div>
         <div class="kmstats"><b>${n}/30</b> ${L('pelajar', 'students')}<br>${c.premium ? `⭐ ${L('Pelajar dapat Premium', 'Students get Premium')}` : `🆓 ${L('Percuma', 'Free')}`}<br><small>${L('Kelas yang sama dalam Tahun 1–6 dan Tingkatan 1–5', 'The same class in Year 1–6 and Form 1–5')}</small></div></div>
-      ${C ? `<div class="card credcard"><h3>✅ ${L('Akaun pelajar sedia', 'Student account ready')}: ${esc(C.name || '')}</h3><div class="credrow"><span>🆔 ID</span><b>${esc(C.id || '')}</b></div>${C.pw ? `<div class="credrow"><span>🔑 ${L('Kata laluan', 'Password')}</span><b>${esc(C.pw)}</b></div>` : ''}<div class="actions-row"><button class="btn sm" data-act="credcopy" data-t="${esc(`MateMagik Menengah\nID: ${C.id}${C.pw ? `\n${L('Kata laluan', 'Password')}: ${C.pw}` : ''}\n${location.href.split('#')[0]}`)}">📋 ${L('Salin', 'Copy')}</button><button class="btn sm ghost" data-act="credclose">✖</button></div></div>` : ''}
+      ${C ? `<div class="card credcard"><h3>${C.pw || !Sync.pwReset() ? `✅ ${L('Akaun pelajar sedia', 'Student account ready')}` : `🆔 ${L('Log masuk untuk', 'Login for')}`}: ${esc(C.name || '')}</h3><div class="credrow"><span>🆔 ID</span><b>${esc(C.id || '')}</b></div>${C.pw ? `<div class="credrow"><span>🔑 ${L('Kata laluan', 'Password')}</span><b>${esc(C.pw)}</b></div>` : ''}${pwNote(C)}<div class="actions-row"><button class="btn sm" data-act="credcopy" data-t="${esc(`MateMagik Menengah\nID: ${C.id}${C.pw ? `\n${L('Kata laluan', 'Password')}: ${C.pw}` : ''}\n${location.href.split('#')[0]}`)}">📋 ${L('Salin', 'Copy')}</button>${Sync.pwReset() && C.uid ? `<button class="btn sm" data-act="kidpw" data-id="${esc(C.uid)}">✏️ ${L('Kata laluan baharu', 'New password')}</button>` : ''}<button class="btn sm ghost" data-act="credclose">✖</button></div></div>` : ''}
       ${(K.R || []).length ? `<div class="card"><h3>📨 ${L('Permintaan menyertai', 'Join requests')} (${K.R.length})</h3>${K.R.map((r) => `<div class="reqrow"><span><b>${esc(r.name || '-')}</b> <small>${esc(Sync.shownLogin ? Sync.shownLogin(r.email || '') : r.email || '')}</small></span><span><button class="btn sm primary" data-act="kmok" data-id="${esc(r.id)}">✅ ${L('Terima', 'Accept')}</button> <button class="btn sm" data-act="kmno" data-id="${esc(r.id)}">✖</button></span></div>`).join('')}</div>` : ''}
       <div class="card"><h3>👩‍🎓 ${L('Senarai pelajar', 'Student list')}</h3>${n ? `<div class="scroll"><table class="ntable kmtable"><tr><th>${L('Nama', 'Name')}</th><th>${L('Tingkatan', 'Form')}</th><th>XP</th><th>${L('Purata bab', 'Chapter avg')}</th><th>${L('7 hari', '7 days')}</th><th>${L('Aktif', 'Active')}</th><th></th></tr>
         ${c.students.map((sid) => { const m = M[sid] || {}, mm = m.mm || null, inf = (c.info || {})[sid] || {}; return `<tr><td><b>${esc((mm && mm.name) || m.name || inf.name || '-')}</b><br><small>${inf.lid ? `<a href="#" data-act="kmcred" data-id="${esc(sid)}">🆔 ${esc(inf.lid)}</a>` : esc(inf.email || '')}</small></td><td>${mm && mm.form ? T(mm.form) : '–'}</td><td>${mm ? mm.xp : '–'}</td><td>${mm && mm.avg != null ? mm.avg + '%' : '–'}</td><td>${mm ? pmin((mm.tw || []).reduce((a, b) => a + b, 0)) + ' min' : '–'}</td><td>${mm ? agoT(mm.at) : L('belum guna Menengah', 'not in Menengah yet')}</td><td><button class="btn sm danger" data-act="kmrm" data-id="${esc(sid)}" title="${L('Keluarkan', 'Remove')}">✖</button></td></tr>`; }).join('')}</table></div>` : `<p class="fine">${L('Belum ada pelajar. Buat ID pelajar di bawah atau kongsi kod kelas.', 'No students yet. Make a student ID below or share the class code.')}</p>`}</div>
@@ -627,14 +627,35 @@
   }
 
   // ---------- 🆔 child login IDs (Menengah) ----------
-  const idkList = () => (S.idk.loading ? '<div class="spin-sm"></div>' : S.idk.list.length ? S.idk.list.map((k) => `<div class="reqrow"><span><b>${esc((k.mm && k.mm.name) || k.name || '–')}</b><br><small>🆔 ${esc(k.lid || '')}</small></span><button class="btn sm" data-act="idsee" data-id="${esc(k.id)}">👁 ${L('Lihat ID & kata laluan', 'See ID & password')}</button></div>`).join('') : `<p class="fine">${L('Belum ada.', 'None yet.')}</p>`);
+  const pwNote = (c) => (!Sync.pwReset() ? '' : `<p class="fine">${c.pw ? L('⚠️ Salin atau tulis sekarang. Kata laluan ini dipaparkan sekali sahaja.', '⚠️ Copy it or write it down now. This password is shown only once.') : L('Kata laluan tidak boleh dilihat semula. Jika terlupa, tetapkan yang baharu.', 'The password cannot be seen again. If it is forgotten, set a new one.')}</p>`);
+  /** The parent or teacher types the new password (or keeps the random suggestion). Resolves to the password or null. */
+  function askKidPassword(name) {
+    const rnd = () => Sync.pwSuggest();
+    return new Promise((res) => {
+      const d = document.createElement('div'); d.className = 'gover modal';
+      d.innerHTML = `<form class="gover-c" autocomplete="off"><p style="font-weight:800;font-size:17px">✏️ ${L('Kata laluan baharu', 'New password')}${name ? ' — ' + esc(name) : ''}</p>
+        <label>${L('Kata laluan baharu', 'New password')}<input type="text" name="pw" required minlength="8" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" value="${rnd()}"></label>
+        <p class="fine">${L('8–30 aksara, tanpa jarak, bukan nombor sahaja. Kata laluan lama tidak akan berfungsi lagi.', '8–30 characters, no spaces, not only numbers. The old password will stop working.')}</p><p class="err"></p>
+        <div class="actions-row center"><button type="button" class="btn" data-r>🎲 ${L('Rawak', 'Random')}</button><button class="btn primary">${L('Tetapkan', 'Set it')}</button><button type="button" class="btn ghost" data-n>${L('Batal', 'Cancel')}</button></div></form>`;
+      document.body.appendChild(d);
+      const f = d.querySelector('form'); f.pw.focus(); f.pw.select();
+      d.querySelector('[data-r]').onclick = () => { f.pw.value = rnd(); f.pw.focus(); };
+      d.querySelector('[data-n]').onclick = () => { d.remove(); res(null); };
+      f.onsubmit = (e) => {
+        e.preventDefault(); e.stopPropagation(); const v = f.pw.value.trim();
+        if (!/^\S{8,30}$/.test(v)) { d.querySelector('.err').textContent = L('Guna 8–30 aksara, tanpa jarak.', 'Use 8–30 characters, no spaces.'); f.pw.focus(); return; }
+        d.remove(); res(v);
+      };
+    });
+  }
+  const idkList = () => (S.idk.loading ? '<div class="spin-sm"></div>' : S.idk.list.length ? S.idk.list.map((k) => `<div class="reqrow"><span><b>${esc((k.mm && k.mm.name) || k.name || '–')}</b><br><small>🆔 ${esc(k.lid || '')}</small></span><button class="btn sm" data-act="idsee" data-id="${esc(k.id)}">${Sync.pwReset() ? `🆔 ${L('ID & kata laluan baharu', 'ID & new password')}` : `👁 ${L('Lihat ID & kata laluan', 'See ID & password')}`}</button></div>`).join('') : `<p class="fine">${L('Belum ada.', 'None yet.')}</p>`);
   async function loadIdKids() { try { const [f, M] = await Promise.all([Sync.myFamily(), Sync.familyMembers()]); S.idk = { list: ((f && f.students) || []).map((id) => ({ id, ...(M[id] || {}) })) }; } catch (e) { S.idk = { list: [], err: e.message }; } const box = $('#idkList'); if (box) box.innerHTML = idkList(); else rerender(); } // only the list is redrawn, so typing in the form is never lost
   function viewKidsIdM() {
     if (!HAS_SYNC() || !Sync.user || ROLE() !== 'parent') return plainPage(`<div class="card"><p>${L('Untuk akaun ibu bapa sahaja.', 'For parent accounts only.')}</p></div>`);
     if (!S.idk) { S.idk = { loading: true, list: [] }; setTimeout(loadIdKids, 0); }
     const C = S.cred;
     return ownPage(`<h2 class="page-t">🆔 ${L('ID anak', 'Child IDs')} · ${L('Tingkatan 1–5', 'Form 1–5')}</h2>
-      ${C ? `<div class="card credcard"><h3>✅ ${L('Akaun anak sedia', 'Child account ready')}: ${esc(C.name || '')}</h3><p>${L('Anak log masuk di MateMagik Menengah dengan:', 'The child logs in to MateMagik Menengah with:')}</p><div class="credrow"><span>🆔 ID</span><b>${esc(C.id)}</b></div>${C.pw ? `<div class="credrow"><span>🔑 ${L('Kata laluan', 'Password')}</span><b>${esc(C.pw)}</b></div>` : ''}<div class="actions-row"><button class="btn sm" data-act="credcopy" data-t="${esc(`MateMagik Menengah\nID: ${C.id}${C.pw ? `\n${L('Kata laluan', 'Password')}: ${C.pw}` : ''}\n${location.href.split('#')[0]}`)}">📋 ${L('Salin', 'Copy')}</button><button class="btn sm ghost" data-act="credclose">✖</button></div></div>` : ''}
+      ${C ? `<div class="card credcard"><h3>${C.pw || !Sync.pwReset() ? `✅ ${L('Akaun anak sedia', 'Child account ready')}` : `🆔 ${L('Log masuk untuk', 'Login for')}`}: ${esc(C.name || '')}</h3><p>${L('Anak log masuk di MateMagik Menengah dengan:', 'The child logs in to MateMagik Menengah with:')}</p><div class="credrow"><span>🆔 ID</span><b>${esc(C.id)}</b></div>${C.pw ? `<div class="credrow"><span>🔑 ${L('Kata laluan', 'Password')}</span><b>${esc(C.pw)}</b></div>` : ''}${pwNote(C)}<div class="actions-row"><button class="btn sm" data-act="credcopy" data-t="${esc(`MateMagik Menengah\nID: ${C.id}${C.pw ? `\n${L('Kata laluan', 'Password')}: ${C.pw}` : ''}\n${location.href.split('#')[0]}`)}">📋 ${L('Salin', 'Copy')}</button>${Sync.pwReset() && C.uid ? `<button class="btn sm" data-act="kidpw" data-id="${esc(C.uid)}">✏️ ${L('Kata laluan baharu', 'New password')}</button>` : ''}<button class="btn sm ghost" data-act="credclose">✖</button></div></div>` : ''}
       <form class="card" id="idKidFormM" autocomplete="off"><h3>➕ ${L('Buat ID untuk anak (tanpa e-mel)', 'Make an ID for a child (no e-mail)')}</h3>
         <label>${L('Nama anak', 'Child\'s name')}<input name="name" required maxlength="40"></label>
         ${dobPicker('')}
@@ -1409,13 +1430,20 @@
     if (a === 'hwgo') { if (startTest(b.dataset.code, false, b.dataset.ch ? [b.dataset.ch] : null)) go('#/ujian/jalan'); return; }
     if (a === 'kmreload') { S.km = null; render(); return; }
     if (a === 'kmrm') { const c = S.km && S.km.c; if (!c) return; if (!(await ask(L('Keluarkan pelajar ini daripada kelas?', 'Remove this student from the class?'), L('Keluarkan', 'Remove')))) return; c.students = (c.students || []).filter((x) => x !== b.dataset.id); const inf = { ...(c.info || {}) }; delete inf[b.dataset.id]; c.info = inf; try { await Sync.saveClass(c); await Sync.dropMember(b.dataset.id); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } S.km = null; render(); return; }
-    if (a === 'kmcred') { e.preventDefault(); const c = await Sync.classCreds(b.dataset.id), inf = ((S.km && S.km.c && S.km.c.info) || {})[b.dataset.id] || {}; S.cred = c ? { ...c, name: c.name || inf.name } : { id: inf.lid, pw: '', name: inf.name }; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (a === 'kmcred') { e.preventDefault(); const c = await Sync.classCreds(b.dataset.id), inf = ((S.km && S.km.c && S.km.c.info) || {})[b.dataset.id] || {}; S.cred = c ? { ...c, uid: b.dataset.id, name: c.name || inf.name } : { id: inf.lid, pw: '', name: inf.name, uid: b.dataset.id }; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (a === 'pmreload') { S.pm = null; render(); return; }
     if (a === 'pmcsv') { pmCsv(); return; }
     if (a === 'pmprint') { window.print(); return; }
+    if (a === 'kidpw') {
+      const uid = b.dataset.id, np = await askKidPassword(S.cred && S.cred.name); if (!np) return;
+      b.disabled = true;
+      try { await Sync.setKidPassword((ROLE() === 'teacher' ? Sync.clsRef() : Sync.famRef()).collection('creds').doc(uid), np); S.cred = { ...S.cred, uid, pw: np }; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); toast('✅ ' + L('Kata laluan ditukar', 'Password changed')); }
+      catch (e2) { toast('⚠️ ' + esc(e2.message)); b.disabled = false; }
+      return;
+    }
     if (a === 'credclose') { S.cred = null; render(); return; }
     if (a === 'credcopy') { try { await navigator.clipboard.writeText(b.dataset.t); toast('📋 ' + L('Disalin', 'Copied')); } catch (e2) { toast(L('Tidak dapat salin — sila tulis.', 'Could not copy — please write it down.')); } return; }
-    if (a === 'idsee') { const c = await Sync.familyCreds(b.dataset.id), k = ((S.idk && S.idk.list) || []).find((x) => x.id === b.dataset.id) || {}; S.cred = c ? { ...c, name: c.name || k.name } : { id: k.lid, pw: '', name: k.name }; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+    if (a === 'idsee') { const c = await Sync.familyCreds(b.dataset.id), k = ((S.idk && S.idk.list) || []).find((x) => x.id === b.dataset.id) || {}; S.cred = c ? { ...c, uid: b.dataset.id, name: c.name || k.name } : { id: k.lid, pw: '', name: k.name, uid: b.dataset.id }; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
     if (a === 'joinapp') { try { await Sync.registerApp(); toast('✅ ' + L('Didaftarkan untuk MateMagik Tingkatan 1–5', 'Signed up for MateMagik Form 1–5')); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
     if (a === 'signout') { if (S.p && S.p.owner) { Store.clearCurrent(); S.p = null; } await Sync.signOut(); S.cloud = null; S.linking = null; S.authTab = 'in'; go('#/'); render(); return; }
     if (a === 'mkparent') { S.p.kind = 'parent'; S.p.who = b.dataset.w; setWho(b.dataset.w); Store.put(S.p); if (window.Sync && Sync.push) Sync.push(S.p); toast((b.dataset.w === 'ayah' ? '👨 ' : '👩 ') + L('Kini profil ' + whoName(b.dataset.w), 'Now the ' + whoName(b.dataset.w) + ' profile')); render(); return; }

@@ -201,7 +201,7 @@
     const db = live(), h = (LV.h = { pin, db, g: null, players: {}, answers: {}, key: null, unsub: [], roles: {} });
     h.unsub.push(gref(db, pin).onSnapshot((s) => { if (!s.exists) { h.g = { gone: true }; draw(); return; } h.g = s.data(); draw(); hostTick(); }, (e) => { h.err = e.message; draw(); }));
     h.seen = {};
-    h.unsub.push(gref(db, pin).collection('players').onSnapshot((s) => { h.players = {}; s.forEach((d) => (h.players[d.id] = d.data())); const now = Date.now(); s.docChanges().forEach((c) => { if (c.type !== 'removed') h.seen[c.doc.id] = now; }); updLobby(); }));
+    h.unsub.push(gref(db, pin).collection('players').onSnapshot((s) => { h.players = {}; s.forEach((d) => (h.players[d.id] = window.Sync.clean(d.data()))); const now = Date.now(); s.docChanges().forEach((c) => { if (c.type !== 'removed') h.seen[c.doc.id] = now; }); updLobby(); }));
     const hb = setInterval(() => { if (LV.h === h) updLobby(); }, 5000); h.unsub.push(() => clearInterval(hb)); // re-check who went offline
     gref(db, pin).collection('secret').doc('key').get().then((s) => { h.key = s.exists ? s.data() : { qs: [], roles: {} }; draw(); }).catch((e) => { h.err = e.message; draw(); });
   }
@@ -541,9 +541,9 @@
   async function playerListen(pin) {
     playerOpen(pin); const p = LV.p; if (p.uid || p.starting) return; p.starting = true;
     const lv = await window.Sync.liveApp(); p.uid = lv.uid; p.db = lv.db; const ref = gref(lv.db, pin);
-    p.unsub.push(ref.onSnapshot((s) => { const old = p.g; p.g = s.exists ? s.data() : { gone: true }; if (!old || old.i !== p.g.i || old.state !== p.g.state) { if (p.g.kind === 'blackgate' && window.BG && old && old.state !== p.g.state) window.BG.cue(p.g); p.pick = null; p.bg = {}; p.localStart = Date.now(); if (['q', 'night', 'vote'].includes(p.g.state)) beep('tick'); } draw(); playerTick(); }, () => { p.g = { gone: true }; draw(); }));
+    p.unsub.push(ref.onSnapshot((s) => { const old = p.g; p.g = s.exists ? window.Sync.tidy(s.data()) : { gone: true }; if (!old || old.i !== p.g.i || old.state !== p.g.state) { if (p.g.kind === 'blackgate' && window.BG && old && old.state !== p.g.state) window.BG.cue(p.g); p.pick = null; p.bg = {}; p.localStart = Date.now(); if (['q', 'night', 'vote'].includes(p.g.state)) beep('tick'); } draw(); playerTick(); }, () => { p.g = { gone: true }; draw(); }));
     p.unsub.push(ref.collection('players').doc(lv.uid).onSnapshot((s) => { const first = !p.me && s.exists, strip = (o) => { if (!o) return ''; const { hb, ...rest } = o; return JSON.stringify(rest); }, nx = s.exists ? s.data() : null, same = !first && strip(p.me) === strip(nx); p.me = nx; if (first) setTimeout(pBeat, 0); if (!s.exists && p.g && !p.g.gone) p.kicked = true; if (!same || !s.exists) draw(); }));
-    p.unsub.push(ref.collection('players').onSnapshot((s) => { p.all = {}; s.forEach((d) => (p.all[d.id] = d.data())); if (p.g && p.g.state === 'lobby') draw(); }));
+    p.unsub.push(ref.collection('players').onSnapshot((s) => { p.all = {}; s.forEach((d) => (p.all[d.id] = window.Sync.clean(d.data()))); if (p.g && p.g.state === 'lobby') draw(); }));
     p.unsub.push(ref.collection('roles').doc(lv.uid).onSnapshot((s) => { p.role = s.exists ? s.data() : null; draw(); }, () => {}));
     // heartbeat: tells the teacher's screen this phone is still online (every 8 s)
     pBeat(); const hb = setInterval(() => { if (LV.p === p) pBeat(); }, 8000); p.unsub.push(() => clearInterval(hb));

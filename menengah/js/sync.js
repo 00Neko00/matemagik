@@ -8,6 +8,17 @@
   const VER = '10.12.2';
   const L = (a, b) => (window.L ? window.L(a, b) : a);
   const load = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(L('Tiada sambungan internet.', 'No internet connection.'))); document.head.appendChild(s); });
+  // Records written by other accounts (pupils, parents, teachers, players): their text can never become page code.
+  const SWAP = { '<': '‹', '>': '›', '"': '”' };
+  const clean = (v) => (typeof v === 'string' ? v.replace(/[<>"]/g, (c) => SWAP[c]) : Array.isArray(v) ? v.map(clean) : v && Object.getPrototypeOf(v) === Object.prototype ? Object.fromEntries(Object.entries(v).map(([k, x]) => [clean(k), clean(x)])) : v);
+  // Question text is HTML (fractions, pictures). In a room made by someone else, anything that could run code is taken out.
+  const safeHtml = (h) => {
+    const t = document.createElement('template'); t.innerHTML = h;
+    t.content.querySelectorAll('script,style,iframe,object,embed,link,meta,base,form,template,animate,set,animateMotion,animateTransform').forEach((e) => e.remove());
+    t.content.querySelectorAll('*').forEach((e) => [...e.attributes].forEach((a) => { const v = a.value.replace(/\s+/g, '').toLowerCase(); if (/^on/i.test(a.name) || a.name === 'srcdoc' || (/^(href|src|xlink:href|action|formaction)$/i.test(a.name) && !/^(#|data:image\/)/.test(v))) e.removeAttribute(a.name); }));
+    return t.innerHTML;
+  };
+  const tidy = (v) => (typeof v === 'string' ? (v.includes('<') ? safeHtml(v) : v) : Array.isArray(v) ? v.map(tidy) : v && Object.getPrototypeOf(v) === Object.prototype ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, tidy(x)])) : v);
   const timers = {};
   let initP = null;
   // pupil login IDs made by a parent / teacher in MateMagik: "aiman.t3" = aiman.t3@murid.matemagik.app
@@ -34,6 +45,7 @@
   const Sync = {
     enabled: !!cfg.apiKey,
     ready: false,
+    clean, tidy,
     user: null,
     online: false,
 
@@ -240,8 +252,8 @@
     },
     async loadClasses() {
       this.classes = []; this.families = []; if (!this.user) return;
-      try { const f = await this.db.collection('families').where('students', 'array-contains', this.user.uid).get(); this.families = f.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { /* rules not updated yet */ }
-      try { const q = await this.db.collection('classes').where('students', 'array-contains', this.user.uid).get(); this.classes = q.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { /* rules not updated yet */ }
+      try { const f = await this.db.collection('families').where('students', 'array-contains', this.user.uid).get(); this.families = f.docs.map((d) => ({ id: d.id, ...clean(d.data()) })); } catch (e) { /* rules not updated yet */ }
+      try { const q = await this.db.collection('classes').where('students', 'array-contains', this.user.uid).get(); this.classes = q.docs.map((d) => ({ id: d.id, ...clean(d.data()) })); } catch (e) { /* rules not updated yet */ }
     },
     computePlan() {
       const a = this.acct || {}, now = Date.now();
@@ -259,12 +271,12 @@
     // ---------- family / class (Menengah's own Pantau + child IDs) ----------
     famRef(pid) { return this.db.collection('families').doc(pid || this.user.uid); },
     clsRef(tid) { return this.db.collection('classes').doc(tid || this.user.uid); },
-    async myFamily() { await this.init(); try { const d = await this.famRef().get(); return d.exists ? { id: d.id, ...d.data() } : null; } catch (e) { return null; } },
-    async familyMembers(pid) { await this.init(); try { const q = await this.famRef(pid).collection('members').get(); return Object.fromEntries(q.docs.map((d) => [d.id, d.data()])); } catch (e) { return {}; } },
+    async myFamily() { await this.init(); try { const d = await this.famRef().get(); return d.exists ? { id: d.id, ...clean(d.data()) } : null; } catch (e) { return null; } },
+    async familyMembers(pid) { await this.init(); try { const q = await this.famRef(pid).collection('members').get(); return Object.fromEntries(q.docs.map((d) => [d.id, clean(d.data())])); } catch (e) { return {}; } },
     async familyCreds(uid, pid) { await this.init(); try { const d = await this.famRef(pid).collection('creds').doc(uid).get(); return d.exists ? d.data() : null; } catch (e) { return null; } },
     async familyCancel(email) { try { await this.famRef().update({ invites: firebase.firestore.FieldValue.arrayRemove(email) }); } catch (e) { /* */ } },
-    async myClass() { await this.init(); try { const d = await this.clsRef().get(); return d.exists ? { id: d.id, ...d.data() } : null; } catch (e) { return null; } },
-    async classMembers() { await this.init(); try { const q = await this.clsRef().collection('members').get(); return Object.fromEntries(q.docs.map((d) => [d.id, d.data()])); } catch (e) { return {}; } },
+    async myClass() { await this.init(); try { const d = await this.clsRef().get(); return d.exists ? { id: d.id, ...clean(d.data()) } : null; } catch (e) { return null; } },
+    async classMembers() { await this.init(); try { const q = await this.clsRef().collection('members').get(); return Object.fromEntries(q.docs.map((d) => [d.id, clean(d.data())])); } catch (e) { return {}; } },
     idRe: ID_RE,
     async saveClass(c) {
       await this.init();
@@ -276,16 +288,16 @@
       try {
         const c = await this.db.collection('classCodes').doc(code.toUpperCase().trim()).get();
         if (!c.exists) throw new Error(L('Kod kelas tidak dijumpai.', 'Class code not found.'));
-        const { cls, name, teacherName } = c.data();
+        const { cls, name, teacherName } = clean(c.data());
         await this.clsRef(cls).collection('requests').doc(this.user.uid).set({ uid: this.user.uid, email: this.user.email, name: (this.acct && this.acct.name) || '', at: Date.now() });
         return { cls, name, teacherName };
       } catch (e) { throw e.code ? nice(e) : e; }
     },
-    async classRequests() { await this.init(); try { const q = await this.clsRef().collection('requests').get(); return q.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { return []; } },
+    async classRequests() { await this.init(); try { const q = await this.clsRef().collection('requests').get(); return q.docs.map((d) => ({ id: d.id, ...clean(d.data()) })); } catch (e) { return []; } },
     async dropRequest(sid) { try { await this.clsRef().collection('requests').doc(sid).delete(); } catch (e) { /* */ } },
     async dropMember(sid) { try { await this.clsRef().collection('members').doc(sid).delete(); } catch (e) { /* */ } },
     async classCreds(sid) { await this.init(); try { const d = await this.clsRef().collection('creds').doc(sid).get(); return d.exists ? d.data() : null; } catch (e) { return null; } },
-    async lookupEmail(email) { await this.init(); try { const d = await this.db.collection('emails').doc(email.toLowerCase().trim()).get(); return d.exists ? d.data() : null; } catch (e) { throw nice(e); } },
+    async lookupEmail(email) { await this.init(); try { const d = await this.db.collection('emails').doc(email.toLowerCase().trim()).get(); return d.exists ? clean(d.data()) : null; } catch (e) { throw nice(e); } },
     async classCreateKid(loginId, pw, prof, c) {
       await this.init(); const tid = this.user.uid;
       const r = await this.createIdAccount(loginId, pw, prof, { teacher: tid }, async (uid, kDb, email, id) => {

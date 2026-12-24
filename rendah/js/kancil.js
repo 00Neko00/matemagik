@@ -555,14 +555,14 @@
     onOff(); ON.code = code;
     ON.offs.push(rref(code).onSnapshot((s) => {
       if (!s.exists) { ON.err = L('Bilik telah ditutup.', 'The room was closed.'); ON.room = null; ON.code = ''; onOff(); if (SCREEN !== 'menu') { G = null; show('online'); } return; }
-      const d = s.data(), prev = ON.room; ON.room = d;
+      const d = window.Sync.tidy(s.data()), prev = ON.room; ON.room = d;
       if (!(d.seats || []).includes(myId())) { ON.err = L('Kamu telah dikeluarkan dari bilik.', 'You were removed from the room.'); ON.room = null; ON.code = ''; onOff(); G = null; show('online'); return; }
       if (d.state === 'play' && (!prev || prev.state !== 'play' || prev.round !== d.round)) { startRace(d); return; }
       if (d.state === 'lobby' && prev && prev.state !== 'lobby') { pset({ ready: false, fin: 0 }); G = null; show('online'); return; }
       if (SCREEN === 'online') show('online');
     }, (e) => { ON.err = e.message; if (SCREEN === 'online') show('online'); }));
     ON.offs.push(rref(code).collection('p').onSnapshot((q) => {
-      ON.ps = {}; q.forEach((d) => { ON.ps[d.id] = d.data(); });
+      ON.ps = {}; q.forEach((d) => { ON.ps[d.id] = window.Sync.clean(d.data()); });
       if (G && G.online) Object.entries(ON.ps).forEach(([id, v]) => { if (id === myId()) return; const g = G.ghosts[id] || (G.ghosts[id] = { x: v.x || 60, y: v.y || GY, rot: 0 }); Object.assign(g, { seat: ((ON.room && ON.room.seats) || []).indexOf(id), name: v.name, a: v.a, k: v.k, sp: v.s, face: v.d || 1, fin: v.fin, m: v.m || 0 }); if (v.x != null && v.at !== g.at) { if (g.at && g.lt != null && G.time > g.lt) g.vx = Math.max(-14, Math.min(14, (v.x - g.sx) / (G.time - g.lt))); else g.vx = 0; g.sx = v.x; g.lt = G.time; g.at = v.at; g.tx = v.x; g.ty = v.y; } if (g.tx == null) { g.tx = g.x; g.ty = g.y; } });
       if (SCREEN === 'online' || SCREEN === 'result') show(SCREEN);
     }));

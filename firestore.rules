@@ -336,6 +336,12 @@ service cloud.firestore {
       allow read, delete: if signedIn() && (me() == uid || isAdmin());
       allow list: if isAdmin();
     }
+    // record of admin actions: the admin can add and read, nobody can change or remove it
+    match /adminLog/{id} {
+      allow read: if isAdmin();
+      allow create: if isAdmin() && request.resource.data.keys().hasOnly(['at', 'act', 'uid', 'd']) && request.resource.data.at == request.time
+        && request.resource.data.act is string && request.resource.data.act.size() <= 20 && request.resource.data.d is string && request.resource.data.d.size() <= 80;
+    }
     match /feedback/{id} {
       allow create: if request.resource.data.keys().hasAll(['msg', 'at']) && request.resource.data.msg is string && request.resource.data.msg.size() < 4000;
       allow read, update, delete: if isAdmin();

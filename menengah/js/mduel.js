@@ -36,7 +36,7 @@
     offs.push(room(code).onSnapshot((s) => {
       if (!R || R.code !== code) return;
       if (!s.exists) { R.gone = true; redraw(); return; }
-      const d = s.data();
+      const d = Sync.tidy(s.data());
       R.d = d;
       if (!R.host && d.guest !== myUid()) { R.kicked = true; stop(); redraw(); return; }
       if (d.state === 'lobby' && R.lobbyRound !== d.round) { R.lobbyRound = d.round; R.ready = false; R.me = null; R.starting = false; R.celebrated = null; push(); }
@@ -45,7 +45,7 @@
     }, (e) => { R && (R.err = e.message); redraw(); }));
     offs.push(room(code).collection('p').onSnapshot((q) => {
       if (!R || R.code !== code) return;
-      R.ps = Object.fromEntries(q.docs.map((x) => [x.id, x.data()]));
+      R.ps = Object.fromEntries(q.docs.map((x) => [x.id, Sync.clean(x.data())]));
       R.seen = R.seen || {}; const now = Date.now();
       q.docChanges().forEach((c) => { if (c.type !== 'removed') R.seen[c.doc.id] = now; else delete R.seen[c.doc.id]; });
       autoStart();
@@ -89,7 +89,7 @@
     if (code.length !== 6) throw new Error(L('Kod mesti 6 aksara.', 'The code must be 6 characters.'));
     const s = await room(code).get();
     if (!s.exists) throw new Error(L('Bilik tidak dijumpai. Semak kod.', 'Room not found. Check the code.'));
-    const d = s.data();
+    const d = Sync.tidy(s.data());
     if (d.host === myUid()) { R = { code, host: true }; listen(code); return; }
     if (d.guest && d.guest !== myUid()) throw new Error(L('Bilik ini sudah penuh.', 'This room is already full.'));
     if (!d.guest) await room(code).update({ guest: myUid(), guestName: myName() });

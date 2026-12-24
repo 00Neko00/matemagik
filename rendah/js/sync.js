@@ -7,6 +7,17 @@
   const VER = '10.12.2';
   const L = (a, b) => (window.L ? window.L(a, b) : a);
   const load = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(L('Tiada sambungan internet.', 'No internet connection.'))); document.head.appendChild(s); });
+  // Records written by other accounts (pupils, parents, teachers, players): their text can never become page code.
+  const SWAP = { '<': '‹', '>': '›', '"': '”' };
+  const clean = (v) => (typeof v === 'string' ? v.replace(/[<>"]/g, (c) => SWAP[c]) : Array.isArray(v) ? v.map(clean) : v && Object.getPrototypeOf(v) === Object.prototype ? Object.fromEntries(Object.entries(v).map(([k, x]) => [clean(k), clean(x)])) : v);
+  // Question text is HTML (fractions, pictures). In a room made by someone else, anything that could run code is taken out.
+  const safeHtml = (h) => {
+    const t = document.createElement('template'); t.innerHTML = h;
+    t.content.querySelectorAll('script,style,iframe,object,embed,link,meta,base,form,template,animate,set,animateMotion,animateTransform').forEach((e) => e.remove());
+    t.content.querySelectorAll('*').forEach((e) => [...e.attributes].forEach((a) => { const v = a.value.replace(/\s+/g, '').toLowerCase(); if (/^on/i.test(a.name) || a.name === 'srcdoc' || (/^(href|src|xlink:href|action|formaction)$/i.test(a.name) && !/^(#|data:image\/)/.test(v))) e.removeAttribute(a.name); }));
+    return t.innerHTML;
+  };
+  const tidy = (v) => (typeof v === 'string' ? (v.includes('<') ? safeHtml(v) : v) : Array.isArray(v) ? v.map(tidy) : v && Object.getPrototypeOf(v) === Object.prototype ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, tidy(x)])) : v);
   const timers = {};
   let initP = null;
   // Child login IDs: a parent-made account with no real e-mail. Firebase still needs an e-mail, so "aiman.t3" is stored as aiman.t3@murid.matemagik.app
@@ -33,6 +44,7 @@
   const Sync = {
     enabled: !!cfg.apiKey,
     ready: false,
+    clean, tidy,
     user: null,
     online: false,
 
@@ -216,8 +228,8 @@
     async loadClasses() {
       this.classes = []; this.families = [];
       if (!this.user) return;
-      try { const f = await this.db.collection('families').where('students', 'array-contains', this.user.uid).get(); this.families = f.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { /* rules not updated yet */ }
-      try { const q = await this.db.collection('classes').where('students', 'array-contains', this.user.uid).get(); this.classes = q.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { /* rules not updated yet */ }
+      try { const f = await this.db.collection('families').where('students', 'array-contains', this.user.uid).get(); this.families = f.docs.map((d) => ({ id: d.id, ...clean(d.data()) })); } catch (e) { /* rules not updated yet */ }
+      try { const q = await this.db.collection('classes').where('students', 'array-contains', this.user.uid).get(); this.classes = q.docs.map((d) => ({ id: d.id, ...clean(d.data()) })); } catch (e) { /* rules not updated yet */ }
     },
     computePlan() {
       const a = this.acct || {}, now = Date.now();
@@ -383,8 +395,8 @@
       try { localStorage.setItem('mm_bg_block_' + this.user.uid, on ? '1' : '0'); } catch (e) { /* */ }
     },
     famRef(pid) { return this.db.collection('families').doc(pid || this.user.uid); },
-    async myFamily() { await this.init(); try { const d = await this.famRef().get(); return d.exists ? { id: d.id, ...d.data() } : null; } catch (e) { return null; } },
-    async familyMembers(pid) { await this.init(); try { const q = await this.famRef(pid).collection('members').get(); return Object.fromEntries(q.docs.map((d) => [d.id, d.data()])); } catch (e) { return {}; } },
+    async myFamily() { await this.init(); try { const d = await this.famRef().get(); return d.exists ? { id: d.id, ...clean(d.data()) } : null; } catch (e) { return null; } },
+    async familyMembers(pid) { await this.init(); try { const q = await this.famRef(pid).collection('members').get(); return Object.fromEntries(q.docs.map((d) => [d.id, clean(d.data())])); } catch (e) { return {}; } },
     async familyInvite(email, kidsCount) {
       await this.init(); email = String(email || '').toLowerCase().trim();
       if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error(L('E-mel tidak sah.', 'Invalid e-mail.'));
@@ -514,7 +526,7 @@
     },
     async coCancel(email) { try { await this.famRef().update({ coInvites: firebase.firestore.FieldValue.arrayRemove(email) }); } catch (e) { throw nice(e); } },
     async coRemove(uid) { try { await this.famRef().update({ coparents: firebase.firestore.FieldValue.arrayRemove(uid) }); } catch (e) { throw nice(e); } },
-    async myCoInvites() { await this.init(); const em = (this.user && this.user.email || '').toLowerCase(); if (!em) return []; try { const q = await this.db.collection('families').where('coInvites', 'array-contains', em).get(); return q.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { return []; } },
+    async myCoInvites() { await this.init(); const em = (this.user && this.user.email || '').toLowerCase(); if (!em) return []; try { const q = await this.db.collection('families').where('coInvites', 'array-contains', em).get(); return q.docs.map((d) => ({ id: d.id, ...clean(d.data()) })); } catch (e) { return []; } },
     async coAccept(pid) { const em = this.user.email.toLowerCase(), FV = firebase.firestore.FieldValue; try { await this.famRef(pid).update({ coparents: FV.arrayUnion(this.user.uid), coInvites: FV.arrayRemove(em) }); } catch (e) { throw nice(e); } },
     async coDecline(pid) { try { await this.famRef(pid).update({ coInvites: firebase.firestore.FieldValue.arrayRemove(this.user.email.toLowerCase()) }); } catch (e) { throw nice(e); } },
     async coLeave(pid) { try { await this.famRef(pid).update({ coparents: firebase.firestore.FieldValue.arrayRemove(this.user.uid) }); } catch (e) { throw nice(e); } },
@@ -524,9 +536,9 @@
       try {
         const q = await this.db.collection('families').where('coparents', 'array-contains', this.user.uid).get();
         return await Promise.all(q.docs.map(async (d) => {
-          const f = { id: d.id, ...d.data() };
+          const f = { id: d.id, ...clean(d.data()) };
           f.mem = await this.familyMembers(d.id);
-          try { const p = await this.db.collection('users').doc(d.id).collection('profiles').get(); f.kids = p.docs.map((x) => x.data().profile).filter(Boolean); } catch (e) { f.kids = []; }
+          try { const p = await this.db.collection('users').doc(d.id).collection('profiles').get(); f.kids = p.docs.map((x) => clean(x.data()).profile).filter(Boolean); } catch (e) { f.kids = []; }
           return f;
         }));
       } catch (e) { return []; }
@@ -546,12 +558,12 @@
     async familyRemove(uid) { try { await this.famRef().update({ students: firebase.firestore.FieldValue.arrayRemove(uid) }); await this.famRef().collection('members').doc(uid).delete().catch(() => {}); await this.famRef().collection('creds').doc(uid).delete().catch(() => {}); } catch (e) { throw nice(e); } },
     async familySyncPremium() { try { const f = await this.famRef().get(); if (f.exists) { const x = this.famPrem(); if (f.data().premium !== x.premium || (f.data().papps || 'both') !== x.papps) await this.famRef().update(x); } } catch (e) { /* */ } },
     async setPin(hash) { await this.init(); try { await this.udoc(this.user.uid).update({ pinHash: hash || null }); if (this.acct) this.acct.pinHash = hash || null; } catch (e) { throw nice(e); } },
-    async myInvites() { await this.init(); const em = (this.user && this.user.email || '').toLowerCase(); if (!em) return []; try { const q = await this.db.collection('families').where('invites', 'array-contains', em).get(); return q.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { return []; } },
+    async myInvites() { await this.init(); const em = (this.user && this.user.email || '').toLowerCase(); if (!em) return []; try { const q = await this.db.collection('families').where('invites', 'array-contains', em).get(); return q.docs.map((d) => ({ id: d.id, ...clean(d.data()) })); } catch (e) { return []; } },
     async acceptInvite(pid) { const em = this.user.email.toLowerCase(); try { await this.famRef(pid).update({ students: firebase.firestore.FieldValue.arrayUnion(this.user.uid), invites: firebase.firestore.FieldValue.arrayRemove(em) }); await this.loadClasses(); this.computePlan(); } catch (e) { throw nice(e); } },
     async declineInvite(pid) { try { await this.famRef(pid).update({ invites: firebase.firestore.FieldValue.arrayRemove(this.user.email.toLowerCase()) }); } catch (e) { throw nice(e); } },
     async leaveFamily(pid) { try { await this.famRef(pid).update({ students: firebase.firestore.FieldValue.arrayRemove(this.user.uid) }); await this.famRef(pid).collection('members').doc(this.user.uid).delete().catch(() => {}); await this.loadClasses(); this.computePlan(); } catch (e) { throw nice(e); } },
     clsRef(tid) { return this.db.collection('classes').doc(tid || this.user.uid); },
-    async myClass() { await this.init(); try { const d = await this.clsRef().get(); return d.exists ? { id: d.id, ...d.data() } : null; } catch (e) { throw nice(e); } },
+    async myClass() { await this.init(); try { const d = await this.clsRef().get(); return d.exists ? { id: d.id, ...clean(d.data()) } : null; } catch (e) { throw nice(e); } },
     async saveClass(c) {
       await this.init();
       const data = { teacher: this.user.uid, teacherName: c.teacherName || '', name: c.name || 'Kelas', tahun: c.tahun || 4, form: c.form || 4, code: c.code, students: c.students || [], info: c.info || {}, ...this.famPrem(), tasks: (c.tasks || []).slice(-12), updatedAt: Date.now() };
@@ -561,9 +573,9 @@
         return data;
       } catch (e) { throw nice(e); }
     },
-    async lookupEmail(email) { await this.init(); try { const d = await this.db.collection('emails').doc(email.toLowerCase().trim()).get(); return d.exists ? d.data() : null; } catch (e) { throw nice(e); } },
-    async classMembers() { await this.init(); try { const q = await this.clsRef().collection('members').get(); return Object.fromEntries(q.docs.map((d) => [d.id, d.data()])); } catch (e) { return {}; } },
-    async classRequests() { await this.init(); try { const q = await this.clsRef().collection('requests').get(); return q.docs.map((d) => ({ id: d.id, ...d.data() })); } catch (e) { return []; } },
+    async lookupEmail(email) { await this.init(); try { const d = await this.db.collection('emails').doc(email.toLowerCase().trim()).get(); return d.exists ? clean(d.data()) : null; } catch (e) { throw nice(e); } },
+    async classMembers() { await this.init(); try { const q = await this.clsRef().collection('members').get(); return Object.fromEntries(q.docs.map((d) => [d.id, clean(d.data())])); } catch (e) { return {}; } },
+    async classRequests() { await this.init(); try { const q = await this.clsRef().collection('requests').get(); return q.docs.map((d) => ({ id: d.id, ...clean(d.data()) })); } catch (e) { return []; } },
     async dropRequest(sid) { try { await this.clsRef().collection('requests').doc(sid).delete(); } catch (e) { /* */ } },
     async dropMember(sid) { try { await this.clsRef().collection('members').doc(sid).delete(); } catch (e) { /* */ } },
     // ---- student ----
@@ -572,7 +584,7 @@
       try {
         const c = await this.db.collection('classCodes').doc(code.toUpperCase().trim()).get();
         if (!c.exists) throw new Error(L('Kod kelas tidak dijumpai.', 'Class code not found.'));
-        const { cls, name, teacherName } = c.data();
+        const { cls, name, teacherName } = clean(c.data());
         await this.clsRef(cls).collection('requests').doc(this.user.uid).set({ uid: this.user.uid, email: this.user.email, name: (this.acct && this.acct.name) || '', at: Date.now() });
         return { cls, name, teacherName };
       } catch (e) { throw e.code ? nice(e) : e; }

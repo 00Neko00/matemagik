@@ -36,7 +36,7 @@
     // (Before, the newer copy simply replaced the other — a phone with less progress could undo levels.)
     const m = mergeSave(s, c);
     SAVE = Object.assign({ coins: 0, own: { kucing: ['oren'] }, sel: { a: 'kucing', k: 'oren' }, lv: {}, music: true, party: [] }, m || {});
-    migrateTop(SAVE.lv, 'top');
+    capCoins(); migrateTop(SAVE.lv, 'top');
     try { if (s) localStorage.setItem(SKEY() + '_bak', JSON.stringify(s)); localStorage.setItem(SKEY(), JSON.stringify(SAVE)); } catch (e) { /* */ }
     if (CFG.sync && JSON.stringify(m) !== JSON.stringify(c)) cloudSoon(); // the cloud copy is missing something → send the merged one up
   }
@@ -51,7 +51,8 @@
     return m;
   }
   function cloudSoon() { if (!CFG.sync) return; clearTimeout(syncT); syncT = setTimeout(() => { try { CFG.sync(JSON.parse(JSON.stringify(SAVE))); } catch (e) { /* */ } }, 1500); }
-  function save() { SAVE.t = Date.now(); try { localStorage.setItem(SKEY(), JSON.stringify(SAVE)); } catch (e) { /* */ } cloudSoon(); }
+  const capCoins = () => { SAVE.coins = Math.min(99999, Math.max(0, Math.round(+SAVE.coins || 0))); }; // full purse: 99,999
+  function save() { capCoins(); SAVE.t = Date.now(); try { localStorage.setItem(SKEY(), JSON.stringify(SAVE)); } catch (e) { /* */ } cloudSoon(); }
 
   // ---------------- animals & skins ----------------
   // skin: [id, ms, en, cost, main, light, dark, deco]

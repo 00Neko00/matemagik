@@ -20,9 +20,9 @@ await Promise.all([
   put('classes/' + guru2.uid, { students: [m1.uid, m2.uid, m3.uid] }), put(`classes/${guru2.uid}/creds/${m1.uid}`, { id: 'm1', pw: 'x' }),
 ]);
 
-let r = await reset(guru, m1.uid, 'baharu1'); ok(r.s === 200 && r.j.ok && !JSON.stringify(r.j).includes('baharu1'), 'guru menukar kata laluan muridnya', r);
-ok(await canLogin(m1.email, 'baharu1') && !(await canLogin(m1.email, 'lama123')), 'kata laluan baharu berfungsi, yang lama tidak');
-r = await reset(ibu, m2.uid, 'baharu2'); ok(r.s === 200 && await canLogin(m2.email, 'baharu2'), 'ibu bapa menukar kata laluan anaknya', r);
+let r = await reset(guru, m1.uid, 'baharu11'); ok(r.s === 200 && r.j.ok && !JSON.stringify(r.j).includes('baharu11'), 'guru menukar kata laluan muridnya', r);
+ok(await canLogin(m1.email, 'baharu11') && !(await canLogin(m1.email, 'lama123')), 'kata laluan baharu berfungsi, yang lama tidak');
+r = await reset(ibu, m2.uid, 'baharu22'); ok(r.s === 200 && await canLogin(m2.email, 'baharu22'), 'ibu bapa menukar kata laluan anaknya', r);
 
 const tolak = async (nm, who, k, s = 403, h) => { const x = await reset(who, k.uid, 'curi1234', h); ok(x.s === s && !(await canLogin(k.email, 'curi1234')), 'ditolak: ' + nm, x); };
 await tolak('guru lain, walaupun murid ditulis dalam kelas dan creds miliknya', guru2, m1);
@@ -38,5 +38,5 @@ await tolak('token palsu', { t: 'a'.repeat(30) + '.' + 'b'.repeat(30) + '.' }, m
 await tolak('laman web lain', guru, m1, 403, { origin: 'https://jahat.example' });
 for (const [nm, sid, pw, s] of [['kata laluan pendek', m1.uid, '123', 400], ['kata laluan ada jarak', m1.uid, 'abc def', 400], ['ID berbentuk laluan', '../users/' + m1.uid, 'curi1234', 400], ['murid tidak wujud', 'x'.repeat(28), 'curi1234', 403]]) { r = await reset(guru, sid, pw); ok(r.s === s, 'ditolak: ' + nm, r); }
 r = await fetch(W + '/tetapkan', { method: 'OPTIONS', headers: { origin: 'https://00neko00.github.io' } }); ok(r.status === 204 && r.headers.get('access-control-allow-origin') === 'https://00neko00.github.io', 'CORS untuk laman MateMagik');
-const many = []; for (let i = 0; i < 14; i++) many.push((await reset(ibu, m2.uid, 'baharu2')).s); ok(many.includes(429), 'had 10 kali seminit', many);
+const many = []; for (let i = 0; i < 14; i++) many.push((await reset(ibu, m2.uid, 'baharu22')).s); ok(many.includes(429), 'had 10 kali seminit', many);
 console.log(bad ? `${bad} GAGAL` : 'SEMUA LULUS'); process.exit(bad ? 1 : 0);

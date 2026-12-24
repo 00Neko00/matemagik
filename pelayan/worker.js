@@ -83,7 +83,7 @@ export default {
       let d; try { d = JSON.parse(text); } catch (e) { return out(400, 'data'); }
       const { sid, pw } = d || {};
       if (typeof sid !== 'string' || !/^[A-Za-z0-9]{10,128}$/.test(sid)) return out(400, 'data');
-      if (typeof pw !== 'string' || !/^\S{6,30}$/.test(pw)) return out(400, 'pw');
+      if (typeof pw !== 'string' || !/^\S{8,30}$/.test(pw)) return out(400, 'pw');
       const me = await callerOf(env, idToken);
       if (!me) return out(401, 'masuk');
       if (!(await env.HAD.limit({ key: me })).success) return out(429, 'had');

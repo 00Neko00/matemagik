@@ -13,7 +13,7 @@
 window.MM_CONFIG = {
   appName: 'MateMagik',
   // Versi laman web (tukar setiap kali ada kemas kini; dipaparkan di Profil)
-  webVersion: '2026.12.24a',
+  webVersion: '2026.12.24b',
   // Alamat laman web (untuk pautan 'kembali ke app' selepas set semula kata laluan)
   siteUrl: 'https://00neko00.github.io/matemagik/rendah/',
   // Laman rasmi (harga, tentang kami, hubungi) & app Menengah
@@ -29,9 +29,9 @@ window.MM_CONFIG = {
   kataLaluanUrl: '',
   // Admin (boleh urus pelan pengguna). Mesti sama dengan e-mel dalam firestore.rules.
   adminEmails: ['amirul12mukminin@gmail.com'],
-  // Halaman Admin: true = log masuk dengan Google sahaja (pengesahan dua langkah ikut akaun Google anda).
+  // Halaman Admin: 'pilih' = Google atau kata laluan; true = Google sahaja (pengesahan dua langkah ikut akaun Google anda).
   // Hidupkan Google dalam Firebase → Authentication → Sign-in method dahulu.
-  adminGoogle: false,
+  adminGoogle: 'pilih',
   // Had pelan Percuma
   free: { practicePerDay: 10, games: ['belon', 'kad', 'bs'] },
   // Harga sebulan (RM). Pelan tahunan = bayar 11 bulan, dapat 12 bulan (1 bulan percuma).

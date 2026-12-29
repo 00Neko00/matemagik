@@ -200,7 +200,15 @@
       if (s.has('both') || (s.has('rendah') && s.has('menengah'))) return 'both';
       return s.size ? [...s][0] : null;
     },
-    famPrem() { const x = this.ownApps(); return { premium: !!x, papps: x || 'both' }; },
+    famPrem() { const x = this.ownApps(); return { premium: !!x, papps: x || 'both', premUntil: x ? this.ownUntil() : null }; },
+    /** the last day of this account's OWN paid / temporary Premium (null = no end date: admin, pilot, unlimited) */
+    ownUntil(a) {
+      a = a || this.acct || {}; const now = Date.now();
+      if (this.isAdmin() || (a.pilot && !(this.pilotMeta && this.pilotMeta.until && this.pilotMeta.until < now)) || (a.plan === 'premium' && !a.planUntil)) return null;
+      return Math.max(a.plan === 'premium' && a.planUntil > now ? a.planUntil : 0, a.tempUntil > now ? a.tempUntil : 0) || null;
+    },
+    /** a class or family gives Premium only until its owner's last paid day */
+    shares(x) { return !!x.premium && !(x.premUntil && x.premUntil <= Date.now()); },
     /** Blackgate blocked for this account? 'parent' | 'teacher' | '' (a linked parent's family or the student's class switched it off) */
     bgBlock() {
       if (!this.user || this.isAdmin()) return '';
@@ -270,8 +278,28 @@
       } catch (e) { console.warn('account', e); this.acct = (this.acct && !this.acct.offline ? this.acct : null) || { role: info.role || 'student', profiles: [], plan: 'free', pilot: false, offline: true }; }
       await this.loadClasses();
       if (this.acct && this.acct.pilot) await this.pilotInfo();
-      this.computePlan();
+      this.computePlan(); this.syncShared();
       return this.acct;
+    },
+    // ---- stop Premium: nothing renews by itself, so stopping never shortens the paid time. The account turns Free after planUntil. ----
+    /** own paid plan: { state: 'on' | 'stopped' | 'ended', until } or null (free, pilot, temporary, class, family, no end date) */
+    paidPlan() {
+      const a = this.acct || {}; if (a.plan !== 'premium' || !a.planUntil) return null;
+      return { state: a.planUntil <= Date.now() ? 'ended' : a.cancelAt ? 'stopped' : 'on', until: a.planUntil, apps: a.planApps || 'both' };
+    },
+    async stopPremium(stop) {
+      await this.init(); const x = this.paidPlan();
+      if (!this.user || !x || x.state === 'ended') throw new Error(L('Tiada langganan aktif.', 'There is no active subscription.'));
+      if (navigator.onLine === false) throw new Error(L('Tiada sambungan internet.', 'No internet connection.'));
+      const cancelAt = stop ? Date.now() : null;
+      try { await this.udoc().update({ cancelAt }); } catch (e) { throw nice(e); }
+      this.acct.cancelAt = cancelAt; await this.syncShared();
+    },
+    /** keep the owner's class / family record in step with the owner's plan and its last day */
+    async syncShared() {
+      const a = this.acct; if (!this.user || !a || a.offline || a.cached) return;
+      const ref = a.role === 'teacher' ? this.clsRef() : a.role === 'parent' ? this.famRef() : null; if (!ref) return;
+      try { const d = await ref.get(); if (!d.exists) return; const o = d.data(), x = this.famPrem(); if (!!o.premium !== x.premium || (o.papps || 'both') !== x.papps || (o.premUntil || null) !== x.premUntil) await ref.update(x); } catch (e) { /* next time */ }
     },
     async loadClasses() {
       this.classes = []; this.families = []; if (!this.user) return;
@@ -314,9 +342,9 @@
       else if (a.pilot && !(this.pilotMeta && this.pilotMeta.until && this.pilotMeta.until < now)) { premium = true; source = 'pilot'; }
       else if (a.plan === 'premium' && this.covers(a.planApps) && (!a.planUntil || a.planUntil > now)) { premium = true; source = 'premium'; }
       else if (a.tempUntil && a.tempUntil > now && this.covers(a.tempApps)) { premium = true; source = 'temp'; }
-      else if (this.classes.some((c) => c.premium && this.covers(c.papps))) { premium = true; source = 'class'; }
-      else if ((this.families || []).some((f) => f.premium && this.covers(f.papps))) { premium = true; source = 'family'; }
-      this.plan = { premium, source, role: a.role || 'student', until: source === 'temp' ? a.tempUntil : source === 'pilot' ? ((this.pilotMeta && this.pilotMeta.until) || null) : (a.planUntil || null), pilotEnded: !!(a.pilot && this.pilotMeta && this.pilotMeta.until && this.pilotMeta.until < now), apps: source === 'premium' ? (a.planApps || 'both') : source === 'temp' ? (a.tempApps || 'both') : premium ? 'both' : null, own: this.ownApps(a), registered: this.registered(a) };
+      else if (this.classes.some((c) => this.shares(c) && this.covers(c.papps))) { premium = true; source = 'class'; }
+      else if ((this.families || []).some((f) => this.shares(f) && this.covers(f.papps))) { premium = true; source = 'family'; }
+      this.plan = { premium, source, role: a.role || 'student', until: source === 'temp' ? a.tempUntil : source === 'pilot' ? ((this.pilotMeta && this.pilotMeta.until) || null) : source === 'premium' ? (a.planUntil || null) : null, pilotEnded: !!(a.pilot && this.pilotMeta && this.pilotMeta.until && this.pilotMeta.until < now), apps: source === 'premium' ? (a.planApps || 'both') : source === 'temp' ? (a.tempApps || 'both') : premium ? 'both' : null, own: this.ownApps(a), registered: this.registered(a) };
       return this.plan;
     },
     // ---------- family / class (Menengah's own Pantau + child IDs) ----------

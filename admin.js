@@ -119,7 +119,9 @@
       const [reqs, fb, pilot, cls] = await Promise.all([Sync.adminList('upgrades').catch(() => []), Sync.adminList('feedback').catch(() => []), Sync.pilotInfo(), Sync.adminClasses()]);
       const fams = await Sync.db.collection('families').where('premium', '==', true).get().then((q) => q.docs.map((d) => ({ id: d.id, ...d.data() }))).catch(() => []);
       const inCls = {}; cls.forEach((c) => (c.students || []).forEach((id) => { inCls[id] = { premium: c.premium !== false, apps: c.papps || 'both', teacher: c.teacherName }; }));
-      const orphans = await Sync.adminOrphans(users.map((u) => u.id)).catch(() => []);
+      // a deleted user can leave Form 1–5 progress behind (the rules keep it for its owner only): do not list them as "unfinished"
+      const gone = await Sync.db.collection('adminLog').where('act', '==', 'padam').get().then((q) => q.docs.map((d) => d.data().uid)).catch(() => []);
+      const orphans = (await Sync.adminOrphans(users.map((u) => u.id)).catch(() => [])).filter((o) => !gone.includes(o.id));
       if (!S.noted) { S.noted = true; await note('masuk', '', /Android|iPhone|iPad|Windows|Mac|Linux/.exec(navigator.userAgent) || ''); }
       const log = await Sync.db.collection('adminLog').orderBy('at', 'desc').limit(12).get().then((q) => q.docs.map((d) => d.data())).catch(() => null);
       // classes / families still marked Premium although the owner's own plan has ended
@@ -134,14 +136,15 @@
   function planOf(u) {
     const A = S.A, now = Date.now(), c = A.inCls[u.id];
     if (u.pilot) return '🎉 ' + L('Perintis', 'Pilot') + ` <small>(${appName('both')})</small>`;
-    if (u.plan === 'premium' && (!u.planUntil || u.planUntil > now)) return `⭐ Premium <small>${appName(u.planApps)} · ${u.planUntil ? '→ ' + fmtDate(u.planUntil) : '∞'}</small>`;
+    if (u.plan === 'premium' && (!u.planUntil || u.planUntil > now)) return `⭐ Premium <small>${appName(u.planApps)} · ${u.planUntil ? '→ ' + fmtDate(u.planUntil) : '∞'}</small>${u.planUntil && u.cancelAt ? `<small class="adm-stop">${L('Dihentikan oleh pengguna', 'Cancelled by user')} · ${fmtDate(u.cancelAt)}</small>` : ''}`;
     if (u.tempUntil && u.tempUntil > now) return `⏳ ${L('Sementara', 'Temporary')} <small>${appName(u.tempApps)} → ${fmtDate(u.tempUntil)}</small>`;
     if (c && c.premium) return `⭐ ${L('Premium kelas', 'Class Premium')} <small>${esc(c.teacher || '')} · ${appName(c.apps)}</small>`;
     return L('Percuma', 'Free');
   }
+  const isAdm = (u) => Sync.adminEmails().includes(String(u.email || '').toLowerCase());
   const planSel = (uid) => `<select class="admsel" data-uid="${esc(uid)}"><option value="">${L('Tukar pelan…', 'Change plan…')}</option><option value="free">${L('Percuma', 'Free')}</option>
     ${['rendah', 'menengah', 'both'].map((a) => `<optgroup label="⭐ ${appName(a)}"><option value="m1:${a}">Premium 1 ${L('bulan', 'month')}</option><option value="y1:${a}">Premium 1 ${L('tahun', 'year')}</option><option value="inf:${a}">Premium ${L('tanpa had', 'no end')}</option></optgroup>`).join('')}
-    <option value="pilot">🎉 ${L('Perintis (kedua-dua app)', 'Pilot (both apps)')}</option><option value="del">🗑️ ${L('Padam pengguna', 'Delete user')}</option></select>`;
+    <option value="pilot">🎉 ${L('Perintis (kedua-dua app)', 'Pilot (both apps)')}</option></select>`;
 
   // ---------- small charts (inline SVG, no libraries) ----------
   const COLORS = { teacher: '#7c5cff', parent: '#22a35a', student: '#2ec5ff', other: '#f6b86b' };
@@ -213,7 +216,7 @@
         <p class="adm-count">${list.length} ${L('pengguna', 'users')}</p>
         <div class="adm-ulist">${list.map((u) => `<div class="adm-urow">${avatar(u)}<div class="adm-uinfo"><b>${esc(u.name || '—')}</b><small>${mail(u.email)}</small></div>
           <div class="adm-utags"><span class="adm-badge r-${esc(u.role)}">${roleName(u.role, u.ptype)}</span><span class="adm-tag">📱 ${Array.isArray(u.apps) ? u.apps.map((a) => (a === 'rendah' ? '🧒' : '🎓')).join(' ') : '🧒 🎓'}</span><span class="adm-tag">${(u.profiles || []).length} ${L('profil', 'prof.')}</span></div>
-          <div class="adm-uplan ${isPrem(u) ? 'prem' : ''}">${planOf(u)}<small>${L('daftar', 'joined')} ${ago(u.createdAt)}</small></div>${planSel(u.id)}</div>`).join('') || `<p class="adm-empty">🔎 ${L('Tiada padanan.', 'No matches.')}</p>`}</div></div>`;
+          <div class="adm-uplan ${isPrem(u) ? 'prem' : ''}">${planOf(u)}<small>${L('daftar', 'joined')} ${ago(u.createdAt)}</small></div><div class="adm-uact">${planSel(u.id)}${isAdm(u) ? '' : `<button class="btn sm danger" data-act="deluser" data-id="${esc(u.id)}">🗑️ ${L('Padam', 'Delete')}</button>`}</div></div>`).join('') || `<p class="adm-empty">🔎 ${L('Tiada padanan.', 'No matches.')}</p>`}</div></div>`;
   }
 
   function viewReqs() {
@@ -273,19 +276,32 @@
     render(`<div class="adm-ch"><h2 class="adm-title">${t[1]} ${t[2]}</h2>${tab === 'pilot' ? '' : eye()}</div>${body}`);
   }
 
+  // Two steps: the app data here, then the login itself in Firebase (a browser may not delete another person's login).
+  async function delUser(uid) {
+    const u = (S.A.users || []).find((x) => x.id === uid); if (!u || isAdm(u) || !(await sure())) return;
+    const em = String(u.email || ''), who = `<b>${esc(u.name || '—')}</b><br>${esc(em || uid)}`;
+    if (!(await ask(L(`Langkah 1 daripada 2: padam data pengguna ini?<br><br>${who}<br><br>Profil, kelas dan permohonan dipadam. Tidak boleh dibatalkan.`, `Step 1 of 2: delete this user's data?<br><br>${who}<br><br>Profiles, class and requests are deleted. This cannot be undone.`), L('Padam', 'Delete')))) return;
+    try { await Sync.adminDeleteUser(uid); await note('padam', uid); } catch (err) { toast('⚠️ ' + esc(err.message)); return; }
+    load();
+    const key = em || uid, url = `https://console.firebase.google.com/project/${encodeURIComponent((CFG.firebase || {}).projectId || '')}/authentication/users`;
+    const d = document.createElement('div'); d.className = 'gover modal';
+    d.innerHTML = `<div class="gover-c adm-del2"><p><b>✅ ${L('Data dipadam. Langkah 2 daripada 2: padam log masuk', 'Data deleted. Step 2 of 2: delete the login')}</b></p>
+      <p>${L('Selagi langkah ini belum dibuat, orang ini masih boleh log masuk dan akaun kosong akan dibuat semula.', 'Until this is done, this person can still log in, and an empty account is made again.')}</p>
+      <p><code>${esc(key)}</code> <button class="btn sm" data-c>📋 ${L('Salin', 'Copy')}</button></p>
+      <p class="fine">${L('Buka Firebase, tampal dalam kotak carian, tekan ⋮ pada baris itu, kemudian pilih “Delete account”.', 'Open Firebase, paste it in the search box, press ⋮ on that row, then choose “Delete account”.')}</p>
+      <div class="actions-row center"><a class="btn primary" href="${url}" target="_blank" rel="noopener">${L('Buka Firebase', 'Open Firebase')} ↗</a><button class="btn" data-n>${L('Tutup', 'Close')}</button></div></div>`;
+    document.body.appendChild(d); d.querySelector('[data-n]').onclick = () => d.remove();
+    d.querySelector('[data-c]').onclick = async () => { try { await navigator.clipboard.writeText(key); toast('📋 ' + L('Disalin', 'Copied')); } catch (x) { toast(esc(key)); } };
+  }
+
   function route() { const m = /[?&]t=(\w+)/.exec(location.hash); S.tab = m ? m[1] : 'home'; view(); }
 
   document.addEventListener('input', (e) => { if (e.target.id === 'admQ') { S.q = e.target.value; const pos = e.target.selectionStart; view(); const i = $('#admQ'); if (i) { i.focus(); i.setSelectionRange(pos, pos); } } });
   document.addEventListener('change', async (e) => {
     if (e.target.id === 'admSort') { S.sort = e.target.value; view(); return; }
     if (!e.target.matches('.admsel') || !e.target.value) return;
-    const v = e.target.value, uid = e.target.dataset.uid, u = S.A.users.find((x) => x.id === uid) || {}; e.target.value = '';
+    const v = e.target.value, uid = e.target.dataset.uid; e.target.value = '';
     if (!(await sure())) return;
-    if (v === 'del') {
-      if (!(await ask(L(`Padam data pengguna <b>${esc(u.email || uid)}</b> (profil, kelas, permohonan)? Tidak boleh dibatalkan. Log masuk (e-mel) dipadam di Firebase → Authentication.`, `Delete the data of <b>${esc(u.email || uid)}</b> (profiles, class, requests)? This cannot be undone. The login (e-mail) is deleted in Firebase → Authentication.`), L('Padam', 'Delete')))) return;
-      try { await Sync.adminDeleteUser(uid); await note('padam', uid); toast('🗑️ ' + L('Dipadam', 'Deleted')); load(); } catch (err) { toast('⚠️ ' + esc(err.message)); }
-      return;
-    }
     const [k, apps] = v.split(':'), D = 864e5, now = Date.now();
     const [plan, until, pilot] = { free: ['free', null, false], m1: ['premium', now + 31 * D, false], y1: ['premium', now + 366 * D, false], inf: ['premium', null, false], pilot: ['free', null, true] }[k];
     try { await Sync.adminSetPlan(uid, plan, until, pilot, apps || 'both'); await note('pelan', uid, v); toast('✅ ' + L('Pelan dikemas kini', 'Plan updated') + (apps ? ' · ' + appName(apps) : '')); load(); } catch (err) { toast('⚠️ ' + esc(err.message)); }
@@ -317,6 +333,7 @@
       try { await Sync.resetPassword(em); er.innerHTML = '<span style="color:#18a46b">📧 ' + L('Pautan set semula dihantar ke ', 'A reset link was sent to ') + esc(em) + L('. Semak juga folder Spam.', '. Check the Spam folder too.') + '</span>'; } catch (err) { er.textContent = err.message; }
       return;
     }
+    if (a === 'deluser') { await delUser(b.dataset.id); return; }
     if (a === 'stale') { if (!(await sure())) return; b.disabled = true; let n = 0; for (const x of A.stale || []) await Sync.db.collection(x.col).doc(x.id).update({ premium: false }).then(() => { n++; return note('pelan', x.id, x.col === 'classes' ? 'kelas: percuma' : 'keluarga: percuma'); }).catch(() => {}); toast(`✅ ${n}`); load(); return; }
     if (a === 'role') { S.role = b.dataset.r; view(); return; }
     if (a === 'premf') { S.prem = b.dataset.p; view(); return; }

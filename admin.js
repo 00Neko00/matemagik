@@ -18,7 +18,7 @@
 
   // ---- page shell: swap the public site for the admin page ----
   document.querySelectorAll('link[rel=stylesheet][href="site.css"]').forEach((l) => l.remove());
-  ['rendah/css/style.css', 'rendah/css/theme.css', 'admin.css?v=2'].forEach((h) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = h; document.head.appendChild(l); });
+  ['rendah/css/style.css', 'rendah/css/theme.css', 'admin.css?v=3'].forEach((h) => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = h; document.head.appendChild(l); });
   // only this site's own scripts and Firebase may run here; scripts written inside the page are blocked
   const csp = document.createElement('meta'); csp.httpEquiv = 'Content-Security-Policy';
   csp.content = `default-src 'self'; script-src 'self' https://www.gstatic.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://*.googleapis.com${window.MM_EMU ? ' http://127.0.0.1:* http://localhost:*' : ''}; frame-src https://*.firebaseapp.com; object-src 'none'; base-uri 'none'; form-action 'none'`;

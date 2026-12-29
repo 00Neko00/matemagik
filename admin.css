@@ -23,7 +23,8 @@ body.admin-page::before,body.admin-page::after{display:none}
 .adm-ic{width:40px;height:40px;border-radius:12px;border:1px solid var(--adm-line);background:var(--adm-card);color:var(--adm-ink);cursor:pointer;font-size:17px;box-shadow:var(--adm-shadow)}
 .adm-ic:hover{transform:translateY(-1px)}
 .admin-page .langsw{background:var(--adm-card);border:1px solid var(--adm-line)}
-.adm-body{padding:8px 28px 40px;max-width:1280px;width:100%}
+.adm-body{padding:8px 28px 40px;max-width:1560px;width:100%;margin-inline:auto}
+.adm:not(.adm-out) .adm-head{max-width:1560px;width:100%;margin-inline:auto}
 .adm-title{margin:8px 0 16px;font-size:1.35em}
 .adm-card{background:var(--adm-card);border:1px solid var(--adm-line);border-radius:18px;padding:16px 18px;box-shadow:var(--adm-shadow);margin-bottom:14px;color:var(--adm-ink)}
 .adm-card h3{margin:0;font-size:1.02em}

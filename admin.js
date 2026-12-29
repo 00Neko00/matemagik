@@ -72,7 +72,7 @@
       <div class="adm-main"><header class="adm-head">${signed ? `<div><small>${hi} 👋</small><h1>${esc(((S.A && S.A.me) || Sync.user.email || '').split('@')[0])}</h1></div>` : `<a class="adm-brand" href="./"><span class="logo">✦</span><b>MateMagik</b><small>Admin</small></a>`}
         <div class="adm-hact"><div class="langsw"><button data-act="lang" data-l="ms" class="${lang === 'en' ? '' : 'on'}">BM</button><button data-act="lang" data-l="en" class="${lang === 'en' ? 'on' : ''}">EN</button></div>
         <button class="adm-ic" data-act="theme" title="${L('Mod gelap / cerah', 'Dark / light mode')}">${dark() ? '☀️' : '🌙'}</button>${signed ? `<button class="adm-ic" data-act="reload" title="${L('Muat semula', 'Refresh')}">🔄</button><button class="adm-ic" data-act="logout" title="${L('Log keluar', 'Log out')}">🚪</button>` : ''}</div></header>
-        <main class="adm-body">${inner}</main></div></div>`;
+        <main class="adm-body">${signed && !Sync.user.emailVerified ? `<div class="adm-card"><p><b>⚠️ ${L('E-mel admin belum disahkan', 'The admin e-mail is not verified')}</b></p><p class="fine">${L('Peraturan Firebase terbaharu hanya menerima e-mel admin yang disahkan. Tekan butang ini, buka pautan dalam e-mel, kemudian muat semula halaman ini.', 'The newest Firebase rules only accept a verified admin e-mail. Press this button, open the link in the e-mail, then refresh this page.')}</p><button class="btn primary" data-act="verify">✉️ ${L('Hantar pautan pengesahan', 'Send the verification link')}</button></div>` : ''}${inner}</main></div></div>`;
   };
   const render = (inner) => { const y = window.scrollY; $('#app').innerHTML = shell(inner); window.scrollTo(0, y); };
 
@@ -113,7 +113,7 @@
     if (S.loading) return; S.loading = true;
     render(`<div class="adm-skel"><i></i><i></i><i></i><i></i><i></i><i></i></div><p class="fine center">${L('Memuatkan data…', 'Loading data…')}</p>`);
     try {
-      try { await Sync.user.getIdToken(true); } catch (e) { /* offline */ } // fresh log-in token
+      try { if (!Sync.user.emailVerified) await Sync.user.reload(); await Sync.user.getIdToken(true); } catch (e) { /* offline */ } // fresh log-in token
       let users;
       try { users = await Sync.adminUsers(); } catch (e1) { await new Promise((r) => setTimeout(r, 1500)); try { await Sync.user.getIdToken(true); } catch (e) { /* */ } try { users = await Sync.adminUsers(); } catch (e2) { throw new Error(`${e2.message} (${L('senarai pengguna', 'user list')} · ${esc((Sync.user && Sync.user.email) || '?')})`); } }
       const [reqs, fb, pilot, cls] = await Promise.all([Sync.adminList('upgrades').catch(() => []), Sync.adminList('feedback').catch(() => []), Sync.pilotInfo(), Sync.adminClasses()]);
@@ -324,6 +324,7 @@
     if (a === 'fbf') { S.fbf = b.dataset.f; view(); return; }
     if (a === 'theme') { try { localStorage.setItem('mm_adm_dark', dark() ? '0' : '1'); } catch (x) { /* */ } view(); return; }
     if (a === 'show') { S.show = !S.show; view(); return; }
+    if (a === 'verify') { b.disabled = true; try { Sync.auth.languageCode = lang; await Sync.user.sendEmailVerification(); toast('✉️ ' + L('Pautan dihantar. Semak juga folder Spam.', 'Link sent. Check Spam too.')); } catch (e2) { b.disabled = false; toast('⚠️ ' + (/too-many/.test(e2.code || '') ? L('Pautan sudah dihantar. Cuba lagi sebentar.', 'A link was already sent. Try again shortly.') : L('Tidak dapat dihantar. Semak internet.', 'Could not be sent. Check the internet.'))); } return; }
     if (a === 'google') { try { const r = await Sync.auth.signInWithPopup(gProv()); Sync.user = r.user;
       if (await dropBlank()) return viewLogin();
       if (!Sync.isAdmin() && !likeAdmin(r.user.email) && r.additionalUserInfo && r.additionalUserInfo.isNewUser) { S.msg = L('Akaun Google itu bukan admin: ', 'That Google account is not the admin: ') + hid(r.user.email); await r.user.delete().catch(() => {}); return viewLogin(); } // do not keep an empty account

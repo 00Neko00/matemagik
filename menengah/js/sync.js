@@ -14,8 +14,8 @@
   // Question text is HTML (fractions, pictures). In a room made by someone else, anything that could run code is taken out.
   const safeHtml = (h) => {
     const t = document.createElement('template'); t.innerHTML = h;
-    t.content.querySelectorAll('script,style,iframe,object,embed,link,meta,base,form,template,animate,set,animateMotion,animateTransform').forEach((e) => e.remove());
-    t.content.querySelectorAll('*').forEach((e) => [...e.attributes].forEach((a) => { const v = a.value.replace(/\s+/g, '').toLowerCase(); if (/^on/i.test(a.name) || a.name === 'srcdoc' || (/^(href|src|xlink:href|action|formaction)$/i.test(a.name) && !/^(#|data:image\/)/.test(v))) e.removeAttribute(a.name); }));
+    t.content.querySelectorAll('script,style,iframe,object,embed,link,meta,base,form,template,animate,set,animateMotion,animateTransform,noscript,noembed,noframes,xmp,plaintext,textarea,title,input,button,select,video,audio,annotation-xml,foreignObject').forEach((e) => e.remove());
+    t.content.querySelectorAll('*').forEach((e) => [...e.attributes].forEach((a) => { const v = a.value.replace(/\s+/g, '').toLowerCase(); if (/^on/i.test(a.name) || a.name === 'srcdoc' || (/^(href|src|xlink:href|action|formaction)$/i.test(a.name) && !/^(#|data:image\/)/.test(v)) || (a.name === 'style' && /url\(|position:(fixed|sticky|absolute)|expression|@import|\\/.test(v))) e.removeAttribute(a.name); else if (/[<>]/.test(a.value)) a.value = a.value.replace(/[<>]/g, (c) => SWAP[c]); }));
     return t.innerHTML;
   };
   const tidy = (v) => (typeof v === 'string' ? (v.includes('<') ? safeHtml(v) : v) : Array.isArray(v) ? v.map(tidy) : v && Object.getPrototypeOf(v) === Object.prototype ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, tidy(x)])) : v);
@@ -276,7 +276,35 @@
     async loadClasses() {
       this.classes = []; this.families = []; if (!this.user) return;
       try { const f = await this.db.collection('families').where('students', 'array-contains', this.user.uid).get(); this.families = f.docs.map((d) => ({ id: d.id, ...clean(d.data()) })); } catch (e) { /* rules not updated yet */ }
-      try { const q = await this.db.collection('classes').where('students', 'array-contains', this.user.uid).get(); this.classes = q.docs.map((d) => ({ id: d.id, ...clean(d.data()) })); } catch (e) { /* rules not updated yet */ }
+      try { const q = await this.db.collection('classes').where('students', 'array-contains', this.user.uid).get(); this.classes = await this._agreed(q.docs.map((d) => ({ id: d.id, ...clean(d.data()) }))); } catch (e) { /* rules not updated yet */ }
+    },
+    // A teacher can add a pupil by e-mail. Nothing is shared with that class until the pupil agrees. A pupil who used the class code,
+    // whose login the teacher made, or who already shares with the class has agreed before.
+    async _agreed(list) {
+      this.clsAsk = []; const a = this.acct || {}, ok = a.okCls || [], no = a.noCls || [], out = [], add = [];
+      for (const c of list) {
+        if (c.id === a.teacher || ok.includes(c.id)) { out.push(c); continue; } if (no.includes(c.id)) continue;
+        try { if ((await this.db.collection('classes').doc(c.id).collection('members').doc(this.user.uid).get()).exists) { out.push(c); add.push(c.id); } else this.clsAsk.push(c); } catch (e) { /* asked again next time */ }
+      }
+      if (add.length) { a.okCls = [...ok, ...add]; this.udoc().update({ okCls: firebase.firestore.FieldValue.arrayUnion(...add) }).catch(() => {}); }
+      return out;
+    },
+    async answerClass(id, yes) {
+      const FV = firebase.firestore.FieldValue, a = this.acct || {}, set = (o) => this.udoc().update(o);
+      try {
+        if (yes) { await set({ okCls: FV.arrayUnion(id), noCls: FV.arrayRemove(id) }); a.okCls = [...(a.okCls || []), id]; a.noCls = (a.noCls || []).filter((x) => x !== id); }
+        else { await this.db.collection('classes').doc(id).update({ students: FV.arrayRemove(this.user.uid) }).catch(async () => { await set({ noCls: FV.arrayUnion(id) }); a.noCls = [...(a.noCls || []), id]; }); }
+      } catch (e) { throw nice(e); }
+      await this.loadClasses(); this.computePlan();
+    },
+    // names, e-mails and login IDs of the class list: kept where only the teacher can read them (classmates can read the class record itself)
+    _infoRef() { return this.clsRef().collection('creds').doc('_info'); },
+    async _putInfo(info) { try { await this._infoRef().set({ info: info || {}, at: Date.now() }); return true; } catch (e) { return false; } },
+    async _withInfo(c) {
+      const old = c.info || {}; let mine = {}; try { const d = await this._infoRef().get(); if (d.exists) mine = clean(d.data().info || {}); } catch (e) { return c; }
+      c.info = { ...old, ...mine };
+      if (Object.keys(old).length && await this._putInfo(c.info)) this.clsRef().update({ info: {} }).catch(() => {});
+      return c;
     },
     computePlan() {
       const a = this.acct || {}, now = Date.now();
@@ -298,12 +326,12 @@
     async familyMembers(pid) { await this.init(); try { const q = await this.famRef(pid).collection('members').get(); return Object.fromEntries(q.docs.map((d) => [d.id, clean(d.data())])); } catch (e) { return {}; } },
     async familyCreds(uid, pid) { await this.init(); try { const d = await this.famRef(pid).collection('creds').doc(uid).get(); return d.exists ? d.data() : null; } catch (e) { return null; } },
     async familyCancel(email) { try { await this.famRef().update({ invites: firebase.firestore.FieldValue.arrayRemove(email) }); } catch (e) { /* */ } },
-    async myClass() { await this.init(); try { const d = await this.clsRef().get(); return d.exists ? { id: d.id, ...clean(d.data()) } : null; } catch (e) { return null; } },
+    async myClass() { await this.init(); try { const d = await this.clsRef().get(); return d.exists ? await this._withInfo({ id: d.id, ...clean(d.data()) }) : null; } catch (e) { return null; } },
     async classMembers() { await this.init(); try { const q = await this.clsRef().collection('members').get(); return Object.fromEntries(q.docs.map((d) => [d.id, clean(d.data())])); } catch (e) { return {}; } },
     idRe: ID_RE,
     async saveClass(c) {
       await this.init();
-      const data = { teacher: this.user.uid, teacherName: c.teacherName || '', name: c.name || 'Kelas', tahun: c.tahun || 4, form: c.form || 4, code: c.code, students: c.students || [], info: c.info || {}, ...this.famPrem(), tasks: (c.tasks || []).slice(-12), updatedAt: Date.now() };
+      const data = { teacher: this.user.uid, teacherName: c.teacherName || '', name: c.name || 'Kelas', tahun: c.tahun || 4, form: c.form || 4, code: c.code, students: c.students || [], info: (await this._putInfo(c.info)) ? {} : c.info || {}, ...this.famPrem(), tasks: (c.tasks || []).slice(-12), updatedAt: Date.now() };
       try { await this.clsRef().set(data); await this.db.collection('classCodes').doc(c.code).set({ cls: this.user.uid, name: data.name, teacherName: data.teacherName }); return data; } catch (e) { throw nice(e); }
     },
     async joinByCode(code) {
@@ -313,6 +341,7 @@
         if (!c.exists) throw new Error(L('Kod kelas tidak dijumpai.', 'Class code not found.'));
         const { cls, name, teacherName } = clean(c.data());
         await this.clsRef(cls).collection('requests').doc(this.user.uid).set({ uid: this.user.uid, email: this.user.email, name: (this.acct && this.acct.name) || '', at: Date.now() });
+        await this.udoc().update({ okCls: firebase.firestore.FieldValue.arrayUnion(cls) }).then(() => { if (this.acct) this.acct.okCls = [...(this.acct.okCls || []), cls]; }).catch(() => {});
         return { cls, name, teacherName };
       } catch (e) { throw e.code ? nice(e) : e; }
     },

@@ -689,6 +689,11 @@
     if (/^#\/(anak|profil|$)/.test(location.hash) || location.hash === '#/' || location.hash === '') rerenderKeepScroll();
   }
   const agoTxt = (t) => { if (!t) return '–'; const d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? L('hari ini', 'today') : d === 1 ? L('semalam', 'yesterday') : L(`${d} hari lalu`, `${d} days ago`); };
+  /** A teacher added this pupil by e-mail: ask first, share nothing before "Accept". */
+  function clsAskCards() {
+    return (Sync.clsAsk || []).map((c) => `<div class="famcard invite"><div>🏫 <b>${esc(c.teacherName || L('Seorang guru', 'A teacher'))}</b> ${L('mahu menambah anda ke kelas', 'wants to add you to the class')} <b>${esc(c.name || '')}</b>. ${L('Guru itu akan nampak nama dan kemajuan anda. Terima hanya jika anda kenal guru ini.', 'The teacher will see your name and progress. Accept only if you know this teacher.')}</div>
+        <div class="actions-row"><button class="btn primary sm" data-act="clsyes" data-id="${esc(c.id)}">✅ ${L('Terima', 'Accept')}</button><button class="btn sm" data-act="clsno" data-id="${esc(c.id)}">${L('Tolak', 'Decline')}</button></div></div>`).join('');
+  }
   function inviteCards() {
     const inv = S.invites || [], fams = Sync.families || [];
     return `${inv.map((f) => `<div class="famcard invite"><div>👪 <b>${esc(f.parentEmail || '')}</b> ${L('(ibu bapa) mahu menyambung akaun anda sebagai <b>ibu bapa</b>. Mereka boleh melihat kemajuan anda', 'wants to link your account as your <b>parent</b>. They will see your progress')}${f.premium ? L(' dan anda mendapat <b>⭐ Premium</b>!', ' and you get <b>⭐ Premium</b>!') : '.'}</div>
@@ -960,7 +965,7 @@
     const h = new Date().getHours();
     const greet = h < 12 ? L('Selamat pagi', 'Good morning') : h < 19 ? L('Selamat petang', 'Good afternoon') : L('Selamat malam', 'Good evening');
     return shell(`
-      ${ROLE() === 'student' && ((S.invites || []).length) ? inviteCards() : ''}
+      ${ROLE() === 'student' && ((S.invites || []).length) ? inviteCards() : ''}${clsAskCards()}
       ${ROLE() === 'student' || (ROLE() === 'parent' && S.p && S.p.kind !== 'parent') ? taskCards() : ''}
       ${ROLE() === 'teacher' || (S.p && S.p.kind === 'parent') ? viewPantau(true) : ''}
       <section class="hello">
@@ -1844,7 +1849,7 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
           <label class="check litesw"><input type="checkbox" data-act="lite" ${document.documentElement.classList.contains('lite') ? 'checked' : ''}> ⚡ <b>${L('Mod Lancar', 'Smooth mode')}</b> <small>${L('— kurang animasi & bayang, untuk telefon/komputer perlahan', '— fewer animations & shadows, for slower phones/computers')}</small></label>
           ${p.owner && Sync.enabled ? `<div class="plancard ${PREM() ? 'on' : ''}"><div><small>${L('Pelan', 'Plan')} · ${roleName(ROLE())}</small><b>${PREM() ? '⭐ ' : ''}${planLabel()}</b>${Sync.plan && Sync.plan.until ? `<small>${L('hingga', 'until')} ${fmtDate(Sync.plan.until)}</small>` : ''}</div><a class="btn sm ${PREM() ? '' : 'primary'}" href="#/premium">${PREM() ? L('Lihat', 'View') : L('Naik taraf', 'Upgrade')}</a></div>` : ''}
           ${ROLE() === 'teacher' ? `<a class="btn primary" href="#/kelas">🏫 ${L('Urus Kelas Saya', 'Manage My Class')}</a>` : ''}
-          ${ROLE() === 'student' ? `<div class="stucls"><h3 style="margin-top:16px">🏫 ${L('Kelas saya', 'My class')}</h3>${(Sync.classes || []).length ? Sync.classes.map((c) => `<div class="reqrow"><span><b>${esc(c.name)}</b><br><small>${esc(c.teacherName || '')}</small></span><span>${c.premium ? '⭐ Premium' : ''}</span></div>`).join('') : `<p class="fine">${L('Belum menyertai kelas.', 'Not in a class yet.')}</p>`}
+          ${ROLE() === 'student' ? `<div class="stucls"><h3 style="margin-top:16px">🏫 ${L('Kelas saya', 'My class')}</h3>${clsAskCards()}${(Sync.classes || []).length ? Sync.classes.map((c) => `<div class="reqrow"><span><b>${esc(c.name)}</b><br><small>${esc(c.teacherName || '')}</small></span><span>${c.premium ? '⭐ Premium' : ''}</span></div>`).join('') : `<p class="fine">${L('Belum menyertai kelas.', 'Not in a class yet.')}</p>`}
             <form id="joinForm" class="subj-row"><input name="code" required maxlength="8" placeholder="${L('Kod kelas', 'Class code')}" style="text-transform:uppercase"><button class="btn" type="submit">${L('Sertai', 'Join')}</button></form></div>` : ''}
           <h3 style="margin-top:20px">${L('Akaun', 'Account')}</h3>
           <div class="actions-row">
@@ -2213,7 +2218,7 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
         if (S.cls.students.includes(u.uid)) { er.textContent = L('Murid ini sudah ada dalam kelas.', 'This student is already in the class.'); return; }
         S.cls.students.push(u.uid); S.cls.info = { ...(S.cls.info || {}), [u.uid]: { name: u.name || '', email: em } };
         await Sync.saveClass(S.cls); await Sync.dropRequest(u.uid); S.clsReq = (S.clsReq || []).filter((r) => r.id !== u.uid);
-        toast(L(`✅ ${esc(u.name || em)} ditambah. Murid kini mendapat Premium.`, `✅ ${esc(u.name || em)} added. The student now gets Premium.`)); render();
+        toast(L(`✅ ${esc(u.name || em)} ditambah. Minta murid buka app dan tekan Terima.`, `✅ ${esc(u.name || em)} added. Ask the student to open the app and tap Accept.`)); render();
       } catch (e2) { er.textContent = e2.message; S.cls.students = S.cls.students.filter((x) => x !== undefined); }
       return;
     }
@@ -2409,6 +2414,7 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
         ${m.tests && m.tests.length ? `<p><b>📝 ${L('Ujian terkini', 'Recent tests')}:</b> ${m.tests.slice(0, 6).map((t) => t.s + '%').join(' · ')}</p>` : ''}
         <div class="actions-row center"><button class="btn" data-n>${L('Tutup', 'Close')}</button></div></div>`;
       document.body.appendChild(d); d.querySelector('[data-n]').onclick = () => d.remove(); d.onclick = (ev) => { if (ev.target === d) d.remove(); }; return; }
+    if (a === 'clsyes' || a === 'clsno') { b.disabled = true; try { await Sync.answerClass(b.dataset.id, a === 'clsyes'); cachePlan(); if (S.p && a === 'clsyes') Sync.pushSummary(S.p, true); toast(a === 'clsyes' ? '🏫 ' + L('Anda kini dalam kelas ini.', 'You are now in this class.') : L('Ditolak.', 'Declined.')); render(); } catch (e2) { b.disabled = false; toast('⚠️ ' + esc(e2.message)); } return; }
     if (a === 'famyes') { try { await Sync.acceptInvite(b.dataset.id); cachePlan(); S.invites = await Sync.myInvites(); if (S.p) Sync.pushSummary(S.p); confetti(); toast('👪 ' + L('Akaun disambung dengan ibu bapa!', 'Account linked with your parent!')); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
     if (a === 'famno') { try { await Sync.declineInvite(b.dataset.id); S.invites = await Sync.myInvites(); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
     if (a === 'famleave') { if (!(await ask(L('Putuskan sambungan dengan ibu bapa? Mereka tidak lagi melihat kemajuan anda.', 'Unlink from your parent? They will no longer see your progress.'), L('Putuskan', 'Unlink')))) return; try { await Sync.leaveFamily(b.dataset.id); cachePlan(); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }

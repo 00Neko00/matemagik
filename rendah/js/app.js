@@ -936,7 +936,7 @@
     </div></div>`;
   }
   function cachePlan() { try { if (Sync.user) localStorage.setItem('mm_plan_' + Sync.user.uid, JSON.stringify({ plan: Sync.plan, role: (Sync.acct && Sync.acct.role) || 'parent' })); } catch (e) { /* */ } }
-  function restorePlan(uid) { try { const x = JSON.parse(localStorage.getItem('mm_plan_' + uid) || 'null'); if (x && x.plan) { Sync.plan = x.plan; Sync.acct = Sync.acct || { role: x.role, cached: true }; } } catch (e) { /* */ } }
+  function restorePlan(uid) { try { const x = JSON.parse(localStorage.getItem('mm_plan_' + uid) || 'null'); if (x && x.plan) { if (x.plan.premium && x.plan.until && x.plan.until < Date.now()) x.plan = { ...x.plan, premium: false, source: null, until: null }; Sync.plan = x.plan; Sync.acct = Sync.acct || { role: x.role, cached: true }; } } catch (e) { /* */ } }
   /** after logging in: make sure the account document exists, then go to the right place for the role */
   function takeAfter() { try { const a = localStorage.getItem('mm_after'); localStorage.removeItem('mm_after'); if (a) { const m = a.match(/pkg=([a-z]+-[my])/); if (m) S.pkg = m[1].replace(/^(parent|student|teacher)/, ROLE()); } return a && a.startsWith('#/') ? a.replace(/pkg=[a-z]+-/, 'pkg=' + ROLE() + '-') : ''; } catch (e) { return ''; } }
   async function afterSignIn() {
@@ -1052,6 +1052,25 @@
       <p class="fine">⭐ ${L('Premium dibeli berasingan: pakej <b>Tahun 1–6</b>, atau pakej <b>Tahun 1–6 + Tingkatan 1–5</b> (jimat).', 'Premium is bought separately: the <b>Year 1–6</b> package, or the <b>Year 1–6 + Form 1–5</b> package (saves money).')}</p>
       <div class="actions-row"><button class="btn primary big" data-act="joinapp">✅ ${L('Daftar Tahun 1–6 (percuma)', 'Sign up for Year 1–6 (free)')}</button><a class="btn" href="../menengah/">🎓 ${L('Kembali ke Tingkatan 1–5', 'Back to Form 1–5')}</a><button class="btn" data-act="logout">🚪 ${L('Log keluar', 'Log out')}</button></div></div></main>`;
   }
+  /** Stop Premium: it stays until the last paid day, then the account is Free by itself. */
+  function stopCard() {
+    if (!Sync.user || !Sync.acct || Sync.acct.offline || Sync.acct.cached) return '';
+    const x = Sync.paidPlan(), src = (Sync.plan || {}).source, until = (Sync.plan || {}).until;
+    if (!x) {
+      const t = { pilot: L('Premium Perintis percuma. Tiada langganan untuk dihentikan.', 'Pilot Premium is free. There is no subscription to cancel.'), temp: L(`Premium sementara tamat sendiri pada <b>${fmtDate(until)}</b>.`, `Temporary Premium ends by itself on <b>${fmtDate(until)}</b>.`), premium: L('Premium anda tiada tarikh tamat dan tiada bayaran diambil secara automatik.', 'Your Premium has no end date and no payment is taken automatically.'), class: L('Premium anda datang daripada pelan guru kelas.', 'Your Premium comes from your class teacher\'s plan.'), family: L('Premium anda datang daripada pelan ibu bapa.', 'Your Premium comes from your parent\'s plan.') }[src];
+      return t ? `<div class="card stopcard"><p class="fine">ℹ️ ${t}</p></div>` : '';
+    }
+    const d = `<b>${fmtDate(x.until)}</b>`, h = `<h3>⭐ ${L('Langganan saya', 'My subscription')}</h3>`;
+    if (x.state === 'ended') return `<div class="card stopcard">${h}<p>${L(`Premium tamat pada ${d}. Akaun ini kini Percuma dan kemajuan masih disimpan.`, `Premium ended on ${d}. This account is now Free and your progress is kept.`)}</p></div>`;
+    if (x.state === 'stopped') return `<div class="card stopcard">${h}<p>✅ ${L(`Langganan dihentikan. Anda masih Premium hingga ${d}. Selepas itu akaun menjadi Percuma secara automatik.`, `Subscription cancelled. You still have Premium until ${d}. After that the account becomes Free automatically.`)}</p><button class="btn sm" data-act="stopundo">↩️ ${L('Batalkan pemberhentian', 'Undo cancellation')}</button></div>`;
+    return `<div class="card stopcard">${h}<p>${L(`Sudah dibayar hingga ${d} · ${APPNAME(x.apps)}. Tiada pembaharuan automatik.`, `Paid until ${d} · ${APPNAME(x.apps)}. It does not renew automatically.`)}</p><button class="btn sm danger" data-act="stopprem">${L('Berhenti langgan', 'Cancel Premium')}</button></div>`;
+  }
+  async function stopPremium(b, stop) {
+    const x = Sync.paidPlan(); if (!x) return; const d = `<b>${fmtDate(x.until)}</b>`;
+    if (stop && !(await ask(L(`Berhenti langgan Premium? Anda masih boleh guna Premium hingga ${d}. Selepas itu akaun menjadi Percuma. Kemajuan tidak dipadam.`, `Cancel Premium? You can still use Premium until ${d}. After that the account becomes Free. Your progress is not deleted.`) + (ROLE() === 'teacher' ? ' ' + L('Premium murid dalam kelas anda juga tamat pada tarikh itu.', 'Premium for the students in your class ends on the same day.') : ''), L('Berhenti langgan', 'Cancel Premium'), L('Kekalkan', 'Keep it')))) return;
+    b.disabled = true;
+    try { await Sync.stopPremium(stop); toast(stop ? '✅ ' + L('Langganan dihentikan', 'Subscription cancelled') : '⭐ ' + L('Pemberhentian dibatalkan', 'Cancellation undone')); cachePlan(); rerenderKeepScroll(); } catch (e) { b.disabled = false; toast('⚠️ ' + esc(e.message)); }
+  }
   function viewPremium(why) {
     const pl = Sync.plan || {}, acct = !!(S.p && S.p.owner), r = ROLE();
     const msg = { test: L('Ujian Rawak & Ujian Bab', 'Random & Chapter Tests'), kbat: L('Latihan KBAT', 'HOTS practice'), cert: L('Sijil Tamat Tahun', 'Year certificates'), game: L('Semua 20 permainan', 'All 20 games'), print: L('Cetak nota, lembaran kerja & kertas ujian', 'Printing notes, worksheets & test papers'), class: L('Kelas guru', 'Teacher class'), live: L('Permainan Kelas Langsung (Kuiz & Serigala Nombor)', 'Live Class Games (Quiz & Number Wolf)'), blackgate: L('Menjadi Moderator Blackgate Online (mana-mana akaun Premium, termasuk murid dalam kelas atau keluarga Premium)', 'Moderating Blackgate Online (any Premium account, including students in a Premium class or family)'), liveteacher: L('Menganjurkan Permainan Kelas Langsung (akaun Guru Premium)', 'Hosting Live Class Games (Premium Teacher account)'), practice: L(`Latihan tanpa had (Percuma: ${FREE().practicePerDay} set sehari)`, `Unlimited practice (Free: ${FREE().practicePerDay} sets a day)`) }[why];
@@ -1071,6 +1090,7 @@
       <section class="prem-hero"><div class="prem-star">⭐</div><h2>${L('MateMagik Premium', 'MateMagik Premium')}</h2>
         ${why ? `<p class="prem-why">🔒 <b>${msg}</b> ${L('ialah ciri Premium.', 'is a Premium feature.')}</p>` : ''}
         <p>${L('Pelan anda sekarang', 'Your plan now')}: <b class="planchip ${pl.premium ? 'on' : ''}">${planLabel()}</b>${pl.premium && pl.apps ? ` · ${APPNAME(pl.apps)}` : ''}${acct ? ` · ${roleName(r)}` : ''}</p>${!pl.premium && pl.own === 'menengah' ? `<p class="prem-why">ℹ️ ${L('Premium anda untuk <b>Tingkatan 1–5</b> sahaja. Untuk Tahun 1–6, pilih pakej <b>Tahun 1–6</b> atau <b>Tahun 1–6 + Tingkatan 1–5</b> di bawah.', 'Your Premium is for <b>Form 1–5</b> only. For Year 1–6, choose the <b>Year 1–6</b> or <b>Year 1–6 + Form 1–5</b> package below.')}</p>` : ''}</section>
+      ${acct ? stopCard() : ''}
       <div class="card"><div class="scroll"><table class="ntable prem-t"><tr><th></th><th>${L('Percuma', 'Free')}</th><th>⭐ Premium</th></tr>${rows.map(([n, f, p]) => `<tr><td>${n}</td><td>${cell(f)}</td><td>${cell(p)}</td></tr>`).join('')}</table></div></div>
       ${viewSubscribe(acct, r)}
       <div class="actions-row center"><button class="btn ghost" onclick="history.back()">← ${L('Kembali', 'Back')}</button></div>`, '#/');
@@ -2414,6 +2434,7 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
         ${m.tests && m.tests.length ? `<p><b>📝 ${L('Ujian terkini', 'Recent tests')}:</b> ${m.tests.slice(0, 6).map((t) => t.s + '%').join(' · ')}</p>` : ''}
         <div class="actions-row center"><button class="btn" data-n>${L('Tutup', 'Close')}</button></div></div>`;
       document.body.appendChild(d); d.querySelector('[data-n]').onclick = () => d.remove(); d.onclick = (ev) => { if (ev.target === d) d.remove(); }; return; }
+    if (a === 'stopprem' || a === 'stopundo') { if (await needPin()) await stopPremium(b, a === 'stopprem'); return; }
     if (a === 'clsyes' || a === 'clsno') { b.disabled = true; try { await Sync.answerClass(b.dataset.id, a === 'clsyes'); cachePlan(); if (S.p && a === 'clsyes') Sync.pushSummary(S.p, true); toast(a === 'clsyes' ? '🏫 ' + L('Anda kini dalam kelas ini.', 'You are now in this class.') : L('Ditolak.', 'Declined.')); render(); } catch (e2) { b.disabled = false; toast('⚠️ ' + esc(e2.message)); } return; }
     if (a === 'famyes') { try { await Sync.acceptInvite(b.dataset.id); cachePlan(); S.invites = await Sync.myInvites(); if (S.p) Sync.pushSummary(S.p); confetti(); toast('👪 ' + L('Akaun disambung dengan ibu bapa!', 'Account linked with your parent!')); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }
     if (a === 'famno') { try { await Sync.declineInvite(b.dataset.id); S.invites = await Sync.myInvites(); render(); } catch (e2) { toast('⚠️ ' + esc(e2.message)); } return; }

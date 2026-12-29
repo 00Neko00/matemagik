@@ -186,7 +186,15 @@
       if (s.has('both') || (s.has('rendah') && s.has('menengah'))) return 'both';
       return s.size ? [...s][0] : null;
     },
-    famPrem() { const x = this.ownApps(); return { premium: !!x, papps: x || 'both' }; },
+    famPrem() { const x = this.ownApps(); return { premium: !!x, papps: x || 'both', premUntil: x ? this.ownUntil() : null }; },
+    /** the last day of this account's OWN paid / temporary Premium (null = no end date: admin, pilot, unlimited) */
+    ownUntil(a) {
+      a = a || this.acct || {}; const now = Date.now();
+      if (this.isAdmin() || (a.pilot && !(this.pilotMeta && this.pilotMeta.until && this.pilotMeta.until < now)) || (a.plan === 'premium' && !a.planUntil)) return null;
+      return Math.max(a.plan === 'premium' && a.planUntil > now ? a.planUntil : 0, a.tempUntil > now ? a.tempUntil : 0) || null;
+    },
+    /** a class or family gives Premium only until its owner's last paid day */
+    shares(x) { return !!x.premium && !(x.premUntil && x.premUntil <= Date.now()); },
     isAdmin() { return !!(this.user && this.adminEmails().includes((this.user.email || '').toLowerCase())); },
     udoc(uid) { return this.db.collection('users').doc(uid || this.user.uid); },
     pilotRef() { return this.db.collection('meta').doc('pilot'); },
@@ -245,8 +253,28 @@
       } catch (e) { console.warn('account', e); this.acct = (this.acct && !this.acct.offline && !this.acct.cached ? this.acct : null) || { role: info.role || (this.acct && this.acct.role) || 'parent', profiles: [], plan: 'free', pilot: false, offline: true }; }
       await this.loadClasses();
       if (this.acct && this.acct.pilot) await this.pilotInfo();
-      this.computePlan();
+      this.computePlan(); this.syncShared();
       return this.acct;
+    },
+    // ---- stop Premium: nothing renews by itself, so stopping never shortens the paid time. The account turns Free after planUntil. ----
+    /** own paid plan: { state: 'on' | 'stopped' | 'ended', until } or null (free, pilot, temporary, class, family, no end date) */
+    paidPlan() {
+      const a = this.acct || {}; if (a.plan !== 'premium' || !a.planUntil) return null;
+      return { state: a.planUntil <= Date.now() ? 'ended' : a.cancelAt ? 'stopped' : 'on', until: a.planUntil, apps: a.planApps || 'both' };
+    },
+    async stopPremium(stop) {
+      await this.init(); const x = this.paidPlan();
+      if (!this.user || !x || x.state === 'ended') throw new Error(L('Tiada langganan aktif.', 'There is no active subscription.'));
+      if (navigator.onLine === false) throw new Error(L('Tiada sambungan internet.', 'No internet connection.'));
+      const cancelAt = stop ? Date.now() : null;
+      try { await this.udoc().update({ cancelAt }); } catch (e) { throw nice(e); }
+      this.acct.cancelAt = cancelAt; await this.syncShared();
+    },
+    /** keep the owner's class / family record in step with the owner's plan and its last day */
+    async syncShared() {
+      const a = this.acct; if (!this.user || !a || a.offline || a.cached) return;
+      const ref = a.role === 'teacher' ? this.clsRef() : a.role === 'parent' ? this.famRef() : null; if (!ref) return;
+      try { const d = await ref.get(); if (!d.exists) return; const o = d.data(), x = this.famPrem(); if (!!o.premium !== x.premium || (o.papps || 'both') !== x.papps || (o.premUntil || null) !== x.premUntil) await ref.update(x); } catch (e) { /* next time */ }
     },
     async loadClasses() {
       this.classes = []; this.families = [];
@@ -290,9 +318,9 @@
       else if (a.pilot && !(this.pilotMeta && this.pilotMeta.until && this.pilotMeta.until < now)) { premium = true; source = 'pilot'; }
       else if (a.plan === 'premium' && this.covers(a.planApps) && (!a.planUntil || a.planUntil > now)) { premium = true; source = 'premium'; }
       else if (a.tempUntil && a.tempUntil > now && this.covers(a.tempApps)) { premium = true; source = 'temp'; }
-      else if (this.classes.some((c) => c.premium && this.covers(c.papps))) { premium = true; source = 'class'; }
-      else if ((this.families || []).some((f) => f.premium && this.covers(f.papps))) { premium = true; source = 'family'; }
-      this.plan = { premium, source, role: a.role || 'parent', until: source === 'temp' ? a.tempUntil : source === 'pilot' ? ((this.pilotMeta && this.pilotMeta.until) || null) : (a.planUntil || null), pilotEnded: !!(a.pilot && this.pilotMeta && this.pilotMeta.until && this.pilotMeta.until < now), apps: source === 'premium' ? (a.planApps || 'both') : source === 'temp' ? (a.tempApps || 'both') : premium ? 'both' : null, own: this.ownApps(a), registered: this.registered(a) };
+      else if (this.classes.some((c) => this.shares(c) && this.covers(c.papps))) { premium = true; source = 'class'; }
+      else if ((this.families || []).some((f) => this.shares(f) && this.covers(f.papps))) { premium = true; source = 'family'; }
+      this.plan = { premium, source, role: a.role || 'parent', until: source === 'temp' ? a.tempUntil : source === 'pilot' ? ((this.pilotMeta && this.pilotMeta.until) || null) : source === 'premium' ? (a.planUntil || null) : null, pilotEnded: !!(a.pilot && this.pilotMeta && this.pilotMeta.until && this.pilotMeta.until < now), apps: source === 'premium' ? (a.planApps || 'both') : source === 'temp' ? (a.tempApps || 'both') : premium ? 'both' : null, own: this.ownApps(a), registered: this.registered(a) };
       return this.plan;
     },
     profileLimit() { const r = (this.acct && this.acct.role) || 'parent'; return r === 'parent' ? 5 : 1; },
@@ -385,10 +413,10 @@
         const days = (req.months || 1) >= 12 ? 365 : 31 * (req.months || 1);
         const until = start + days * 864e5;
         const apps = req.apps || 'both';
-        await this.udoc(uid).update({ plan: 'premium', planUntil: until, planApps: apps });
+        await this.udoc(uid).update({ plan: 'premium', planUntil: until, planApps: apps, cancelAt: null });
         await this.db.collection('upgrades').doc(uid).update({ status: 'lulus', decidedAt: Date.now(), until });
-        const c = await this.clsRef(uid).get(); if (c.exists) await this.clsRef(uid).update({ premium: true, papps: apps });
-        const fm = await this.famRef(uid).get().catch(() => null); if (fm && fm.exists) await this.famRef(uid).update({ premium: true, papps: apps }).catch(() => {});
+        const c = await this.clsRef(uid).get(); if (c.exists) await this.clsRef(uid).update({ premium: true, papps: apps, premUntil: until });
+        const fm = await this.famRef(uid).get().catch(() => null); if (fm && fm.exists) await this.famRef(uid).update({ premium: true, papps: apps, premUntil: until }).catch(() => {});
         return until;
       } catch (e) { throw nice(e); }
     },
@@ -401,6 +429,12 @@
       try {
         const u = await this.udoc(uid).get(); const d = u.exists ? u.data() : {};
         const ps = await this.udoc(uid).collection('profiles').get(); for (const x of ps.docs) await x.ref.delete();
+        // Form 1–5 and BelajarMagik progress: only once the Firestore rules let the admin remove it
+        for (const g of ['menengah', 'belajar']) { try { for (const x of (await this.udoc(uid).collection(g).get()).docs) await x.ref.delete(); } catch (e) { /* not allowed yet */ } }
+        // take the user out of other people's class and family lists, and remove their own family record
+        for (const col of ['classes', 'families']) { try { for (const x of (await this.db.collection(col).where('students', 'array-contains', uid).get()).docs) { await x.ref.update({ students: firebase.firestore.FieldValue.arrayRemove(uid) }); await x.ref.collection('members').doc(uid).delete().catch(() => {}); } } catch (e) { /* */ } }
+        await this.famRef(uid).delete().catch(() => {});
+        if (isIdEmail(d.email)) await this.db.collection('ids').doc(d.email.split('@')[0]).delete().catch(() => {});
         const c = await this.clsRef(uid).get(); if (c.exists) { const code = c.data().code; if (code) await this.db.collection('classCodes').doc(code).delete().catch(() => {}); await this.clsRef(uid).delete(); }
         if (d.email) await this.db.collection('emails').doc(d.email).delete().catch(() => {});
         await this.db.collection('upgrades').doc(uid).delete().catch(() => {});
@@ -434,7 +468,7 @@
         hasn't blocked it for them. Returns the field the game saves so the Firestore rule can check it, or null. */
     bgVia() {
       if (!this.user) return null;
-      const u = this.user.uid, ok = (x) => x.premium && (x.students || []).includes(u) && !x.noBlackgate && !(x.noBgHost || []).includes(u);
+      const u = this.user.uid, ok = (x) => this.shares(x) && (x.students || []).includes(u) && !x.noBlackgate && !(x.noBgHost || []).includes(u);
       const c = (this.classes || []).find(ok); if (c) return { viaClass: c.id };
       const f = (this.families || []).find(ok); if (f) return { viaFam: f.id };
       return null;
@@ -623,7 +657,7 @@
     async familyCreds(uid, pid) { await this.init(); try { const d = await this.famRef(pid).collection('creds').doc(uid).get(); return d.exists ? d.data() : null; } catch (e) { return null; } },
     async familyCancel(email) { try { await this.famRef().update({ invites: firebase.firestore.FieldValue.arrayRemove(email) }); } catch (e) { throw nice(e); } },
     async familyRemove(uid) { try { await this.famRef().update({ students: firebase.firestore.FieldValue.arrayRemove(uid) }); await this.famRef().collection('members').doc(uid).delete().catch(() => {}); await this.famRef().collection('creds').doc(uid).delete().catch(() => {}); } catch (e) { throw nice(e); } },
-    async familySyncPremium() { try { const f = await this.famRef().get(); if (f.exists) { const x = this.famPrem(); if (f.data().premium !== x.premium || (f.data().papps || 'both') !== x.papps) await this.famRef().update(x); } } catch (e) { /* */ } },
+    async familySyncPremium() { return this.syncShared(); },
     async setPin(hash) { await this.init(); try { await this.udoc(this.user.uid).update({ pinHash: hash || null }); if (this.acct) this.acct.pinHash = hash || null; } catch (e) { throw nice(e); } },
     async myInvites() { await this.init(); const em = (this.user && this.user.email || '').toLowerCase(); if (!em) return []; try { const q = await this.db.collection('families').where('invites', 'array-contains', em).get(); return q.docs.map((d) => ({ id: d.id, ...clean(d.data()) })); } catch (e) { return []; } },
     async acceptInvite(pid) { const em = this.user.email.toLowerCase(); try { await this.famRef(pid).update({ students: firebase.firestore.FieldValue.arrayUnion(this.user.uid), invites: firebase.firestore.FieldValue.arrayRemove(em) }); await this.loadClasses(); this.computePlan(); } catch (e) { throw nice(e); } },
@@ -685,10 +719,10 @@
     async adminSetPlan(uid, plan, until, pilot, apps) {
       await this.init();
       try {
-        const papps = pilot ? 'both' : apps || 'both', prem = plan === 'premium' || !!pilot;
-        await this.udoc(uid).update({ plan, planUntil: until || null, pilot: !!pilot, planApps: plan === 'premium' ? papps : null, ...(prem ? {} : { tempUntil: Date.now() }) });
-        const c = await this.clsRef(uid).get(); if (c.exists) await this.clsRef(uid).update({ premium: prem, papps });
-        const fm = await this.famRef(uid).get().catch(() => null); if (fm && fm.exists) await this.famRef(uid).update({ premium: prem, papps }).catch(() => {});
+        const papps = pilot ? 'both' : apps || 'both', prem = plan === 'premium' || !!pilot, premUntil = plan === 'premium' && !pilot ? until || null : null;
+        await this.udoc(uid).update({ plan, planUntil: until || null, pilot: !!pilot, planApps: plan === 'premium' ? papps : null, cancelAt: null, ...(prem ? {} : { tempUntil: Date.now() }) });
+        const c = await this.clsRef(uid).get(); if (c.exists) await this.clsRef(uid).update({ premium: prem, papps, premUntil });
+        const fm = await this.famRef(uid).get().catch(() => null); if (fm && fm.exists) await this.famRef(uid).update({ premium: prem, papps, premUntil }).catch(() => {});
       } catch (e) { throw nice(e); }
     },
     /** sign-ins whose account record was never saved (e.g. the sign-up was refused by older rules): progress exists, the account does not */

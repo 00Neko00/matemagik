@@ -6,7 +6,8 @@
      3. When the screen still stands upright (older app, iPhone, rotation lock on): the game itself is turned
         sideways, so it fills the phone when held sideways.
    Landscape layout (html.mm-land): the top bar and the touch buttons float over the game, so the game uses the whole screen.
-   Tablets, laptops and the rest of the app are not changed. */
+   Tablets held upright (html.mm-tegak): the game and its map fill the whole screen without turning it.
+   Laptops and the rest of the app are not changed. */
 (function () {
   'use strict';
   const de = document.documentElement;
@@ -16,6 +17,27 @@
   const native = () => !!(window.AndroidBridge && typeof window.AndroidBridge.setLandscape === 'function');
   const gameOpen = () => de.classList.contains('pk-open') && !de.classList.contains('pk-free') && !!document.querySelector('.pk-root'); // pk-free: the Animal Shop may turn either way
 
+  const TEGAK = `html.mm-tegak .pk-scr.pk-game{padding:0;gap:0}
+html.mm-tegak .pk-game .pk-stage canvas{border-radius:0;box-shadow:none}
+html.mm-tegak .pk-game .pk-hud{position:absolute;top:max(8px,env(safe-area-inset-top));left:10px;right:10px;z-index:6;pointer-events:none}
+html.mm-tegak .pk-game .pk-hud button{pointer-events:auto}
+html.mm-tegak .pk-game .pk-lv{text-shadow:0 1px 3px rgba(0,0,0,.8)}
+html.mm-tegak .pk-game .pk-touch{position:absolute;left:0;right:0;bottom:0;z-index:6;padding:0 14px max(14px,env(safe-area-inset-bottom));pointer-events:none}
+html.mm-tegak .pk-game .pk-touch button{pointer-events:auto}
+html.mm-tegak .pk-game .pk-stage .pk-coach{top:64px}
+html.mm-tegak .pk-scr.pk-map{min-height:100%;display:flex;flex-direction:column;padding-bottom:max(20px,env(safe-area-inset-bottom))}
+html.mm-tegak .pk-map .wp-world{flex:1;display:flex;flex-direction:column;padding:18px 18px 24px}
+html.mm-tegak .pk-map .wp-t b{font-size:28px}html.mm-tegak .pk-map .wp-t span{font-size:18px}
+html.mm-tegak .pk-map .wp-path{flex:1;grid-template-columns:repeat(2,1fr);grid-template-rows:repeat(5,1fr);align-items:center;gap:12px;margin:16px 8% 20px}
+html.mm-tegak .pk-map .wp-path .wp-n{grid-row:auto;grid-column:auto;width:clamp(72px,10.5vh,128px);height:clamp(72px,10.5vh,128px)}
+html.mm-tegak .pk-map .wp-path .wp-n:nth-child(4n+3){grid-column:2}html.mm-tegak .pk-map .wp-path .wp-n:nth-child(4n){grid-column:1}
+html.mm-tegak .pk-map .wp-path .wp-n:nth-child(1),html.mm-tegak .pk-map .wp-path .wp-n:nth-child(2){grid-row:1}
+html.mm-tegak .pk-map .wp-path .wp-n:nth-child(3),html.mm-tegak .pk-map .wp-path .wp-n:nth-child(4){grid-row:2}
+html.mm-tegak .pk-map .wp-path .wp-n:nth-child(5),html.mm-tegak .pk-map .wp-path .wp-n:nth-child(6){grid-row:3}
+html.mm-tegak .pk-map .wp-path .wp-n:nth-child(7),html.mm-tegak .pk-map .wp-path .wp-n:nth-child(8){grid-row:4}
+html.mm-tegak .pk-map .wp-path .wp-n:nth-child(9),html.mm-tegak .pk-map .wp-path .wp-n:nth-child(10){grid-row:5}
+html.mm-tegak .pk-map .wp-n b{font-size:32px}html.mm-tegak .pk-map .wp-n small{font-size:15px}
+html.mm-tegak .pk-map .wp-foot{font-size:18px}`;
   function css() {
     if (document.getElementById('mmLandCss')) return;
     const s = document.createElement('style'); s.id = 'mmLandCss';
@@ -59,7 +81,7 @@ html.mm-land .pk-map>.pk-top{position:relative;z-index:2;margin-bottom:-38px;poi
 html.mm-land .pk-map>.pk-top>*{pointer-events:auto}
 html.mm-land .pk-map .pk-coins{visibility:hidden}
 html.mm-land .pk-map .pk-ib{width:38px;height:38px;font-size:16px}
-html.mm-land .pk-map .wp-world{padding:6px 56px 6px;border-radius:14px}
+html.mm-land .pk-map .wp-world{padding:6px 56px 15px;border-radius:14px}
 html.mm-land .pk-map .wp-head .wp{width:36px;height:36px;font-size:15px}
 html.mm-land .pk-map .wp-t b{font-size:17px}html.mm-land .pk-map .wp-t span{font-size:13px}
 html.mm-land .pk-map .wp-path{gap:3vh 6px;margin:2vh 0 1vh}
@@ -78,6 +100,8 @@ html.mm-land .pk-scr.pk-online{display:grid;grid-template-columns:1fr 1fr;column
 html.mm-land .pk-online>*{grid-column:1/-1}
 html.mm-land .pk-online>.pk-card:not(.center){grid-column:auto}
 }`;
+    s.textContent += `
+${TEGAK}`;
     document.head.appendChild(s);
   }
 
@@ -130,7 +154,8 @@ html.mm-land .pk-online>.pk-card:not(.center){grid-column:auto}
   const isTouch = () => matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
   function tablet() {
     if (isPhone()) return; css();
-    const want = gameOpen() && isTouch() && window.innerWidth > window.innerHeight;
+    const main = gameOpen() && isTouch(), want = main && window.innerWidth > window.innerHeight, tegak = main && !want;
+    if (de.classList.contains('mm-tegak') !== tegak) { de.classList.toggle('mm-tegak', tegak); refit(); }
     if (de.classList.contains('mm-land') !== want) { de.classList.toggle('mm-land', want); refit(); }
   }
   function check() { if (gameOpen()) enter(); else exit(); tablet(); }

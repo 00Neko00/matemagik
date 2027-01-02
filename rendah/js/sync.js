@@ -6,7 +6,7 @@
   const cfg = (window.MM_CONFIG && window.MM_CONFIG.firebase) || {};
   const VER = '10.12.2';
   const L = (a, b) => (window.L ? window.L(a, b) : a);
-  const load = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error(L('Tiada sambungan internet.', 'No internet connection.'))); document.head.appendChild(s); });
+  const load = (src) => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.async = false; s.onload = res; s.onerror = () => rej(new Error(L('Tiada sambungan internet.', 'No internet connection.'))); document.head.appendChild(s); });
   // Records written by other accounts (pupils, parents, teachers, players): their text can never become page code.
   const SWAP = { '<': '‹', '>': '›', '"': '”' };
   const clean = (v) => (typeof v === 'string' ? v.replace(/[<>"]/g, (c) => SWAP[c]) : Array.isArray(v) ? v.map(clean) : v && Object.getPrototypeOf(v) === Object.prototype ? Object.fromEntries(Object.entries(v).map(([k, x]) => [clean(k), clean(x)])) : v);
@@ -54,9 +54,7 @@
       if (initP) return initP;
       initP = (async () => {
         const base = `https://www.gstatic.com/firebasejs/${VER}`;
-        await load(`${base}/firebase-app-compat.js`);
-        await load(`${base}/firebase-auth-compat.js`);
-        await load(`${base}/firebase-firestore-compat.js`);
+        await Promise.all(['app', 'auth', 'firestore'].map((x) => load(`${base}/firebase-${x}-compat.js`))); // downloaded together, run in this order
         firebase.initializeApp(cfg);
         this.auth = firebase.auth();
         this.db = firebase.firestore();
@@ -222,6 +220,7 @@
       const pk = 'mm_pending_' + email;
       if (info.role) { try { localStorage.setItem(pk, JSON.stringify(info)); } catch (e) { /* */ } }
       else { try { const pend = JSON.parse(localStorage.getItem(pk) || 'null'); if (pend) info = { ...pend, profiles: [...new Set([...(pend.profiles || []), ...(info.profiles || [])])].slice(0, pend.role === 'parent' ? 5 : 1) }; } catch (e) { /* */ } }
+      const shared = this._sharedQ(); // asked at the same time as the account, used after it
       try {
         const cur = await ref.get();
         if (cur.exists) {
@@ -251,7 +250,7 @@
           try { await this.db.collection('emails').doc(email).set({ uid: this.user.uid, role: this.acct.role, name: this.acct.name || '' }); } catch (e) { console.warn('email index', e); }
         }
       } catch (e) { console.warn('account', e); this.acct = (this.acct && !this.acct.offline && !this.acct.cached ? this.acct : null) || { role: info.role || (this.acct && this.acct.role) || 'parent', profiles: [], plan: 'free', pilot: false, offline: true }; }
-      await this.loadClasses();
+      await this.loadClasses(shared);
       if (this.acct && this.acct.pilot) await this.pilotInfo();
       this.computePlan(); this.syncShared();
       return this.acct;
@@ -276,11 +275,14 @@
       const ref = a.role === 'teacher' ? this.clsRef() : a.role === 'parent' ? this.famRef() : null; if (!ref) return;
       try { const d = await ref.get(); if (!d.exists) return; const o = d.data(), x = this.famPrem(); if (!!o.premium !== x.premium || (o.papps || 'both') !== x.papps || (o.premUntil || null) !== x.premUntil) await ref.update(x); } catch (e) { /* next time */ }
     },
-    async loadClasses() {
+    /** the families and classes this account belongs to; null where the rules refuse or the network fails */
+    _sharedQ() { return Promise.all(['families', 'classes'].map((n) => this.db.collection(n).where('students', 'array-contains', this.user.uid).get().catch(() => null))); },
+    async loadClasses(shared) {
       this.classes = []; this.families = [];
       if (!this.user) return;
-      try { const f = await this.db.collection('families').where('students', 'array-contains', this.user.uid).get(); this.families = f.docs.map((d) => ({ id: d.id, ...clean(d.data()) })); } catch (e) { /* rules not updated yet */ }
-      try { const q = await this.db.collection('classes').where('students', 'array-contains', this.user.uid).get(); this.classes = await this._agreed(q.docs.map((d) => ({ id: d.id, ...clean(d.data()) }))); } catch (e) { /* rules not updated yet */ }
+      const [f, q] = await (shared || this._sharedQ());
+      if (f) this.families = f.docs.map((d) => ({ id: d.id, ...clean(d.data()) }));
+      if (q) this.classes = await this._agreed(q.docs.map((d) => ({ id: d.id, ...clean(d.data()) })));
     },
     // A teacher can add a pupil by e-mail. Nothing is shared with that class until the pupil agrees. A pupil who used the class code,
     // whose login the teacher made, or who already shares with the class has agreed before.

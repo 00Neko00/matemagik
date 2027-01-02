@@ -526,9 +526,9 @@
   // ---------- auto-run (the host is playing too, so nobody has to press the big buttons) ----------
   function autoRun(g, h) {
     const key = g.state + ':' + g.round + ':' + (g.only ? 'r' : ''); if (h.autoKey === key) return; h.autoKey = key; clearTimeout(h.autoT);
-    const n = alive().length, wait = g.state === 'role' ? 30000 : g.state === 'day' ? dayMins(n) * 60000 : g.state === 'verdict' ? ((g.verdict || {}).tie ? 15000 : 12000) : 0;
+    const n = alive().length, demo = !alive().some((id) => !K().isBot(id)), wait = g.state === 'day' && demo ? 12000 : g.state === 'role' ? 30000 : g.state === 'day' ? dayMins(n) * 60000 : g.state === 'verdict' ? ((g.verdict || {}).tie ? 15000 : 12000) : 0;
     if (!wait) return;
-    if (g.state === 'day') setTimeout(() => { if (!h.clock) click('bgclock'); }, 400); // start the visible discussion clock
+    if (g.state === 'day' && !demo) setTimeout(() => { if (!h.clock) click('bgclock'); }, 400); // start the visible discussion clock
     h.autoT = setTimeout(() => { const G = H() && H().g; if (!G || G.state !== g.state || G.round !== g.round) return;
       click(g.state === 'role' ? 'bgnight' : g.state === 'day' ? 'bgvote' : (G.verdict || {}).tie ? 'bgrevote' : 'bgnext').catch(() => {}); }, wait);
   }

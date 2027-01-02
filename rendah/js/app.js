@@ -1942,17 +1942,18 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
   }
 
   // ---------------- router ----------------
-  function render() {
+  /** ke: draw into this detached element instead of the page (live games compare it with what is on screen) */
+  function render(ke) {
     if (location.hash === '#/' || location.hash === '#') history.replaceState(null, '', location.pathname + location.search); // home / log-in page: clean address, no "#/"
     const raw = location.hash.slice(1) || '/';
     const [path, qs] = raw.split('?');
     const params = new URLSearchParams(qs || '');
     const parts = path.split('/').filter(Boolean);
-    const app = $('#app');
+    const app = ke || $('#app');
     if (S.tick && parts[0] !== 'ujian') clearInterval(S.tick);
     window.GAMES && window.GAMES.stop();
     const pageKey = (S.p ? 'p:' : 'l:') + path + '|' + (S.p ? '' : (S.loginTab || '') + (S.forgotSent ? '+' : ''));
-    const enter = () => { if (S.lastPage !== pageKey) { S.lastPage = pageKey; app.classList.remove('pg-enter'); void app.offsetWidth; app.classList.add('pg-enter'); clearTimeout(S.enterT); S.enterT = setTimeout(() => app.classList.remove('pg-enter'), 900); } };
+    const enter = () => { if (!ke && S.lastPage !== pageKey) { S.lastPage = pageKey; app.classList.remove('pg-enter'); void app.offsetWidth; app.classList.add('pg-enter'); clearTimeout(S.enterT); S.enterT = setTimeout(() => app.classList.remove('pg-enter'), 900); } };
     if (parts[0] === 'admin') { location.replace('../#/admin' + (params.get('t') ? '?t=' + params.get('t') : '')); return; } // one Admin page for both apps, on the main site
     if (parts[0] === 'premium' && /^(rendah|menengah|both)$/.test(params.get('app') || '') && S.pkgAppsFrom !== location.hash) { S.pkgApps = params.get('app'); S.pkgAppsFrom = location.hash; } // once per link, so the user can still change it
     if (Sync.user && Sync.acct && !Sync.registered()) { app.innerHTML = viewJoinApp(); enter(); return; } // signed up in Tingkatan 1–5 only: sign up here first
@@ -2019,11 +2020,12 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
     enter();
     if (parts[0] === 'main' && parts[1] && $('#gameArea')) { const t = +(params.get('t') || S.p.tahun), id = parts[1]; window.GAMES.start(id, $('#gameArea'), t, (sc, det) => gameDone(id, t, sc, det)); }
     const inp = $('#subjForm input[name=ans]:not([disabled])') || $('#testSubj input[name=ans]'); if (inp && window.innerWidth > 820) inp.focus();
-    window.scrollTo(0, 0);
+    if (!ke) window.scrollTo(0, 0);
   }
   // re-draw the page but keep the scroll position AND anything typed into forms (data that arrives late — e.g. the
   // family board — must not wipe a half-filled form)
   function rerenderKeepScroll() {
+    if (/^#\/(live|sertai)/.test(location.hash) && window.LIVE_CORE) { window.LIVE_CORE.draw(); return; } // a live game on screen: change only what differs, no flash
     const y = window.scrollY, keep = [], act = document.activeElement;
     let focus = null;
     const sel = (n) => (n.startsWith('dob:') ? `[data-dob="${n.slice(4)}"]` : `[name="${CSS.escape(n)}"]`);
@@ -2511,10 +2513,11 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
     try {
       await Sync.init();
       if (!Sync.user || Sync.user.uid !== S.p.owner) { S.p = null; Store.clearCurrent(); render(); return; } // signed out elsewhere
-      const before = JSON.stringify(Sync.plan);
+      const before = JSON.stringify(Sync.plan), pulled = Sync.pull(S.p.id), opened = S.openedFor !== Sync.user.uid; pulled.catch(() => {}); // progress is fetched while the account is checked
+      S.openedFor = Sync.user.uid;
       if (!Sync.acct || Sync.acct.cached) await Sync.ensureAccount({ profiles: [S.p.id] }); else { await Sync.loadClasses(); Sync.computePlan(); } loadFamily();
-      cachePlan(); if (JSON.stringify(Sync.plan) !== before) rerenderKeepScroll();
-      const r = await Sync.pull(S.p.id); if (r) { S.p = syncTahun(Sync.merge(S.p, r)); Store.put(S.p); rerenderKeepScroll(); } else Sync.push(S.p);
+      cachePlan(); if (JSON.stringify(Sync.plan) !== before || (opened && /^(#\/?|#\/live.*)?$/.test(location.hash))) rerenderKeepScroll(); // the online buttons (Blackgate…) appear as soon as the account is known
+      const r = await pulled; if (r) { S.p = syncTahun(Sync.merge(S.p, r)); Store.put(S.p); rerenderKeepScroll(); } else Sync.push(S.p);
     } catch (e) { console.warn('Sync failed (offline?)', e); }
   }
   async function boot() {
@@ -2541,7 +2544,7 @@ ${adult ? `          ${adult && ROLE() !== 'teacher' ? `<div class="whopick left
   }
   try { watchVersion(); } catch (e) { /* */ }
   boot();
-  window.MM = { S, genTest, parseCode, makeCode, checkAns, genOne, unitOf, math, esc, toast, ask, go, shell, confetti, render: () => render(), save: (p) => Store.put(p) };
+  window.MM = { S, genTest, parseCode, makeCode, checkAns, genOne, unitOf, math, esc, toast, ask, go, shell, confetti, render: (ke) => render(ke), save: (p) => Store.put(p) };
 })();
 
 /* Show/hide password: adds a 👁 button to every password box (sign in, sign up, delete account) */

@@ -10,7 +10,7 @@
   'use strict';
   const L = (a, b) => (window.L ? window.L(a, b) : a);
   const X = () => window.PIXCORE;
-  const VH = 270, GY = 214, PI = Math.PI;
+  let XT = 0, TG = 270; const VH = 270, GY = 214, PI = Math.PI;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
   let CFG = { back: '#/' }, SAVE = null, ROOT = null, G = null, RAF = 0, LAST = 0, ACC = 0, SCREEN = 'menu', RES = null;
@@ -136,7 +136,7 @@
   function readInput(p) {
     const solo = !p || p.ctrl === 'solo', m = solo ? SOLO : KMAP[p.ctrl] || SOLO, any = (a) => a.some((k) => KEYS.has(k));
     const s = { l: any(m.l), r: any(m.r), j: any(m.j), d: any(m.d) };
-    if (solo) for (const k of 'lrjd') s[k] = s[k] || !!TOUCH[k];
+    if (solo) { if (!s.l && !s.r) s.ax = TOUCH.ax; for (const k of 'lrjd') s[k] = s[k] || !!TOUCH[k]; }
     let pads = []; try { pads = navigator.getGamepads ? [...navigator.getGamepads()] : []; } catch (e) { /* */ }
     const gp = solo ? pads.find(Boolean) : pads[p.i];
     if (gp) { const ax = gp.axes[0] || 0, ay = gp.axes[1] || 0, b = (n) => gp.buttons[n] && gp.buttons[n].pressed; s.l = s.l || ax < -0.4 || b(14); s.r = s.r || ax > 0.4 || b(15); s.j = s.j || b(0) || b(1) || b(2); s.d = s.d || ay > 0.6 || b(13); }
@@ -194,7 +194,7 @@
         else {
           if (dir) {
             if (p.gs * dir < 0) { p.gs += dir * DEC; p.skid = Math.abs(p.gs) > 2.5; if (p.skid && G.time % 4 === 0) burst(p.x, p.y - 1, '#e9e1d0', 1, 1); }
-            else { p.skid = false; if (Math.abs(p.gs) < TOP) p.gs = dir * Math.min(Math.abs(p.gs) + ACC, TOP); p.face = dir; }
+            else { p.skid = false; const had = TOP * (inp.ax || 1); if (had < TOP && Math.abs(p.gs) > had) p.gs -= dir * Math.min(FRC, Math.abs(p.gs) - had); else if (Math.abs(p.gs) < had) p.gs = dir * Math.min(Math.abs(p.gs) + ACC, had); p.face = dir; }
           } else { p.skid = false; p.gs -= Math.sign(p.gs) * Math.min(Math.abs(p.gs), FRC); }
           if (Math.abs(p.gs) > 0.3 || Math.abs(Math.sin(ang)) > 0.25) p.gs += Math.sin(ang) * 0.16;
         }
@@ -425,12 +425,12 @@
   }
   function render(c, p, VW) {
     const w = G.w, t = G.time;
-    const cam = Math.round(p.cam), camY = Math.round(p.camY);
+    const VH = TG, cam = Math.round(p.cam), camY = Math.round(p.camY) - XT;
     const sx = G.shake ? (Math.random() - 0.5) * G.shake : 0, sy = G.shake ? (Math.random() - 0.5) * G.shake : 0;
     if (!G.skyGr) { G.skyGr = c.createLinearGradient(0, 0, 0, VH); G.skyGr.addColorStop(0, w.sky[0]); G.skyGr.addColorStop(1, w.sky[1]); } c.fillStyle = G.skyGr; c.fillRect(0, 0, VW, VH);
     const lite = document.documentElement.classList.contains('lite'); // slower phones: skip the light shafts and floating ambient bits
-    const bgY = Math.round(-camY * 0.15) + 30, sc = 1;
-    const layer = (img, f, drift = 0, dy = 0) => { const W = 512 * sc, off = -(((cam * f + drift) % W) + W) % W; for (let x = off; x < VW; x += W) c.drawImage(img, Math.round(x), bgY + dy, W, 240 * sc); };
+    const bgY = Math.round(-(camY + XT) * 0.15) + 30 + XT, sc = 1;
+    const layer = (img, f, drift = 0, dy = 0) => { const W = 512 * sc, off = -(((cam * f + drift) % W) + W) % W; for (let x = off; x < VW; x += W) c.drawImage(img, Math.round(x), bgY + dy, W, 240 * sc); if (XT) for (let x = off; x < VW; x += W) c.drawImage(img, 0, 0, 512, 1, Math.round(x), 0, W, bgY + dy); };
     const look = G.bg.look;
     c.save(); c.translate(0, bgY - 30); X().skyFX(c, VW, 240, t, w, look); c.restore();
     layer(G.bg.mtn, 0.06); layer(G.bg.clouds, 0.04, t * 0.12); layer(G.bg.far, 0.2);
@@ -438,7 +438,7 @@
     if (look.shafts && !lite) X().shafts(c, VW, VH, t);
     layer(G.bg.near, 0.4, 0, 6);
     // fill below the painted layers so the bottom never shows empty sky
-    c.fillStyle = X().shade(w.near, -0.25); c.fillRect(0, bgY + 6 + 240, VW, VH);
+    c.fillStyle = XT && look.liquid === 'sky' ? '#ffffff' : X().shade(w.near, -0.25); c.fillRect(0, bgY + 6 + 240, VW, VH);
     c.save(); c.translate(Math.round(-cam + sx), Math.round(-camY + sy));
     const x0 = Math.max(0, cam - 4), x1 = Math.min(G.Hm.length - 1, cam + VW + 4), bot = camY + VH + 8;
     // water/lava in pits
@@ -685,7 +685,7 @@
     return `<div class="pk-scr pk-game kk-game"><div class="pk-hud"><div class="pk-ps"></div><div class="pk-lv">${esc(lvName(G.lv))}</div><div class="pk-hb"><button class="pk-ib" data-kk="pause">⏸</button><button class="pk-ib" data-kk="music">${SAVE.music ? '🎵' : '🔇'}</button></div></div>
       <div class="pk-stage"><canvas id="kkCv"></canvas><div class="pk-msg"></div>
       <div class="pk-pause" hidden><h3>⏸ ${L('Rehat', 'Paused')}</h3><button class="pk-btn gold" data-kk="resume">▶ ${L('Sambung', 'Resume')}</button>${G.online ? '' : `<button class="pk-btn" data-kk="restart">🔁 ${L('Mula semula', 'Restart')}</button>`}<button class="pk-btn" data-kk="quit">${G.online ? '🚪 ' + L('Keluar perlumbaan', 'Leave race') : '🗺️ ' + L('Peta', 'Map')}</button>${coarse ? X().bsizeRow() : ''}</div></div>
-      ${coarse && G.ps.length === 1 ? `<div class="pk-touch"><div><button data-t="l">◀</button><button data-t="r">▶</button></div><div><button data-t="d">⬇</button><button data-t="j" class="j">⤒</button></div></div>` : ''}</div>`;
+      ${coarse && G.ps.length === 1 ? `<div class="pk-touch"><div><div class="pk-joy"><b></b><i></i></div></div><div><button data-t="d">⬇</button><button data-t="j" class="j">⬆</button></div></div>` : ''}</div>`;
   }
   function setupGame() {
     const cv = ROOT.querySelector('#kkCv'); G.cv = cv; G.ctx = cv.getContext('2d'); fit(); hud();
@@ -696,13 +696,13 @@
     if (G.lv.n === 1 && G.ps.length === 1) {
       const p = G.p; let charged = false;
       G.coach = X().makeCoach(ROOT, [
-        { icon: '🏃', ms: 'Tahan untuk berlari — makin lama makin laju!', en: 'Hold to run — the longer, the faster!', kb: ['→'], touch: ['▶'], t: ['r'], done: () => p.x > 260 },
-        { icon: '🌀', ms: 'Lompat berpusing! Bila berpusing, kamu boleh langgar musuh', en: 'Spin jump! While spinning you can smash enemies', kb: ['↑', 'Space'], touch: ['⤒'], t: ['j'], done: () => !p.on && p.spin && p.vy < 0 },
-        { icon: '🐸', ms: 'Lompat ke atas musuh untuk kalahkannya', en: 'Jump onto an enemy to beat it', kb: ['↑'], touch: ['⤒'], t: ['j'], done: () => G.stats.enemies > 0 },
+        { icon: '🏃', ms: 'Tahan untuk berlari — makin lama makin laju!', en: 'Hold to run — the longer, the faster!', kb: ['→'], touch: ['🕹️ ▶'], t: ['r'], done: () => p.x > 260 },
+        { icon: '🌀', ms: 'Lompat berpusing! Bila berpusing, kamu boleh langgar musuh', en: 'Spin jump! While spinning you can smash enemies', kb: ['↑', 'Space'], touch: ['⬆'], t: ['j'], done: () => !p.on && p.spin && p.vy < 0 },
+        { icon: '🐸', ms: 'Lompat ke atas musuh untuk kalahkannya', en: 'Jump onto an enemy to beat it', kb: ['↑'], touch: ['⬆'], t: ['j'], done: () => G.stats.enemies > 0 },
         { icon: '💍', ms: 'Kumpul cincin! Kena musuh? Cincin bertabur — kutip semula. Tiada cincin = hilang nyawa', en: 'Collect rings! Hit? They scatter — grab them back. No rings = lose a life', kb: [], touch: [], t: [], done: () => p.rings >= 10 },
         { icon: '❓', ms: 'Langgar Kotak ❓ untuk dapat kuasa: perisai, kasut laju, bintang…', en: 'Smash a ❓ Box for a power-up: shield, speed shoes, star…', kb: [], touch: [], t: [], done: () => G.stats.qAll > 0 },
         { icon: '⚪', ms: 'Tekan ke bawah semasa berlari laju untuk berguling', en: 'Press down while running fast to roll', kb: ['↓'], touch: ['⬇'], t: ['d'], done: () => p.on && p.spin && Math.abs(p.gs) > 1 },
-        { icon: '💥', ms: 'Pecut Pusing: berhenti, tahan bawah, tekan lompat banyak kali, kemudian lepas bawah!', en: 'Spin Dash: stop, hold down, tap jump a few times, then let go of down!', kb: ['↓', '↑ ↑ ↑'], touch: ['⬇', '⤒ ⤒ ⤒'], t: ['d', 'j'], done: (t) => (charged = charged || p.charge > 0) || t > 600 },
+        { icon: '💥', ms: 'Pecut Pusing: berhenti, tahan bawah, tekan lompat banyak kali, kemudian lepas bawah!', en: 'Spin Dash: stop, hold down, tap jump a few times, then let go of down!', kb: ['↓', '↑ ↑ ↑'], touch: ['⬇', '⬆ ⬆ ⬆'], t: ['d', 'j'], done: (t) => (charged = charged || p.charge > 0) || t > 600 },
         { icon: '⚡', ms: 'Sampai ke papan penamat di hujung! Kemudian jawab soalan untuk buka peringkat 2', en: 'Reach the goal sign at the end! Then answer a question to unlock level 2', kb: [], touch: [], t: [], done: () => true, min: 220 },
       ]);
     }
@@ -716,7 +716,7 @@
     [[1, 1], [1, 2], [2, 1], [2, 2], [3, 1], [1, 3], [4, 1], [1, 4]].forEach(([cols, rows]) => { if (cols * rows < n || (n === 1 && cols * rows > 1) || cols * rows - n > 1) return; const asp = (r.width / cols) / Math.max(1, r.height / rows), sc = -Math.abs(Math.log(asp / 1.6)) - (cols * rows - n) * 0.3; if (sc > bs) { bs = sc; best = { cols, rows }; } });
     G.layout = best;
     const asp = Math.max(0.9, (r.width / best.cols) / Math.max(1, r.height / best.rows));
-    G.vw = clamp(Math.round(VH * asp), n > 1 ? 240 : 300, document.documentElement.classList.contains('mm-land') ? 640 : 480); if (G.cv.width !== G.vw * best.cols || G.cv.height !== VH * best.rows) { G.cv.width = G.vw * best.cols; G.cv.height = VH * best.rows; G.pat = null; G.vpat = null; G.vc = null; }
+    G.vw = clamp(Math.round(VH * asp), n > 1 ? 240 : 300, document.documentElement.classList.contains('mm-land') ? 640 : 480); const ex = n > 1 ? [0, 0] : X().tegak(r, G.vw, VH, 50); XT = ex[0]; TG = VH + ex[0] + ex[1]; if (G.cv.width !== G.vw * best.cols || G.cv.height !== TG * best.rows) { G.cv.width = G.vw * best.cols; G.cv.height = TG * best.rows; G.skyGr = null; G.pat = null; G.vpat = null; G.vc = null; }
     const sc = Math.min(r.width / G.cv.width, r.height / G.cv.height); G.cv.style.width = Math.floor(G.cv.width * sc) + 'px'; G.cv.style.height = Math.floor(G.cv.height * sc) + 'px'; G.ctx.imageSmoothingEnabled = false;
   }
   function hud() {
